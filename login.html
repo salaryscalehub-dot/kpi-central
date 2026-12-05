@@ -23,6 +23,19 @@
       var base = 'https://script.google.com/macros/s/AKfycbyxZiMU3TaW2Gg86zrYHybpcK_OrayYRM-3QE0GKMV9HFswVb5t-82bpCFcA-SGLvRV/exec';
       var query = window.location.search && window.location.search.length > 1 ? window.location.search : '?login=1';
       document.getElementById('app').src = base + query;
+
+      // بعد الدخول يطلب التطبيق من هذه الصفحة فتح اللوحة. المتصفح يمنع الإطار من نقل الصفحة الأم
+      // إذا تأخر رد الخادم بعد ضغطة «دخول»، أما الصفحة الأم فتنقل نفسها دائماً.
+      window.addEventListener('message', function (event) {
+        var origin = String(event.origin || '');
+        if (!/^https:\/\/([a-z0-9-]+\.)*(googleusercontent\.com|google\.com)$/.test(origin)) return;
+        var url = event.data && event.data.kpiNavigate;
+        if (typeof url !== 'string') return;
+        var target;
+        try { target = new URL(url, window.location.href); } catch (e) { return; }
+        if (target.origin !== window.location.origin || target.pathname.replace(/\/$/, '') !== '/login') return;
+        window.location.assign(target.toString());
+      });
     })();
   </script>
   <noscript><p style="text-align:center;font-family:Tahoma,sans-serif;margin-top:40px">يتطلب تشغيل لوحة KPI Central تفعيل JavaScript في المتصفح.</p></noscript>
