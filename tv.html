@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex">
+  <title>KPI Central | شاشة العرض</title>
+  <link rel="icon" href="/assets/brand/kpi-central-logo-email.png">
+  <style>
+    html, body { margin: 0; min-height: 100%; background: #0c3354; color: #fff; font-family: system-ui, -apple-system, "Segoe UI", Tahoma, sans-serif; }
+    main { min-height: 100vh; display: grid; place-items: center; padding: 24px 16px; box-sizing: border-box; }
+    .box { width: min(560px, 100%); text-align: center; }
+    img { width: 220px; max-width: 70%; background: #fff; border-radius: 14px; padding: 10px 16px; }
+    h1 { font-size: 30px; margin: 28px 0 8px; }
+    p { font-size: 18px; color: #c9d6e6; margin: 0 0 22px; }
+    input { width: 100%; box-sizing: border-box; height: 84px; font-size: 44px; font-weight: 800; letter-spacing: 12px; text-align: center; text-transform: uppercase; border: 3px solid #19c3c6; border-radius: 14px; color: #0c3354; direction: ltr; }
+    button { margin-top: 18px; width: 100%; height: 72px; font-size: 26px; font-weight: 700; border: 0; border-radius: 14px; background: #19c3c6; color: #0c3354; cursor: pointer; }
+    button:focus-visible, input:focus-visible { outline: 4px solid #fff; outline-offset: 3px; }
+    .err { color: #ffb4b0; font-size: 18px; min-height: 26px; margin-top: 14px; }
+  </style>
+</head>
+<body>
+  <!-- رابط شاشة العرض القصير: kpi-central.com/tv?رمز يحوّل إلى لوحة الأداء الكلية،
+       وkpi-central.com/tv وحدها تطلب كتابة الرمز (6 أحرف) بالريموت. -->
+  <main>
+    <form class="box" id="f" autocomplete="off">
+      <img src="/assets/brand/kpi-central-logo.png" alt="KPI Central">
+      <h1>شاشة العرض</h1>
+      <p>اكتب رمز الشاشة المكوّن من 6 أحرف</p>
+      <input id="code" maxlength="6" inputmode="text" autocapitalize="characters" spellcheck="false" aria-label="رمز الشاشة" autofocus>
+      <button type="submit">فتح اللوحة</button>
+      <div class="err" id="err" role="status"></div>
+    </form>
+  </main>
+  <script>
+    (function () {
+      function clean(v) { return String(v || '').toUpperCase().replace(/[^A-Z0-9]/g, ''); }
+      function go(code) { window.location.replace('/login?tv=' + encodeURIComponent(code)); }
+      var fromUrl = clean(decodeURIComponent(window.location.search.replace(/^\?/, '').replace(/^(tv|code)=/i, '')));
+      if (fromUrl.length === 6) { go(fromUrl); return; }
+      var input = document.getElementById('code'), err = document.getElementById('err');
+      input.addEventListener('input', function () { input.value = clean(input.value).slice(0, 6); err.textContent = ''; });
+      document.getElementById('f').addEventListener('submit', function (e) {
+        e.preventDefault();
+        var code = clean(input.value);
+        if (code.length !== 6) { err.textContent = 'الرمز 6 أحرف.'; input.focus(); return; }
+        go(code);
+      });
+    })();
+  </script>
+</body>
+</html>
