@@ -66,7 +66,11 @@
     sendManagerSetupLink: null,
     sendSeniorSetupLink: null,
     sendCustomDomainManagerSetupLinkLocal: null,
-    getPlanUsage: null
+    getPlanUsage: null,
+    // المرحلة 4، الدفعة 3: رابط شاشة العرض (T22).
+    getDisplayLink: null,
+    createDisplayLink: null,
+    revokeDisplayLink: null
   };
   // دوال الجلسة في النظام الحالي لا تُستدعى هنا: الدخول عبر Supabase.
   var NOT_HERE = { getAuthStatus: 1, requestInitialAdminSetup: 1, completeAccountSetup: 1, loginApp: 1, renewDisplaySession: 1 };
@@ -76,8 +80,11 @@
   // فتُنسخ هنا عند فتح الأداة إلى sessionStorage، ولا يُؤخذ من المشتركة إلا ما كان للبريد نفسه.
   function parse(v) { try { return JSON.parse(v || 'null'); } catch (e) { return null; } }
   function sharedSession() { return parse(localStorage.getItem(STORE)); }
+  // شاشة العرض (T22): جلستها في هذا التبويب فقط، ولا تمس جلسة المستخدم المشتركة.
+  var DISPLAY = sessionStorage.getItem('kpiDisplay') || '';
   function loadSession() {
     var own = parse(sessionStorage.getItem(STORE));
+    if (DISPLAY) return own;
     if (!own) {
       own = sharedSession();
       if (own) sessionStorage.setItem(STORE, JSON.stringify(own));
@@ -93,16 +100,20 @@
   }
   function saveSession(n) {
     sessionStorage.setItem(STORE, JSON.stringify(n));
+    if (DISPLAY) return;
     var shared = sharedSession();
     if (!shared || shared.email === n.email) localStorage.setItem(STORE, JSON.stringify(n));
   }
   function dropSession() {
     var own = parse(sessionStorage.getItem(STORE)), shared = sharedSession();
     sessionStorage.removeItem(STORE);
+    if (DISPLAY) return;
     if (shared && own && shared.email === own.email) localStorage.removeItem(STORE);
   }
   function toLogin(reason) {
     try { sessionStorage.clear(); } catch (e) { /* */ }
+    // شاشة العرض تفتح جلسة جديدة بالرمز نفسه؛ وإن أُلغي الرابط تعرض صفحتها رسالة ذلك.
+    if (DISPLAY) { location.replace('tv.html?' + encodeURIComponent(DISPLAY)); return; }
     location.replace('./' + (reason ? '#' + reason : ''));
   }
   var CTX = (function () {
@@ -257,8 +268,9 @@
       get('entry_rosters?select=domain_code,roster_key,items,revision,updated_at&org_id=eq.' + o + '&deleted_at=is.null'),
       get('strategy_plans?select=settings,revision,updated_at&org_id=eq.' + o + '&deleted_at=is.null'),
       get('strategy_values?select=period,data,revision,updated_at&org_id=eq.' + o + '&card_code=eq.MONTH&deleted_at=is.null&order=period'),
-      rpc('org_members', { p_org_id: CTX.orgId })
+      DISPLAY ? Promise.resolve([]) : rpc('org_members', { p_org_id: CTX.orgId })
     ]);
+    if (DISPLAY && !res[0].length) { toLogin(); throw new Error('رابط شاشة العرض أُلغي. اطلب رابطاً جديداً من أدمن منشأتك.'); }
     var org = res[0][0] || {}, domains = res[1], members = res[2], prefs = (res[3][0] || {}).preferences || {};
     state.prefs = res[3][0] || null;
     // org_members: الأدمن يرى كل الأعضاء ببريدهم وجوالهم، وغيره نفسه فقط؛ فأسماء البقية من memberships.
@@ -759,6 +771,16 @@
     await req('POST', '/functions/v1/auth-send-setup-link', { membership_id: member.id });
     return { success: true, message: message };
   }
+  // رابط شاشة العرض بشكل الأداة الحالية (displayLinkState_)، والعنوان في النسخة الجديدة: app/tv.html?الرمز.
+  function displayState(r) {
+    if (!r) return { active: false, code: '', url: '', shortUrl: '', createdAt: '' };
+    var base = location.origin + location.pathname.replace(/[^/]*$/, '') + 'tv.html?';
+    return { active: true, code: r.code, url: base + r.code, shortUrl: base.replace(/^https?:\/\//, '') + r.code, createdAt: r.created_at || '' };
+  }
+  function revokeLinks() {
+    return req('PATCH', '/rest/v1/display_links?org_id=eq.' + eq(CTX.orgId) + '&revoked_at=is.null', { revoked_at: new Date().toISOString() },
+      { Prefer: 'return=minimal' });
+  }
   var OVERRIDES = {
     sendManagerSetupLink: async function (code) {
       code = String(code || '');
@@ -779,6 +801,19 @@
       return sendSetupLink(memberOf('manager', code), 'لا يوجد مدير مسجل لهذا المجال. احفظ بيانات المدير أولاً.',
         'تم إرسال رابط تعيين كلمة المرور إلى بريد مدير المجال.');
     },
+    getDisplayLink: async function () {
+      var rows = await get('display_links?select=code,created_at&org_id=eq.' + eq(CTX.orgId) + '&revoked_at=is.null');
+      return displayState(rows[0]);
+    },
+    createDisplayLink: async function () {
+      await revokeLinks();
+      var rows = await req('POST', '/rest/v1/display_links?select=code,created_at', { org_id: CTX.orgId }, { Prefer: 'return=representation' });
+      return displayState(rows[0]);
+    },
+    revokeDisplayLink: async function () {
+      await revokeLinks();
+      return displayState(null);
+    },
     getPlanUsage: async function () {
       var managers = (state.members || []).filter(function (m) { return m.role === 'manager'; }).length;
       var custom = objects(book._s.CustomDomains).length;
@@ -792,6 +827,7 @@
     var allowed = PORTED[name];
     if (allowed && allowed.indexOf(domainArg(name, args)) < 0) throw new Error('هذا المجال لم يُنقل بعد إلى النسخة الجديدة.');
     var writes = !/^get/.test(name);
+    if (DISPLAY && writes) throw new Error('شاشة العرض للعرض فقط.');
     if (writes || Date.now() - state.loaded > 5000) await loadBook();
     if (OVERRIDES[name]) {
       if (window.KPI_REFERENCE_SHEETS && writes) throw new Error('وضع المرجع للقراءة فقط.');
@@ -814,6 +850,17 @@
   }
   // ===== تحسينات النسخة الجديدة على الصفحات (بطلب عبدالرحمن، 7 ديسمبر؛ tool.html مولَّد فلا يُعدَّل) =====
   var settingsChanged = false;
+  if (DISPLAY) {
+    // كما في الأداة الحالية (Index.html): مدة التقليب تُعرض ولا تُعدَّل في شاشة العرض.
+    document.documentElement.classList.add('kpi-display-session');
+    var css = document.createElement('style');
+    css.textContent = 'html.kpi-display-session .ep-rotate-edit{display:none!important}html.kpi-display-session #epRotateValue{display:inline!important}';
+    document.head.appendChild(css);
+    // الإلغاء أو رابط جديد يوقف الشاشة خلال دقيقة على الأكثر (TEST_PLAN 1.6.9)، ولو لم تطلب بيانات.
+    setInterval(function () {
+      get('organizations?select=id&id=eq.' + eq(CTX.orgId)).then(function (rows) { if (!rows.length) toLogin(); }, function () {});
+    }, 60000);
+  }
   domReady().then(function () {
     // (1) «متابعة الإدخال الشهري» تحتفظ بما حمّلته أول مرة؛ بعد أي حفظ تُحدَّث عند فتحها (موعد الإغلاق وغيره).
     document.addEventListener('click', function (e) {
