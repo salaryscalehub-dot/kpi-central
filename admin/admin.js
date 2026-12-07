@@ -1,0 +1,153 @@
+// لوحة إدارة المنصة (المرحلة 5، الدفعة 5ب): الدخول، وتحويل دوال الخادم في اللوحة الحالية إلى دوال القاعدة platform_*.
+// بلا مكتبات. الجلسة في هذا التبويب فقط (sessionStorage)، ومستقلة عن جلسة أداة العملاء.
+(function () {
+  'use strict';
+  var CFG = window.KPI_CONFIG || {};
+  var URL_ = String(CFG.supabaseUrl || '').replace(/\/+$/, '');
+  var KEY = CFG.supabaseKey || '';
+  var STORE = 'kpi.admin.session';
+  var $ = function (id) { return document.getElementById(id); };
+
+  // ===== الجلسة =====
+  function load() { try { return JSON.parse(sessionStorage.getItem(STORE) || 'null'); } catch (e) { return null; } }
+  function save(s) {
+    if (!s || !s.access_token) { sessionStorage.removeItem(STORE); return null; }
+    var v = { access_token: s.access_token, refresh_token: s.refresh_token,
+      expires_at: s.expires_at || Math.floor(Date.now() / 1000) + (s.expires_in || 3600) };
+    sessionStorage.setItem(STORE, JSON.stringify(v));
+    return v;
+  }
+  async function auth(grant, body) {
+    var r = await fetch(URL_ + '/auth/v1/token?grant_type=' + grant, {
+      method: 'POST', headers: { apikey: KEY, 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+    var b = await r.json().catch(function () { return null; });
+    return r.ok ? save(b) : null;
+  }
+  async function token() {
+    var s = load();
+    if (!s) return null;
+    if (s.expires_at - 60 > Date.now() / 1000) return s.access_token;
+    s = await auth('refresh_token', { refresh_token: s.refresh_token });
+    return s && s.access_token;
+  }
+  function signedOut() {
+    save(null);
+    $('app').hidden = true;
+    $('login').hidden = false;
+    $('password').value = '';
+    $('email').focus();
+  }
+
+  // ===== الاتصال =====
+  async function request(path, body) {
+    var t = await token();
+    if (!t) { signedOut(); throw new Error('انتهت الجلسة. سجّل الدخول مجدداً.'); }
+    var r;
+    try {
+      r = await fetch(URL_ + path, { method: 'POST', body: JSON.stringify(body || {}),
+        headers: { apikey: KEY, Authorization: 'Bearer ' + t, 'Content-Type': 'application/json' } });
+    } catch (e) { throw new Error('تعذر الاتصال. تحقق من الإنترنت.'); }
+    var text = await r.text();
+    var b = null;
+    try { b = text ? JSON.parse(text) : null; } catch (e) { /* */ }
+    if (r.status === 401) { signedOut(); throw new Error('انتهت الجلسة. سجّل الدخول مجدداً.'); }
+    if (!r.ok) throw new Error((b && b.message) || 'تعذر التنفيذ.');
+    return b;
+  }
+  function rpc(fn, args) { return request('/rest/v1/rpc/' + fn, args); }
+  function fnCall(body) { return request('/functions/v1/platform-admin', body); }
+
+  // السجل: details نص JSON كما في ورقة AuditLog.
+  function org(o) {
+    (o.history || []).forEach(function (h) { if (typeof h.details !== 'string') h.details = JSON.stringify(h.details); });
+    return o;
+  }
+  function wantsNotify(p) { return !(p && (p.notify === false || p.notify === 'false')); }
+  function notify(orgId, kind) {
+    // لا يوقف الإجراء إن فشل البريد (يُسجَّل الفشل في سجل المنشأة).
+    return fnCall({ action: 'notify', orgId: orgId, kind: kind }).catch(function () { /* */ });
+  }
+
+  // ===== دوال الخادم في اللوحة الحالية (legacy/platform-admin/Code.js) =====
+  var API = {
+    getAdminOverview: function () { return rpc('platform_overview'); },
+    getOrganizations: function () { return rpc('platform_orgs'); },
+    getOrganization: function (id) { return rpc('platform_org', { p_org: id }).then(org); },
+    getPayLink: function (id) { return rpc('platform_pay_link', { p_org: id }); },
+    orgAction: async function (id, action, params) {
+      params = params || {};
+      if (action === 'activatePaid') {
+        await rpc('platform_record_payment', { p: Object.assign({}, params, { orgId: id }) });
+        if (wantsNotify(params)) await notify(id, 'activated');
+      } else if (action === 'resendInvite') {
+        await fnCall({ action: 'resendInvite', orgId: id });
+      } else {
+        return org(await rpc('platform_org_action', { p_org: id, p_action: action, p_params: params }));
+      }
+      return org(await rpc('platform_org', { p_org: id }));
+    },
+    getUsers: function () { return rpc('platform_users'); },
+    getPayments: function () { return rpc('platform_payments'); },
+    recordPayment: async function (params) {
+      var d = await rpc('platform_record_payment', { p: params });
+      if (wantsNotify(params)) await notify(params.orgId, 'activated');
+      return d.payments;
+    },
+    reviewPayment: async function (params) {
+      var d = await rpc('platform_review_payment', { p: params });
+      if (params.decision === 'reject') await notify(params.orgId, 'rejected');
+      else if (wantsNotify(params)) await notify(params.orgId, 'activated');
+      return d.payments;
+    },
+    cancelPayment: function (id, reason) { return rpc('platform_cancel_payment', { p_payment: id, p_reason: reason }); },
+    getContacts: function () { return rpc('platform_contacts'); },
+    updateContact: function (row, status, notes) {
+      return rpc('platform_update_contact', { p_id: Number(row), p_status: status, p_admin_notes: notes || '' });
+    },
+    getPlatformSettings: function () { return rpc('platform_settings').then(function (s) { s.resendConfigured = true; return s; }); },
+    savePlatformSettings: function (data) {
+      return rpc('platform_save_settings', { p: data }).then(function (s) { s.resendConfigured = true; return s; });
+    }
+  };
+
+  window.ADMIN = {
+    call: function (fn, args) {
+      if (!API[fn]) return Promise.reject(new Error('الدالة ' + fn + ' غير متاحة.'));
+      return Promise.resolve().then(function () { return API[fn].apply(null, args || []); });
+    }
+  };
+
+  // ===== الدخول =====
+  async function enter() {
+    var ok = false;
+    try { ok = await rpc('platform_whoami'); } catch (e) { ok = false; }
+    if (!ok) {
+      save(null);
+      $('login').hidden = false;
+      $('loginMsg').textContent = 'غير مصرح. هذه الصفحة لحساب إدارة المنصة فقط.';
+      return;
+    }
+    $('login').hidden = true;
+    $('app').hidden = false;
+    window.ADMIN_START();
+  }
+
+  document.addEventListener('DOMContentLoaded', function () {
+    $('loginForm').addEventListener('submit', async function (e) {
+      e.preventDefault();
+      $('loginMsg').textContent = '';
+      $('loginBtn').disabled = true;
+      var s = await auth('password', { email: $('email').value.trim(), password: $('password').value });
+      $('loginBtn').disabled = false;
+      if (!s) { $('loginMsg').textContent = 'البريد الإلكتروني أو كلمة المرور غير صحيحة.'; return; }
+      $('password').value = '';
+      enter();
+    });
+    $('logout').addEventListener('click', function () {
+      var s = load();
+      if (s) fetch(URL_ + '/auth/v1/logout', { method: 'POST', headers: { apikey: KEY, Authorization: 'Bearer ' + s.access_token } }).catch(function () {});
+      signedOut();
+    });
+    if (load()) enter(); else signedOut();
+  });
+})();
