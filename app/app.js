@@ -1,4 +1,4 @@
-// KPI Central — صفحة الدخول التجريبية (المرحلة 1). بلا مكتبات خارجية.
+// KPI Central — صفحة الدخول (بتصميم شاشة الدخول في النظام الحالي). بلا مكتبات خارجية.
 // الدخول مباشر عبر Supabase Auth (T3)، وتعيين كلمة المرور عبر Edge Functions (T9).
 (function () {
   'use strict';
@@ -8,18 +8,47 @@
   var STORE = 'kpi.session';
 
   var $ = function (id) { return document.getElementById(id); };
-  var views = ['login', 'forgot', 'set', 'home'];
+  var views = ['login', 'set', 'home'];
 
   function show(name) {
     views.forEach(function (v) { $('v-' + v).hidden = v !== name; });
     var f = $('v-' + name).querySelector('input');
     if (f) f.focus();
   }
-  function msg(text, ok) {
-    var m = $('msg');
-    m.hidden = !text;
+  // الرسائل: لكل نموذج مكانه (loginMsg، resendMsg، setMsg)، وpageMsg للعامة.
+  function msg(id, text, cls) {
+    ['loginMsg', 'resendMsg', 'setMsg', 'pageMsg'].forEach(function (k) { if (k !== id || !text) $(k).textContent = ''; });
+    if (!id) return;
+    var m = $(id);
     m.textContent = text || '';
-    m.className = 'msg' + (ok ? ' ok' : '');
+    m.className = 'msg' + (cls ? ' ' + cls : '');
+  }
+
+  // زر العين لإظهار كلمة المرور وإخفائها (كما في النظام الحالي).
+  var EYE = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>';
+  var EYE_OFF = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 3l18 18"/><path d="M10.6 5.1A9.8 9.8 0 0 1 12 5c6.4 0 10 7 10 7a17.6 17.6 0 0 1-3.2 4.1M6.6 6.6C3.8 8.4 2 12 2 12s3.6 7 10 7a9.6 9.6 0 0 0 5.4-1.6"/><path d="M9.9 9.9a3 3 0 0 0 4.2 4.2"/></svg>';
+  Array.prototype.forEach.call(document.querySelectorAll('input[type=password]'), function (inp) {
+    var w = document.createElement('div');
+    w.className = 'pw-wrap';
+    inp.parentNode.insertBefore(w, inp);
+    w.appendChild(inp);
+    var t = document.createElement('button');
+    t.type = 'button';
+    t.className = 'pw-toggle';
+    t.innerHTML = EYE;
+    t.setAttribute('aria-label', 'إظهار كلمة المرور');
+    t.addEventListener('click', function () {
+      var show = inp.type === 'password';
+      inp.type = show ? 'text' : 'password';
+      t.innerHTML = show ? EYE_OFF : EYE;
+      t.setAttribute('aria-label', show ? 'إخفاء كلمة المرور' : 'إظهار كلمة المرور');
+    });
+    w.appendChild(t);
+  });
+  function hidePasswords() {
+    Array.prototype.forEach.call(document.querySelectorAll('.pw-wrap input'), function (inp) {
+      if (inp.type === 'text') inp.parentNode.querySelector('.pw-toggle').click();
+    });
   }
   function busy(form, on) {
     Array.prototype.forEach.call(form.querySelectorAll('button, input'), function (el) { el.disabled = on; });
@@ -85,7 +114,7 @@
     var s = await validSession();
     if (!s) { show('login'); return; }
     var r = await call('/rest/v1/rpc/session_context', { token: s.access_token, body: {} });
-    if (r.status === 401) { saveSession(null); show('login'); msg('انتهت الجلسة. سجّل الدخول مجدداً.'); return; }
+    if (r.status === 401) { saveSession(null); show('login'); msg('loginMsg', 'انتهت الجلسة. سجّل الدخول مجدداً.'); return; }
     var box = $('memberships');
     box.textContent = '';
     $('home-email').textContent = s.email || '';
@@ -118,53 +147,50 @@
   }
 
   // ===== الأحداث =====
-  document.addEventListener('click', function (e) {
-    var go = e.target.getAttribute && e.target.getAttribute('data-go');
-    if (!go) return;
-    e.preventDefault();
-    msg('');
-    show(go);
-  });
-
-  $('v-login').addEventListener('submit', async function (e) {
+  $('loginForm').addEventListener('submit', async function (e) {
     e.preventDefault();
     var f = e.target;
     msg('');
     busy(f, true);
     var err = await signIn(f.email.value.trim(), f.password.value);
     busy(f, false);
-    if (err) { msg(err); return; }
+    if (err) { msg('loginMsg', err); return; }
     f.reset();
+    hidePasswords();
     renderHome();
   });
 
-  $('v-forgot').addEventListener('submit', async function (e) {
+  $('resendForm').addEventListener('submit', async function (e) {
     e.preventDefault();
     var f = e.target;
+    msg('resendMsg', 'جار الإرسال...', 'info');
     busy(f, true);
     var r = await call('/functions/v1/auth-request-reset', { body: { email: f.email.value.trim() } });
     busy(f, false);
-    if (r.status === 0) { msg('تعذر الاتصال. تحقق من الإنترنت ثم حاول مجدداً.'); return; }
-    msg((r.body && r.body.message) || 'إذا كان البريد مسجلاً لأدمن منشأة، فستصله رسالة فيها رابط إعادة التعيين.', true);
+    if (r.status === 0) { msg('resendMsg', 'تعذر الاتصال. تحقق من الإنترنت ثم حاول مجدداً.'); return; }
+    msg('resendMsg', (r.body && r.body.message) || 'إذا كان البريد مسجلاً لأدمن منشأة، فستصله رسالة فيها رابط إعادة التعيين.', 'ok');
   });
 
   var linkToken = null;
-  $('v-set').addEventListener('submit', async function (e) {
+  $('setForm').addEventListener('submit', async function (e) {
     e.preventDefault();
     var f = e.target;
     msg('');
-    if (f.password.value !== f.confirm.value) { msg('كلمتا المرور غير متطابقتين.'); return; }
+    if (f.password.value !== f.confirm.value) { msg('setMsg', 'كلمتا المرور غير متطابقتين.'); return; }
     busy(f, true);
+    msg('setMsg', 'جار الحفظ...', 'info');
     var r = await call('/functions/v1/auth-set-password', { body: { token: linkToken, password: f.password.value } });
     if (r.status !== 200) {
       busy(f, false);
-      msg((r.body && r.body.message) || 'تعذر إكمال العملية. حاول لاحقاً.');
+      msg('setMsg', (r.body && r.body.message) || 'تعذر إكمال العملية. حاول لاحقاً.');
       return;
     }
     var err = await signIn(r.body.email, f.password.value);
     busy(f, false);
     history.replaceState(null, '', location.pathname); // إزالة الرمز من العنوان
-    if (err) { show('login'); msg('عُيّنت كلمة المرور. سجّل الدخول الآن.', true); return; }
+    f.reset();
+    hidePasswords();
+    if (err) { show('login'); msg('loginMsg', 'عُيّنت كلمة المرور. سجّل الدخول الآن.', 'ok'); return; }
     renderHome();
   });
 
@@ -177,13 +203,14 @@
   });
 
   // ===== البداية =====
-  if (!URL_ || !KEY) { msg('إعداد الصفحة غير مكتمل.'); return; }
+  if (!URL_ || !KEY) { msg('pageMsg', 'إعداد الصفحة غير مكتمل.'); return; }
   var q = new URLSearchParams(location.search);
   linkToken = q.get('setup') || q.get('reset');
   if (linkToken) {
     if (!/^[0-9a-f]{64}$/.test(linkToken)) {
       show('login');
-      msg('الرابط غير صالح. اطلب رابطاً جديداً.');
+      msg('loginMsg', 'الرابط غير صالح. اطلب رابطاً جديداً.');
+      $('resendBox').open = true;
     } else {
       saveSession(null);
       show('set');

@@ -5,53 +5,86 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="robots" content="noindex, nofollow">
   <meta name="referrer" content="no-referrer">
-  <title>KPI Central | الدخول</title>
+  <title>KPI Central | تسجيل الدخول</title>
   <link rel="icon" href="/assets/brand/kpi-central-logo-email.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Arabic:wght@400;500;600;700&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="app.css">
 </head>
 <body>
-  <main class="card" aria-live="polite">
-    <img class="logo" src="/assets/brand/kpi-central-logo-email.png" alt="KPI Central" width="190">
-    <div class="bar" aria-hidden="true"></div>
-    <p class="beta">نسخة تجريبية — النظام الجديد</p>
+  <!-- التصميم منقول من شاشة الدخول في النظام الحالي (legacy/dashboard/Auth.html). -->
+  <div class="auth-layout">
+    <div class="auth-main">
+      <div class="auth-shell">
+        <header class="page-heading">
+          <img src="/assets/brand/kpi-central-logo-email.png" alt="KPI Central" class="brand-logo">
+        </header>
+        <main class="card" aria-live="polite">
 
-    <!-- الدخول -->
-    <form id="v-login" class="view" hidden>
-      <h1>دخول العملاء</h1>
-      <label>البريد الإلكتروني<input name="email" type="email" autocomplete="username" required dir="ltr"></label>
-      <label>كلمة المرور<input name="password" type="password" autocomplete="current-password" required dir="ltr"></label>
-      <button type="submit">دخول</button>
-      <a href="#" class="link" data-go="forgot">نسيت كلمة المرور؟</a>
-    </form>
+          <!-- الدخول -->
+          <section id="v-login" class="view" hidden>
+            <h1>تسجيل الدخول</h1>
+            <p>أدخل بريدك الإلكتروني وكلمة المرور للوصول إلى لوحة منشأتك.</p>
+            <form id="loginForm">
+              <div class="field"><label for="email">البريد الإلكتروني</label><input id="email" name="email" type="email" autocomplete="username" required dir="ltr"></div>
+              <div class="field"><label for="password">كلمة المرور</label><input id="password" name="password" type="password" autocomplete="current-password" required dir="ltr"></div>
+              <button type="submit">دخول</button>
+              <div class="msg" id="loginMsg"></div>
+            </form>
+            <div class="hint">مدير مجال ولم يصلك رابط تعيين كلمة المرور؟ اطلبه من أدمن منشأتك.</div>
+            <details id="resendBox" class="resend-box">
+              <summary>أدمن منشأة: لم يصلك رابط التفعيل أو نسيت كلمة المرور؟</summary>
+              <p class="resend-note">اكتب بريد أدمن المنشأة المسجل، وسنرسل إليه رابطاً لتعيين كلمة المرور.</p>
+              <form id="resendForm">
+                <div class="field"><label for="resendEmail">بريد أدمن المنشأة</label><input id="resendEmail" name="email" type="email" autocomplete="email" required dir="ltr"></div>
+                <button type="submit">إرسال رابط تفعيل جديد</button>
+                <div class="msg info" id="resendMsg"></div>
+              </form>
+            </details>
+          </section>
 
-    <!-- نسيت كلمة المرور (للأدمن) -->
-    <form id="v-forgot" class="view" hidden>
-      <h1>نسيت كلمة المرور</h1>
-      <p class="hint">لأدمن المنشأة. أما مدير المجال والمسؤول الأعلى فيطلبان رابطاً جديداً من أدمن منشأتهما.</p>
-      <label>البريد الإلكتروني<input name="email" type="email" autocomplete="username" required dir="ltr"></label>
-      <button type="submit">إرسال الرابط</button>
-      <a href="#" class="link" data-go="login">العودة إلى الدخول</a>
-    </form>
+          <!-- تعيين كلمة المرور من الرابط -->
+          <section id="v-set" class="view" hidden>
+            <h1>تعيين كلمة المرور</h1>
+            <p>أنشئ كلمة مرور لحسابك، واستخدمها مع بريدك الإلكتروني للدخول إلى لوحة منشأتك.</p>
+            <form id="setForm">
+              <div class="field"><label for="newPass">كلمة المرور</label><input id="newPass" name="password" type="password" autocomplete="new-password" minlength="8" maxlength="72" required dir="ltr"></div>
+              <div class="pw-rule">8 أحرف على الأقل.</div>
+              <div class="field"><label for="confirmPass">تأكيد كلمة المرور</label><input id="confirmPass" name="confirm" type="password" autocomplete="new-password" minlength="8" maxlength="72" required dir="ltr"></div>
+              <button type="submit">حفظ كلمة المرور</button>
+              <div class="msg" id="setMsg"></div>
+            </form>
+            <a href="./" class="back-link">العودة إلى تسجيل الدخول</a>
+          </section>
 
-    <!-- تعيين كلمة المرور من الرابط -->
-    <form id="v-set" class="view" hidden>
-      <h1>تعيين كلمة المرور</h1>
-      <label>كلمة المرور الجديدة (8 أحرف على الأقل)<input name="password" type="password" autocomplete="new-password" minlength="8" maxlength="72" required dir="ltr"></label>
-      <label>تأكيد كلمة المرور<input name="confirm" type="password" autocomplete="new-password" minlength="8" maxlength="72" required dir="ltr"></label>
-      <button type="submit">حفظ والدخول</button>
-    </form>
+          <!-- بعد الدخول (مؤقت حتى المرحلة 2) -->
+          <section id="v-home" class="view" hidden>
+            <h1>تم الدخول بنجاح</h1>
+            <p id="home-email" dir="ltr" class="email-line"></p>
+            <div id="memberships"></div>
+            <div class="hint">نسخة تجريبية للتحقق من الدخول والصلاحيات. شاشات اللوحة تُضاف في المراحل القادمة.</div>
+            <button type="button" id="logout" class="secondary">تسجيل الخروج</button>
+          </section>
 
-    <!-- بعد الدخول -->
-    <section id="v-home" class="view" hidden>
-      <h1>تم الدخول بنجاح</h1>
-      <p class="hint" id="home-email" dir="ltr"></p>
-      <div id="memberships"></div>
-      <p class="hint">هذه نسخة تجريبية للتحقق من الدخول والصلاحيات. شاشات اللوحة تُضاف في المراحل القادمة.</p>
-      <button type="button" id="logout" class="secondary">تسجيل الخروج</button>
-    </section>
-
-    <p id="msg" class="msg" role="status" hidden></p>
-  </main>
+          <div class="msg" id="pageMsg"></div>
+        </main>
+      </div>
+    </div>
+    <aside class="auth-aside" aria-hidden="true">
+      <div>
+        <span class="aside-tag">منصة متابعة الأداء المؤسسي</span>
+        <div class="aside-title">أداء منشأتك،<br><span>واضح أمامك.</span></div>
+        <p class="aside-text">مؤشرات الإدارات في لوحة تنفيذية واحدة، تُحدَّث شهرياً وتمنح الإدارة العليا صورة واضحة لاتخاذ القرار.</p>
+        <ul class="aside-list"><li>لوحة موحدة لكل إدارات المنشأة</li><li>إدخال شهري منظم لكل مدير مجال</li><li>بيانات منشأتك منفصلة ومحمية</li></ul>
+        <div class="aside-chart">
+          <div class="aside-chart-top"><span>الأداء العام</span><strong>86%</strong></div>
+          <div class="aside-bars"><i style="height:45%"></i><i style="height:62%"></i><i style="height:52%"></i><i style="height:74%"></i><i style="height:66%"></i><i style="height:88%"></i><i style="height:80%"></i></div>
+        </div>
+      </div>
+      <div class="aside-foot">© KPI Central</div>
+    </aside>
+  </div>
 
   <script src="config.js"></script>
   <script src="app.js"></script>
