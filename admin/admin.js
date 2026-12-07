@@ -110,10 +110,31 @@
     }
   };
 
+  // الإيصالات في مخزن خاص (5د، T29): تُحفظ بمسارها (receipts/…)، وتُعرض برابط موقَّع صالح ساعة لمالك المنصة.
+  async function signReceipts(result) {
+    var found = [];
+    (function walk(x) {
+      if (Array.isArray(x)) x.forEach(walk);
+      else if (x && typeof x === 'object') Object.keys(x).forEach(function (k) {
+        if (k === 'receiptUrl' && typeof x[k] === 'string' && /^receipts\//.test(x[k])) found.push(x);
+        else walk(x[k]);
+      });
+    })(result);
+    if (!found.length) return result;
+    var paths = found.map(function (o) { return o.receiptUrl.slice(9); });
+    var signed = [];
+    try { signed = await request('/storage/v1/object/sign/receipts', { expiresIn: 3600, paths: paths }); } catch (e) { signed = []; }
+    found.forEach(function (o, i) {
+      var s = (signed || [])[i];
+      o.receiptUrl = s && s.signedURL ? URL_ + '/storage/v1' + s.signedURL : '';
+    });
+    return result;
+  }
+
   window.ADMIN = {
     call: function (fn, args) {
       if (!API[fn]) return Promise.reject(new Error('الدالة ' + fn + ' غير متاحة.'));
-      return Promise.resolve().then(function () { return API[fn].apply(null, args || []); });
+      return Promise.resolve().then(function () { return API[fn].apply(null, args || []); }).then(signReceipts);
     }
   };
 
