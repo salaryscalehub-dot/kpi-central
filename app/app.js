@@ -141,9 +141,11 @@
       add('الصلاحية', ROLE[m.role] || m.role);
       if (m.domain_code) add('المجال', m.domain_code);
       add('الحالة', m.locked ? (m.lock_message || 'مقفلة') : 'نشطة', m.locked ? 'locked' : '');
-      // المرحلة 2–3: أداة المجالات الأساسية للأدمن ولمديريها (صفحة المدير كما في الأداة الحالية). البقية في مراحل لاحقة.
+      // المرحلتان 2–3: الأداة للأدمن، ولمدير كل مجال صفحة مجاله كما في الأداة الحالية (المخصصة: custom-entry).
+      // المسؤول الأعلى في المرحلة 4.
       var TOOL = { D01: 'hr-preview', D02: 'ad-entry', D03: 'proc-entry', D04: 'fin-entry', D05: 'it-entry', D06: 'pm-entry',
-        D07: 'bd-entry', D08: 'legal-entry', D10: 'warehouse-entry', D12: 'risk-entry' };
+        D07: 'bd-entry', D08: 'legal-entry', D09: 'strategy-entry', D10: 'warehouse-entry', D12: 'risk-entry' };
+      if (/^D\d{3}$/.test(m.domain_code || '')) TOOL[m.domain_code] = 'custom-entry';
       if (!m.locked && (m.role === 'admin' || (m.role === 'manager' && TOOL[m.domain_code]))) {
         var open = document.createElement('a');
         open.className = 'open-tool';

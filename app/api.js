@@ -16,9 +16,11 @@
   var DATA_SHEETS = { D02: 'AdministrativeData', D03: 'ProcurementData', D04: 'FinanceData', D05: 'ITData', D06: 'ProjectsData',
     D07: 'BDData', D08: 'LegalData', D10: 'WarehouseData', D12: 'RiskData' };
   var CORE = ['D01'].concat(Object.keys(DATA_SHEETS));
+  // المجالات الأساسية المنقولة، والمخصصة (D001 فما فوق، الدفعة 3).
+  var ANY = { indexOf: function (d) { return CORE.indexOf(d) >= 0 || /^D\d{3}$/.test(d) ? 0 : -1; } };
   var PORTED = {
     getCompanySettings: null,
-    getIndicatorSettings: CORE,
+    getIndicatorSettings: ANY,
     getHRData: null,
     saveHRData: null,
     getAdministrativeData: null,
@@ -32,11 +34,22 @@
     getWarehouseData: null,
     getRiskData: null,
     saveUnifiedDomainIndicatorData: CORE,
-    getEntryCatalog: CORE,
-    saveEntryCatalog: CORE,
-    saveIndicatorSettings: CORE,
-    saveIndicatorTargets: CORE,
-    saveDashboardOrder: CORE
+    getEntryCatalog: ANY,
+    saveEntryCatalog: ANY,
+    saveIndicatorSettings: ANY,
+    saveIndicatorTargets: ANY,
+    saveDashboardOrder: { indexOf: function (d) { return d === 'D09' ? 0 : ANY.indexOf(d); } },
+    // المرحلة 3، الدفعة 2: الاستراتيجية D09 (الخطة للأدمن، وبيانات الشهر لمدير D09).
+    getStrategySettings: null,
+    getStrategyData: null,
+    saveStrategyMonthlyData: null,
+    saveStrategySettings: null,
+    saveStrategyCardSettings: null,
+    saveStrategyCustomCard: null,
+    // المرحلة 3، الدفعة 3: المجالات المخصصة (الإدخال واللوحة). إنشاؤها وإدارة مديريها في المرحلة 4.
+    getCustomDomainRuntime: null,
+    saveCustomDomainIndicatorValue: null,
+    getCustomDomainManagementState: null
   };
   // دوال الجلسة في النظام الحالي لا تُستدعى هنا: الدخول عبر Supabase.
   var NOT_HERE = { getAuthStatus: 1, requestInitialAdminSetup: 1, completeAccountSetup: 1, loginApp: 1, renewDisplaySession: 1 };
@@ -156,6 +169,11 @@
     'displayHeight', 'dependencies'];
   var HR_HEADER = ['period', 'indicatorCode', 'fieldCode', 'organizationalUnit', 'value', 'measurementDate', 'updatedAt', 'revision'];
   var DATA_HEADER = ['period', 'indicatorCode', 'dataJSON', 'updatedAt'];
+  // المجالات المخصصة: مؤشراتها في ورقة Indicators، وقيمها في CustomIndicatorData؛ وCustomIndicators القديمة فارغة.
+  var CUSTOM_DATA_HEADER = ['recordId', 'domainCode', 'indicatorId', 'period', 'inputValuesJson', 'calculatedValue', 'completionStatus',
+    'notes', 'updatedBy', 'updatedAt'];
+  var CUSTOM_INDICATOR_HEADER = ['indicatorId', 'domainCode', 'name', 'metricType', 'unit', 'inputSchemaJson', 'calculationJson',
+    'targetValue', 'direction', 'visualization', 'displayOrder', 'enabled', 'createdAt', 'updatedAt'];
   var cell = function (v) { return v === null || v === undefined ? '' : v; };
   var state = { loaded: 0, values: {}, indicators: {}, rosters: {} };
 
@@ -172,6 +190,8 @@
   async function loadBook() {
     // وضع المرجع (للاختبار فقط): أوراق النظام الحالي كما هي بدل Supabase، للقراءة فقط.
     if (window.KPI_REFERENCE_SHEETS) {
+      // زمن استجابة أول تحميل كما في الخادم، وإلا وصلت الردود قبل أن تطلب الصفحة بقية بياناتها فاختلف ترتيب الرسم.
+      if (!state.loaded) await new Promise(function (r) { setTimeout(r, 400); });
       book._s = {};
       Object.keys(window.KPI_REFERENCE_SHEETS).forEach(function (n) {
         book._s[n] = new Sheet(n, JSON.parse(JSON.stringify(window.KPI_REFERENCE_SHEETS[n])), book);
@@ -186,8 +206,10 @@
       get('memberships?select=role,domain_code,name&org_id=eq.' + o + '&deleted_at=is.null'),
       get('org_preferences?select=preferences&org_id=eq.' + o),
       get('indicators?select=domain_code,indicator_code,name,enabled,sort_order,target,unit,display_shape,settings,updated_at&org_id=eq.' + o + '&deleted_at=is.null&order=domain_code,sort_order,indicator_code'),
-      get('indicator_values?select=domain_code,indicator_code,period,data,revision,updated_at&org_id=eq.' + o + '&domain_code=in.(' + CORE.join(',') + ')&deleted_at=is.null&order=period,indicator_code'),
-      get('entry_rosters?select=domain_code,roster_key,items,revision,updated_at&org_id=eq.' + o + '&deleted_at=is.null')
+      get('indicator_values?select=domain_code,indicator_code,period,data,revision,updated_at&org_id=eq.' + o + '&deleted_at=is.null&order=period,indicator_code'),
+      get('entry_rosters?select=domain_code,roster_key,items,revision,updated_at&org_id=eq.' + o + '&deleted_at=is.null'),
+      get('strategy_plans?select=settings,revision,updated_at&org_id=eq.' + o + '&deleted_at=is.null'),
+      get('strategy_values?select=period,data,revision,updated_at&org_id=eq.' + o + '&card_code=eq.MONTH&deleted_at=is.null&order=period')
     ]);
     var org = res[0][0] || {}, domains = res[1], members = res[2], prefs = (res[3][0] || {}).preferences || {};
     var byRole = function (role, d) { return members.filter(function (m) { return m.role === role && (!d || m.domain_code === d); })[0] || {}; };
@@ -207,8 +229,10 @@
     }
     var customSheet = [['domainCode', 'name', 'description', 'enabled', 'accessState', 'displayOrder', 'managerName', 'managerEmail',
       'managerPhone', 'createdAt', 'updatedAt']].concat(custom.map(function (d) {
+        // مدير المجال المخصص هو صاحب العضوية في القاعدة (لا البريد المسجل في الورقة)، فبريده هو بريد الجلسة.
+        var email = CTX.role === 'manager' && CTX.domainCode === d.code ? CTX.email : cell(d.responsible_email);
         return [d.code, d.name, cell(d.description), d.enabled, d.access_state, d.display_order, cell(byRole('manager', d.code).name),
-          cell(d.responsible_email), '', cell(d.created_at), cell(d.updated_at)];
+          email, '', cell(d.created_at), cell(d.updated_at)];
       }));
     var prefSheet = [['key', 'value']].concat(Object.keys(prefs).map(function (k) { return [k, cell(prefs[k])]; }));
 
@@ -220,7 +244,7 @@
     res[4].forEach(function (i) { state.indicators[i.domain_code + '|' + i.indicator_code] = i; });
 
     // HRData: سجلات كل مؤشر وشهر؛ وبقية المجالات: صف لكل مؤشر وشهر، والقيمة نص JSON كما في الملف الحالي.
-    var hr = [HR_HEADER.slice()], dataSheets = {};
+    var hr = [HR_HEADER.slice()], dataSheets = {}, customData = [CUSTOM_DATA_HEADER.slice()];
     Object.keys(DATA_SHEETS).forEach(function (d) { dataSheets[d] = [DATA_HEADER.slice()]; });
     state.values = {};
     res[5].forEach(function (v) {
@@ -232,6 +256,10 @@
         });
       } else if (dataSheets[v.domain_code]) {
         dataSheets[v.domain_code].push([v.period, v.indicator_code, JSON.stringify(v.data), v.updated_at]);
+      } else if (/^D\d{3}$/.test(v.domain_code)) {
+        var x = v.data || {};
+        customData.push([cell(x.recordId), v.domain_code, v.indicator_code, v.period, JSON.stringify(x.inputValues || {}),
+          cell(x.calculatedValue), cell(x.completionStatus), cell(x.notes), '', v.updated_at]);
       }
     });
 
@@ -242,15 +270,24 @@
       ros.push([r.domain_code, r.roster_key, JSON.stringify(r.items), r.updated_at]);
     });
 
+    // الاستراتيجية: StrategySetup (الصف الثاني: configJSON) وStrategyData (صف لكل شهر).
+    var plan = res[7][0];
+    state.plan = plan || null;
+    var setup = [['configJSON', 'updatedAt']].concat(plan ? [[JSON.stringify(plan.settings), plan.updated_at]] : []);
+    var strat = [['period', 'dataJSON', 'updatedAt']];
+    state.strategy = {};
+    res[8].forEach(function (v) { state.strategy[v.period] = v; strat.push([v.period, JSON.stringify(v.data), v.updated_at]); });
+
     book._s = {};
-    [['Settings', settings], ['CustomDomains', customSheet], ['AppPreferences', prefSheet], ['Indicators', indSheet],
-     ['HRData', hr], ['EntryRosters', ros]].forEach(function (x) { book._s[x[0]] = new Sheet(x[0], x[1], book); });
+    [['StrategySetup', setup], ['StrategyData', strat], ['Settings', settings], ['CustomDomains', customSheet], ['AppPreferences', prefSheet], ['Indicators', indSheet],
+     ['HRData', hr], ['EntryRosters', ros], ['CustomIndicatorData', customData],
+     ['CustomIndicators', [CUSTOM_INDICATOR_HEADER.slice()]]].forEach(function (x) { book._s[x[0]] = new Sheet(x[0], x[1], book); });
     Object.keys(DATA_SHEETS).forEach(function (d) { book._s[DATA_SHEETS[d]] = new Sheet(DATA_SHEETS[d], dataSheets[d], book); });
     state.loaded = Date.now();
   }
 
   // ===== حفظ ما تغيّر =====
-  var WRITABLE = ['Indicators', 'HRData', 'EntryRosters'].concat(Object.keys(DATA_SHEETS).map(function (d) { return DATA_SHEETS[d]; }));
+  var WRITABLE = ['Indicators', 'HRData', 'EntryRosters', 'StrategySetup', 'StrategyData', 'CustomIndicatorData'].concat(Object.keys(DATA_SHEETS).map(function (d) { return DATA_SHEETS[d]; }));
   function snapshot() {
     var s = {};
     Object.keys(book._s).forEach(function (k) { s[k] = JSON.stringify(book._s[k]._d); });
@@ -319,6 +356,45 @@
       if (changed.indexOf(DATA_SHEETS[dc]) < 0) continue;
       await saveGroups(dc, dataGroups(objects(new Sheet(DATA_SHEETS[dc], JSON.parse(before[DATA_SHEETS[dc]])))),
         dataGroups(objects(book._s[DATA_SHEETS[dc]])), function (x) { return x; });
+    }
+
+    if (changed.indexOf('CustomIndicatorData') >= 0) {
+      var cOld = {}, cNow = {};
+      var ckey = function (r) { return r.domainCode + '|' + period(r.period) + '|' + r.indicatorId; };
+      objects(new Sheet('CustomIndicatorData', JSON.parse(before.CustomIndicatorData))).forEach(function (r) { cOld[ckey(r)] = r; });
+      objects(book._s.CustomIndicatorData).forEach(function (r) { cNow[ckey(r)] = r; });
+      for (var ck in cNow) {
+        var c = cNow[ck], was = cOld[ck];
+        var payload = { recordId: String(c.recordId || ''), inputValues: null, calculatedValue: c.calculatedValue === '' ? '' : c.calculatedValue,
+          completionStatus: String(c.completionStatus || ''), notes: String(c.notes || '') };
+        try { payload.inputValues = JSON.parse(String(c.inputValuesJson || '{}')); } catch (e) { throw new Error('بيانات غير صالحة.'); }
+        if (was && JSON.stringify([was.recordId, was.inputValuesJson, was.calculatedValue, was.completionStatus, was.notes]) ===
+          JSON.stringify([c.recordId, c.inputValuesJson, c.calculatedValue, c.completionStatus, c.notes])) continue;
+        var cur2 = state.values[ck];
+        await rpc('save_indicator_value', { p_indicator_code: String(c.indicatorId), p_period: period(c.period), p_data: payload,
+          p_expected_revision: cur2 ? cur2.revision : null, p_org_id: CTX.orgId });
+      }
+      for (var ok2 in cOld) if (!(ok2 in cNow)) throw new Error('حذف قيمة مؤشر مخصص غير متاح.');
+    }
+
+    if (changed.indexOf('StrategySetup') >= 0) {
+      var cfg = book._s.StrategySetup.getRange(2, 1).getValue(), settingsJson;
+      try { settingsJson = JSON.parse(String(cfg || '{}')); } catch (e) { throw new Error('إعدادات الخطة غير صالحة.'); }
+      await req('POST', '/rest/v1/strategy_plans?on_conflict=org_id', { org_id: CTX.orgId, settings: settingsJson, deleted_at: null },
+        { Prefer: 'resolution=merge-duplicates,return=minimal' });
+    }
+    if (changed.indexOf('StrategyData') >= 0) {
+      var sOld = {}, sNow = {};
+      objects(new Sheet('StrategyData', JSON.parse(before.StrategyData))).forEach(function (r) { sOld[period(r.period)] = String(r.dataJSON); });
+      objects(book._s.StrategyData).forEach(function (r) { sNow[period(r.period)] = String(r.dataJSON); });
+      for (var sp in sNow) {
+        if (sOld[sp] === sNow[sp]) continue;
+        var sd;
+        try { sd = JSON.parse(sNow[sp]); } catch (e) { throw new Error('بيانات الاستراتيجية غير صالحة.'); }
+        await rpc('save_strategy_period', { p_period: sp, p_data: sd,
+          p_expected_revision: state.strategy[sp] ? state.strategy[sp].revision : null, p_org_id: CTX.orgId });
+      }
+      for (var op in sOld) if (!(op in sNow)) throw new Error('حذف بيانات شهر كامل غير متاح.');
     }
 
     if (changed.indexOf('Indicators') >= 0) {
@@ -436,7 +512,17 @@
     var a = args[0];
     return String((a && typeof a === 'object' ? a.domainCode : a) || '');
   }
+  // إصلاح في النسخة الجديدة فقط (QA، بقرار عبدالرحمن 7 ديسمبر): شاشات المجالات المخصصة في الكود الحالي
+  // تستدعي getCustomDomainRuntime(domainCode, period) وsaveCustomDomainIndicatorValue(payload) بلا رمز الجلسة
+  // الذي تنتظره الدالتان أولاً، فتفشلان. الجلسة هنا جلسة Supabase، فيُضاف رمز صوري في موضعه.
+  function fixCustomArgs(name, args) {
+    if (name === 'getCustomDomainRuntime' && /^D\d{3}$/.test(String(args[0] || ''))) return ['session'].concat(args);
+    if (name === 'saveCustomDomainIndicatorValue' && args[0] && typeof args[0] === 'object') return ['session'].concat(args);
+    if ((name === 'getCustomDomainRuntime' || name === 'saveCustomDomainIndicatorValue') && args[0] === '') return ['session'].concat(args.slice(1));
+    return args;
+  }
   async function invoke(name, args) {
+    args = fixCustomArgs(name, args);
     if (NOT_HERE[name]) throw new Error('الدخول في النسخة الجديدة من صفحة الدخول.');
     if (!Object.prototype.hasOwnProperty.call(PORTED, name)) throw new Error('هذه الوظيفة لم تُنقل بعد إلى النسخة الجديدة (' + name + ').');
     var allowed = PORTED[name];
@@ -461,6 +547,10 @@
   }, context: CTX, reload: loadBook };
 
   // ===== google.script =====
+  function domReady() {
+    if (document.readyState !== 'loading') return Promise.resolve();
+    return new Promise(function (res) { document.addEventListener('DOMContentLoaded', function () { res(); }, { once: true }); });
+  }
   function runner(ok, fail, user) {
     return new Proxy({}, { get: function (_, key) {
       if (key === 'withSuccessHandler') return function (f) { return runner(f, fail, user); };
@@ -469,7 +559,9 @@
       if (typeof key !== 'string') return undefined;
       return function () {
         var args = Array.prototype.slice.call(arguments);
-        window.KPI_API.invoke(key, args).then(function (r) { if (ok) ok(r, user); }, function (e) {
+        // في Apps Script لا يصل الرد قبل اكتمال تحميل الصفحة (window.App يُعرَّف في سكربت لاحق)؛
+        // فلا تُسلَّم الردود قبل ذلك هنا أيضاً، وإلا اختلف الرسم حين تكون البيانات جاهزة (وضع المرجع).
+        domReady().then(function () { return window.KPI_API.invoke(key, args); }).then(function (r) { if (ok) ok(r, user); }, function (e) {
           var err = e instanceof Error ? e : new Error(String(e));
           if (!/لم [تي]ُنقل بعد/.test(err.message)) console.error(key, err);
           if (fail) fail(err, user); else console.warn(key, err.message);
