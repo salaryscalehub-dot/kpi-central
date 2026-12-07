@@ -692,6 +692,23 @@
   L('authAssertTenantActive_ = function () {};');
   // حدود الباقة من ورقة المنصة في الدفعة 5 (القرار 8)؛ حتى ذلك الحين لا حد هنا.
   L('planGuardChange_ = function () {};');
+  // بقرار عبدالرحمن (7 ديسمبر، النسخة الجديدة فقط): حفظ الإعدادات لا يشترط مدير كل مجال مفعّل ولا المسؤول الأعلى.
+  // المدراء يُعيَّنون من «إدارة مدراء المجالات» متى توفروا؛ والتحقق من صيغة البريد إن أُدخل باقٍ.
+  L('(function () {' +
+    'var domains = normalizeDomains_, company = normalizeCompany_;' +
+    'normalizeDomains_ = function (incoming, current) {' +
+    '  var on = {};' +
+    '  var asOff = (incoming || []).map(function (i) { if (!i || typeof i !== "object" || Array.isArray(i)) return i; on[i.code] = i.enabled;' +
+    '    return Object.assign({}, i, { enabled: typeof i.enabled === "boolean" ? false : i.enabled }); });' +
+    '  return domains(asOff, current).map(function (d) { if (Object.prototype.hasOwnProperty.call(on, d.code)) d.enabled = on[d.code]; return d; });' +
+    '};' +
+    'normalizeCompany_ = function (c) {' +
+    '  var none = c && !String(c.seniorName || "").trim() && !String(c.seniorEmail || "").trim();' +
+    '  var r = company(none ? Object.assign({}, c, { seniorName: "-", seniorEmail: "none@example.com" }) : c);' +
+    '  if (none) { r.seniorName = ""; r.seniorEmail = ""; }' +
+    '  return r;' +
+    '};' +
+    '})();');
 
   // ===== تنفيذ دالة =====
   var queue = Promise.resolve();
