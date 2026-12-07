@@ -142,16 +142,16 @@
       if (m.domain_code) add('المجال', m.domain_code);
       add('الحالة', m.locked ? (m.lock_message || 'مقفلة') : 'نشطة', m.locked ? 'locked' : '');
       // المرحلتان 2–3: الأداة للأدمن، ولمدير كل مجال صفحة مجاله كما في الأداة الحالية (المخصصة: custom-entry).
-      // المسؤول الأعلى في المرحلة 4.
+      // والمسؤول الأعلى: الأداة نفسها، وتفتح له معاينة الداشبورد الكلي كما في الأداة الحالية (المرحلة 4).
       var TOOL = { D01: 'hr-preview', D02: 'ad-entry', D03: 'proc-entry', D04: 'fin-entry', D05: 'it-entry', D06: 'pm-entry',
         D07: 'bd-entry', D08: 'legal-entry', D09: 'strategy-entry', D10: 'warehouse-entry', D12: 'risk-entry' };
       if (/^D\d{3}$/.test(m.domain_code || '')) TOOL[m.domain_code] = 'custom-entry';
-      if (!m.locked && (m.role === 'admin' || (m.role === 'manager' && TOOL[m.domain_code]))) {
+      if (!m.locked && (m.role === 'admin' || m.role === 'senior' || (m.role === 'manager' && TOOL[m.domain_code]))) {
         var open = document.createElement('a');
         open.className = 'open-tool';
-        open.href = m.role === 'admin' ? 'tool.html'
+        open.href = m.role !== 'manager' ? 'tool.html'
           : 'tool.html?page=' + TOOL[m.domain_code] + '&domain=' + m.domain_code;
-        open.textContent = m.role === 'admin' ? 'فتح الأداة' : 'فتح شاشة المجال';
+        open.textContent = m.role === 'admin' ? 'فتح الأداة' : m.role === 'senior' ? 'فتح لوحة الأداء' : 'فتح شاشة المجال';
         open.addEventListener('click', function () {
           sessionStorage.clear();
           sessionStorage.setItem('kpiOrgId', m.org_id);

@@ -49,7 +49,13 @@
     // المرحلة 3، الدفعة 3: المجالات المخصصة (الإدخال واللوحة). إنشاؤها وإدارة مديريها في المرحلة 4.
     getCustomDomainRuntime: null,
     saveCustomDomainIndicatorValue: null,
-    getCustomDomainManagementState: null
+    getCustomDomainManagementState: null,
+    // المرحلة 4، الدفعة 1: إعدادات الشركة والنظام ومدة تقليب شاشة العرض.
+    saveCompanySettings: null,
+    getAdminSystemSettings: null,
+    saveAdminSystemSettings: null,
+    getExecutiveRotation: null,
+    saveExecutiveRotation: null
   };
   // دوال الجلسة في النظام الحالي لا تُستدعى هنا: الدخول عبر Supabase.
   var NOT_HERE = { getAuthStatus: 1, requestInitialAdminSetup: 1, completeAccountSetup: 1, loginApp: 1, renewDisplaySession: 1 };
@@ -140,6 +146,8 @@
       return out;
     },
     getDisplayValues: function () { return this.getValues().map(function (r) { return r.map(String); }); },
+    // لا معادلات في الكتاب الافتراضي.
+    getFormulas: function () { return this.getValues().map(function (r) { return r.map(function () { return ''; }); }); },
     getValue: function () { return this.getValues()[0][0]; },
     setValues: function (v) {
       for (var i = 0; i < v.length; i++) {
@@ -204,14 +212,16 @@
       get('organizations?select=id,name&id=eq.' + o),
       get('domains?select=code,name,enabled,responsible_email,access_state,display_order,description,created_at,updated_at&org_id=eq.' + o + '&deleted_at=is.null&order=display_order,code'),
       get('memberships?select=role,domain_code,name&org_id=eq.' + o + '&deleted_at=is.null'),
-      get('org_preferences?select=preferences&org_id=eq.' + o),
+      get('org_preferences?select=preferences,rotation_seconds&org_id=eq.' + o),
       get('indicators?select=domain_code,indicator_code,name,enabled,sort_order,target,unit,display_shape,settings,updated_at&org_id=eq.' + o + '&deleted_at=is.null&order=domain_code,sort_order,indicator_code'),
       get('indicator_values?select=domain_code,indicator_code,period,data,revision,updated_at&org_id=eq.' + o + '&deleted_at=is.null&order=period,indicator_code'),
       get('entry_rosters?select=domain_code,roster_key,items,revision,updated_at&org_id=eq.' + o + '&deleted_at=is.null'),
       get('strategy_plans?select=settings,revision,updated_at&org_id=eq.' + o + '&deleted_at=is.null'),
-      get('strategy_values?select=period,data,revision,updated_at&org_id=eq.' + o + '&card_code=eq.MONTH&deleted_at=is.null&order=period')
+      get('strategy_values?select=period,data,revision,updated_at&org_id=eq.' + o + '&card_code=eq.MONTH&deleted_at=is.null&order=period'),
+      rpc('org_members', { p_org_id: CTX.orgId })
     ]);
     var org = res[0][0] || {}, domains = res[1], members = res[2], prefs = (res[3][0] || {}).preferences || {};
+    state.prefs = res[3][0] || null;
     var byRole = function (role, d) { return members.filter(function (m) { return m.role === role && (!d || m.domain_code === d); })[0] || {}; };
 
     // Settings: الشركة في الأعمدة A–E، والمجالات الأساسية في G–L (كما في الملف الحالي).
@@ -219,14 +229,19 @@
       'كود المجال', 'المجال', 'التفعيل', 'اسم المسؤول', 'البريد الإلكتروني', 'رقم الجوال']];
     var core = domains.filter(function (d) { return d.code.length === 3; });
     var custom = domains.filter(function (d) { return d.code.length === 4; });
+    // البريد من org_members: الأدمن يرى بريد كل الأعضاء، وغيره بريده فقط.
+    var emails = res[9] || [];
+    var emailOf = function (role, d) { return (emails.filter(function (m) { return m.role === role && (!d || m.domain_code === d); })[0] || {}).email || ''; };
     var admin = byRole('admin'), senior = byRole('senior');
     for (var i = 0; i < Math.max(core.length, 1); i++) {
       var d = core[i];
       settings.push([i === 0 ? cell(org.name) : '', i === 0 ? cell(admin.name) : '', i === 0 && CTX.role === 'admin' ? CTX.email : '',
-        i === 0 ? cell(senior.name) : '', '', '',
+        i === 0 ? cell(senior.name) : '', i === 0 ? emailOf('senior') : '', '',
         d ? d.code : '', d ? d.name : '', d ? (d.enabled ? 'نعم' : 'لا') : '', d ? cell(byRole('manager', d.code).name) : '',
-        d ? cell(d.responsible_email) : '', '']);
+        d ? (emailOf('manager', d.code) || cell(d.responsible_email)) : '', '']);
     }
+    // إعدادات النظام في الخلية M2 كما في الملف الحالي (getAdminSystemSettings).
+    if (prefs.ADMIN_SYSTEM_SETTINGS) { settings[0].push('ADMIN_SYSTEM_SETTINGS'); settings[1].push(JSON.stringify(prefs.ADMIN_SYSTEM_SETTINGS)); }
     var customSheet = [['domainCode', 'name', 'description', 'enabled', 'accessState', 'displayOrder', 'managerName', 'managerEmail',
       'managerPhone', 'createdAt', 'updatedAt']].concat(custom.map(function (d) {
         // مدير المجال المخصص هو صاحب العضوية في القاعدة (لا البريد المسجل في الورقة)، فبريده هو بريد الجلسة.
@@ -234,7 +249,7 @@
         return [d.code, d.name, cell(d.description), d.enabled, d.access_state, d.display_order, cell(byRole('manager', d.code).name),
           email, '', cell(d.created_at), cell(d.updated_at)];
       }));
-    var prefSheet = [['key', 'value']].concat(Object.keys(prefs).map(function (k) { return [k, cell(prefs[k])]; }));
+    var prefSheet = [['key', 'value']].concat(Object.keys(prefs).filter(function (k) { return k !== 'ADMIN_SYSTEM_SETTINGS'; }).map(function (k) { return [k, cell(prefs[k])]; }));
 
     // Indicators: الصف الكامل محفوظ في settings، والأعمدة (الاسم، التفعيل، المستهدف) هي المرجع.
     var header = IND_HEADER.slice(), rows = res[4].map(indicatorRow);
@@ -283,14 +298,19 @@
      ['HRData', hr], ['EntryRosters', ros], ['CustomIndicatorData', customData],
      ['CustomIndicators', [CUSTOM_INDICATOR_HEADER.slice()]]].forEach(function (x) { book._s[x[0]] = new Sheet(x[0], x[1], book); });
     Object.keys(DATA_SHEETS).forEach(function (d) { book._s[DATA_SHEETS[d]] = new Sheet(DATA_SHEETS[d], dataSheets[d], book); });
+    // مدة تقليب شاشة العرض: خاصية المنشأة EXEC_ROTATE_MINUTES في الأداة الحالية (authProps_).
+    delete memory[ROTATE_KEY()];
+    if (state.prefs && state.prefs.rotation_seconds) memory[ROTATE_KEY()] = String(state.prefs.rotation_seconds / 60);
     state.loaded = Date.now();
   }
+  function ROTATE_KEY() { return 'T_' + CTX.orgId + '_EXEC_ROTATE_MINUTES'; }
 
   // ===== حفظ ما تغيّر =====
-  var WRITABLE = ['Indicators', 'HRData', 'EntryRosters', 'StrategySetup', 'StrategyData', 'CustomIndicatorData'].concat(Object.keys(DATA_SHEETS).map(function (d) { return DATA_SHEETS[d]; }));
+  var WRITABLE = ['Settings', 'AppPreferences', 'Indicators', 'HRData', 'EntryRosters', 'StrategySetup', 'StrategyData', 'CustomIndicatorData'].concat(Object.keys(DATA_SHEETS).map(function (d) { return DATA_SHEETS[d]; }));
   function snapshot() {
     var s = {};
     Object.keys(book._s).forEach(function (k) { s[k] = JSON.stringify(book._s[k]._d); });
+    s.__rotate = memory[ROTATE_KEY()];
     return s;
   }
   function objects(sheet) {
@@ -347,6 +367,41 @@
     var changed = Object.keys(book._s).filter(function (k) { return JSON.stringify(book._s[k]._d) !== before[k]; });
     var bad = changed.filter(function (k) { return WRITABLE.indexOf(k) < 0; });
     if (bad.length) throw new Error('هذه الوظيفة لم تُنقل بعد إلى النسخة الجديدة (' + bad.join('، ') + ').');
+
+    // إعدادات الشركة (Settings) والتفضيلات (AppPreferences) ومدة التقليب.
+    var prefPatch = {};
+    if (changed.indexOf('Settings') >= 0) {
+      var sOld0 = JSON.parse(before.Settings), sNew0 = book._s.Settings._d;
+      var at = function (rows, r, c) { var v = (rows[r] || [])[c]; return v === undefined || v === null ? '' : String(v).replace(/^'/, '').trim(); };
+      var rowsN = Math.max(sOld0.length, sNew0.length), colsN = 0;
+      sOld0.concat(sNew0).forEach(function (r) { colsN = Math.max(colsN, r.length); });
+      var orgName = null, domPatch = {}, other = [];
+      for (var ri = 1; ri < rowsN; ri++) for (var ci = 0; ci < colsN; ci++) {
+        var a0 = at(sOld0, ri, ci), b0 = at(sNew0, ri, ci);
+        if (a0 === b0) continue;
+        var code0 = at(sNew0, ri, 6) || at(sOld0, ri, 6);
+        if (ri === 1 && ci === 0) orgName = b0;
+        else if (ri === 1 && ci === 12) prefPatch.ADMIN_SYSTEM_SETTINGS = JSON.parse(b0);
+        else if (ci === 7 && code0) (domPatch[code0] = domPatch[code0] || {}).name = b0;
+        else if (ci === 8 && code0) (domPatch[code0] = domPatch[code0] || {}).enabled = b0 === 'نعم';
+        else other.push((ri + 1) + ':' + (ci + 1));
+      }
+      if (other.length) throw new Error('هذه الوظيفة لم تُنقل بعد إلى النسخة الجديدة (المسؤولون وبريدهم في إعدادات الشركة).');
+      if (orgName !== null) await req('PATCH', '/rest/v1/organizations?id=eq.' + eq(CTX.orgId), { name: orgName }, { Prefer: 'return=minimal' });
+      for (var dcode in domPatch) {
+        await req('PATCH', '/rest/v1/domains?org_id=eq.' + eq(CTX.orgId) + '&code=eq.' + eq(dcode), domPatch[dcode], { Prefer: 'return=minimal' });
+      }
+    }
+    if (changed.indexOf('AppPreferences') >= 0) {
+      objects(book._s.AppPreferences).forEach(function (r) { if (r.key) prefPatch[String(r.key)] = String(r.value); });
+    }
+    var rotate = memory[ROTATE_KEY()];
+    var prefBody = {};
+    if (Object.keys(prefPatch).length) prefBody.preferences = Object.assign({}, (state.prefs || {}).preferences || {}, prefPatch);
+    if (rotate !== before.__rotate && rotate !== undefined) prefBody.rotation_seconds = Math.round(Number(rotate) * 60);
+    if (Object.keys(prefBody).length) {
+      await req('PATCH', '/rest/v1/org_preferences?org_id=eq.' + eq(CTX.orgId), prefBody, { Prefer: 'return=minimal' });
+    }
 
     if (changed.indexOf('HRData') >= 0) {
       await saveGroups('D01', hrGroups(objects(new Sheet('HRData', JSON.parse(before.HRData)))), hrGroups(objects(book._s.HRData)),
@@ -531,7 +586,9 @@
     if (writes || Date.now() - state.loaded > 5000) await loadBook();
     var before = snapshot(), result;
     try {
-      result = L(name).apply(null, args);
+      // سياق الجلسة كما يضبطه غلاف الصلاحيات في Apps Script (authInstall_) لبعض الدوال (saveExecutiveRotation).
+      L('AUTH_CONTEXT_ = window.__kpiSession()');
+      try { result = L(name).apply(null, args); } finally { L('AUTH_CONTEXT_ = null'); }
       if (writes) await persist(before);
     } catch (e) {
       state.loaded = 0; // نعيد التحميل في الاستدعاء التالي: الأوراق قد تكون تغيّرت جزئياً.
