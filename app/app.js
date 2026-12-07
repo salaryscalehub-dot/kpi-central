@@ -141,6 +141,27 @@
       add('الصلاحية', ROLE[m.role] || m.role);
       if (m.domain_code) add('المجال', m.domain_code);
       add('الحالة', m.locked ? (m.lock_message || 'مقفلة') : 'نشطة', m.locked ? 'locked' : '');
+      // المرحلة 2: لوحة الموارد البشرية (D01) للأدمن ولمدير D01. بقية الشاشات تُفتح في مراحل لاحقة.
+      if (!m.locked && (m.role === 'admin' || (m.role === 'manager' && m.domain_code === 'D01'))) {
+        var open = document.createElement('a');
+        open.className = 'open-tool';
+        open.href = 'tool.html?page=hr-preview&domain=D01';
+        open.textContent = 'لوحة الموارد البشرية';
+        open.addEventListener('click', function () {
+          sessionStorage.clear();
+          sessionStorage.setItem('kpiOrgId', m.org_id);
+          sessionStorage.setItem('kpiUserRole', m.role);
+          sessionStorage.setItem('kpiDomainCode', m.domain_code || '');
+          // يُمرَّر آخر معامل في كل استدعاء كما في Apps Script؛ الجلسة الفعلية من Supabase.
+          sessionStorage.setItem('kpiSessionToken', 'supabase');
+        });
+        d.appendChild(open);
+      } else if (!m.locked) {
+        var soon = document.createElement('div');
+        soon.className = 'hint';
+        soon.textContent = 'شاشات هذه الصلاحية تُتاح في مرحلة لاحقة من النقل.';
+        d.appendChild(soon);
+      }
       box.appendChild(d);
     });
     show('home');

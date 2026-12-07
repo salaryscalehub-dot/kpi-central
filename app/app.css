@@ -78,3 +78,5 @@ input[dir=ltr]{text-align:left}
 .member strong{color:var(--ink)}
 .member .locked{color:var(--err)}
 #v-home .hint{margin-bottom:16px}
+.member .open-tool{display:inline-block;margin-top:10px;padding:9px 16px;border-radius:10px;background:linear-gradient(135deg,#173b63,#0f2744);color:#fff;font-weight:700;text-decoration:none;font-size:14px}
+.member .open-tool:hover{filter:brightness(1.1)}
