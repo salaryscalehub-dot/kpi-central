@@ -10,19 +10,33 @@
   var STORE = 'kpi.session';
   var TZ_OFFSET_H = 3; // الرياض، بلا توقيت صيفي.
 
-  // ===== الدوال المنقولة (المرحلة 2: الموارد البشرية D01) =====
+  // ===== الدوال المنقولة (المرحلة 2: الموارد البشرية D01؛ المرحلة 3: بقية المجالات الأساسية) =====
   // للدوال ذات المجال: المجالات المسموحة الآن. غير المذكور يعيد «لم تُنقل بعد».
+  // أوراق بيانات المجالات (كلها بشكل period، indicatorCode، dataJSON، updatedAt).
+  var DATA_SHEETS = { D02: 'AdministrativeData', D03: 'ProcurementData', D04: 'FinanceData', D05: 'ITData', D06: 'ProjectsData',
+    D07: 'BDData', D08: 'LegalData', D10: 'WarehouseData', D12: 'RiskData' };
+  var CORE = ['D01'].concat(Object.keys(DATA_SHEETS));
   var PORTED = {
     getCompanySettings: null,
-    getIndicatorSettings: ['D01'],
+    getIndicatorSettings: CORE,
     getHRData: null,
     saveHRData: null,
-    saveUnifiedDomainIndicatorData: ['D01'],
-    getEntryCatalog: ['D01'],
-    saveEntryCatalog: ['D01'],
-    saveIndicatorSettings: ['D01'],
-    saveIndicatorTargets: ['D01'],
-    saveDashboardOrder: ['D01']
+    getAdministrativeData: null,
+    getProcurementData: null,
+    getProcurementSettings: null,
+    getFinanceData: null,
+    getITData: null,
+    getProjectsData: null,
+    getBDData: null,
+    getLegalData: null,
+    getWarehouseData: null,
+    getRiskData: null,
+    saveUnifiedDomainIndicatorData: CORE,
+    getEntryCatalog: CORE,
+    saveEntryCatalog: CORE,
+    saveIndicatorSettings: CORE,
+    saveIndicatorTargets: CORE,
+    saveDashboardOrder: CORE
   };
   // دوال الجلسة في النظام الحالي لا تُستدعى هنا: الدخول عبر Supabase.
   var NOT_HERE = { getAuthStatus: 1, requestInitialAdminSetup: 1, completeAccountSetup: 1, loginApp: 1, renewDisplaySession: 1 };
@@ -131,7 +145,7 @@
     setNumberFormat: function () { return this; }, setNumberFormats: function () { return this; }
   };
 
-  var book = { _s: {}, getSheetByName: function (n) { return this._s[n] || null; }, getId: function () { return CTX && CTX.orgId; },
+  var book = { _s: {}, getSheetByName: function (n) { return this._s[n] || null; }, getId: function () { return CTX && CTX.orgId; }, getSpreadsheetTimeZone: function () { return 'Asia/Riyadh'; },
     getSheets: function () { var s = this._s; return Object.keys(s).map(function (k) { return s[k]; }); },
     insertSheet: function (n) { throw new Error('هذه الوظيفة لم تُنقل بعد إلى النسخة الجديدة (ورقة ' + n + ').'); } };
 
@@ -141,6 +155,7 @@
     'calculationConfig', 'isCustom', 'measurementBasis', 'tolerancePercent', 'displayOrientation', 'order', 'displayWidth',
     'displayHeight', 'dependencies'];
   var HR_HEADER = ['period', 'indicatorCode', 'fieldCode', 'organizationalUnit', 'value', 'measurementDate', 'updatedAt', 'revision'];
+  var DATA_HEADER = ['period', 'indicatorCode', 'dataJSON', 'updatedAt'];
   var cell = function (v) { return v === null || v === undefined ? '' : v; };
   var state = { loaded: 0, values: {}, indicators: {}, rosters: {} };
 
@@ -171,7 +186,7 @@
       get('memberships?select=role,domain_code,name&org_id=eq.' + o + '&deleted_at=is.null'),
       get('org_preferences?select=preferences&org_id=eq.' + o),
       get('indicators?select=domain_code,indicator_code,name,enabled,sort_order,target,unit,display_shape,settings,updated_at&org_id=eq.' + o + '&deleted_at=is.null&order=domain_code,sort_order,indicator_code'),
-      get('indicator_values?select=domain_code,indicator_code,period,data,revision,updated_at&org_id=eq.' + o + '&domain_code=eq.D01&deleted_at=is.null&order=period,indicator_code'),
+      get('indicator_values?select=domain_code,indicator_code,period,data,revision,updated_at&org_id=eq.' + o + '&domain_code=in.(' + CORE.join(',') + ')&deleted_at=is.null&order=period,indicator_code'),
       get('entry_rosters?select=domain_code,roster_key,items,revision,updated_at&org_id=eq.' + o + '&deleted_at=is.null')
     ]);
     var org = res[0][0] || {}, domains = res[1], members = res[2], prefs = (res[3][0] || {}).preferences || {};
@@ -204,15 +219,20 @@
     state.indicators = {};
     res[4].forEach(function (i) { state.indicators[i.domain_code + '|' + i.indicator_code] = i; });
 
-    // HRData: سجلات كل مؤشر وشهر.
-    var hr = [HR_HEADER.slice()];
+    // HRData: سجلات كل مؤشر وشهر؛ وبقية المجالات: صف لكل مؤشر وشهر، والقيمة نص JSON كما في الملف الحالي.
+    var hr = [HR_HEADER.slice()], dataSheets = {};
+    Object.keys(DATA_SHEETS).forEach(function (d) { dataSheets[d] = [DATA_HEADER.slice()]; });
     state.values = {};
     res[5].forEach(function (v) {
-      state.values[v.period + '|' + v.indicator_code] = v;
-      ((v.data && v.data.records) || []).forEach(function (r) {
-        hr.push([v.period, v.indicator_code, r.fieldCode, cell(r.organizationalUnit), cell(r.value), cell(r.measurementDate),
-          v.updated_at, String(v.revision)]);
-      });
+      state.values[v.domain_code + '|' + v.period + '|' + v.indicator_code] = v;
+      if (v.domain_code === 'D01') {
+        ((v.data && v.data.records) || []).forEach(function (r) {
+          hr.push([v.period, v.indicator_code, r.fieldCode, cell(r.organizationalUnit), cell(r.value), cell(r.measurementDate),
+            v.updated_at, String(v.revision)]);
+        });
+      } else if (dataSheets[v.domain_code]) {
+        dataSheets[v.domain_code].push([v.period, v.indicator_code, JSON.stringify(v.data), v.updated_at]);
+      }
     });
 
     var ros = [['domainCode', 'groupCode', 'itemsJSON', 'updatedAt']];
@@ -225,11 +245,12 @@
     book._s = {};
     [['Settings', settings], ['CustomDomains', customSheet], ['AppPreferences', prefSheet], ['Indicators', indSheet],
      ['HRData', hr], ['EntryRosters', ros]].forEach(function (x) { book._s[x[0]] = new Sheet(x[0], x[1], book); });
+    Object.keys(DATA_SHEETS).forEach(function (d) { book._s[DATA_SHEETS[d]] = new Sheet(DATA_SHEETS[d], dataSheets[d], book); });
     state.loaded = Date.now();
   }
 
   // ===== حفظ ما تغيّر =====
-  var WRITABLE = ['Indicators', 'HRData', 'EntryRosters'];
+  var WRITABLE = ['Indicators', 'HRData', 'EntryRosters'].concat(Object.keys(DATA_SHEETS).map(function (d) { return DATA_SHEETS[d]; }));
   function snapshot() {
     var s = {};
     Object.keys(book._s).forEach(function (k) { s[k] = JSON.stringify(book._s[k]._d); });
@@ -251,6 +272,39 @@
     return g;
   }
 
+  function dataGroups(rows) {
+    var g = {};
+    rows.forEach(function (r) {
+      var k = period(r.period) + '|' + r.indicatorCode, v;
+      try { v = JSON.parse(String(r.dataJSON)); } catch (e) { throw new Error('بيانات غير صالحة.'); }
+      g[k] = v;
+    });
+    return g;
+  }
+  // يرسل ما تغيّر لكل شهر: مؤشر واحد بمراجعته، أو الشهر كله دفعة واحدة إن تغيّر أكثر من مؤشر.
+  async function saveGroups(domain, old, now, wrap) {
+    var periods = {};
+    Object.keys(old).concat(Object.keys(now)).forEach(function (k) {
+      if (JSON.stringify(old[k] === undefined ? null : old[k]) !== JSON.stringify(now[k] === undefined ? null : now[k])) {
+        var p = k.split('|')[0];
+        if ((periods[p] = periods[p] || []).indexOf(k) < 0) periods[p].push(k);
+      }
+    });
+    for (var p in periods) {
+      var keys = periods[p];
+      if (keys.length === 1) {
+        var code = keys[0].split('|')[1], cur = state.values[domain + '|' + keys[0]];
+        if (now[keys[0]] !== undefined) await rpc('save_indicator_value', { p_indicator_code: code, p_period: p, p_data: wrap(now[keys[0]]),
+          p_expected_revision: cur ? cur.revision : null, p_org_id: CTX.orgId });
+        else if (cur) await rpc('delete_indicator_value', { p_indicator_code: code, p_period: p, p_expected_revision: cur.revision, p_org_id: CTX.orgId });
+      } else {
+        var all = {};
+        Object.keys(now).forEach(function (k) { if (k.split('|')[0] === p) all[k.split('|')[1]] = wrap(now[k]); });
+        await rpc('save_domain_period', { p_period: p, p_values: all, p_org_id: CTX.orgId });
+      }
+    }
+  }
+
   async function persist(before) {
     if (window.KPI_REFERENCE_SHEETS) throw new Error('وضع المرجع للقراءة فقط.');
     var changed = Object.keys(book._s).filter(function (k) { return JSON.stringify(book._s[k]._d) !== before[k]; });
@@ -258,25 +312,13 @@
     if (bad.length) throw new Error('هذه الوظيفة لم تُنقل بعد إلى النسخة الجديدة (' + bad.join('، ') + ').');
 
     if (changed.indexOf('HRData') >= 0) {
-      var old = hrGroups(objects(new Sheet('HRData', JSON.parse(before.HRData))));
-      var now = hrGroups(objects(book._s.HRData));
-      var periods = {};
-      Object.keys(old).concat(Object.keys(now)).forEach(function (k) {
-        if (JSON.stringify(old[k] || null) !== JSON.stringify(now[k] || null)) (periods[k.split('|')[0]] = periods[k.split('|')[0]] || []).push(k);
-      });
-      for (var p in periods) {
-        var keys = periods[p];
-        if (keys.length === 1) {
-          var code = keys[0].split('|')[1], cur = state.values[keys[0]];
-          if (now[keys[0]]) await rpc('save_indicator_value', { p_indicator_code: code, p_period: p, p_data: { records: now[keys[0]] },
-            p_expected_revision: cur ? cur.revision : null, p_org_id: CTX.orgId });
-          else if (cur) await rpc('delete_indicator_value', { p_indicator_code: code, p_period: p, p_expected_revision: cur.revision, p_org_id: CTX.orgId });
-        } else {
-          var all = {};
-          Object.keys(now).forEach(function (k) { if (k.split('|')[0] === p) all[k.split('|')[1]] = { records: now[k] }; });
-          await rpc('save_domain_period', { p_period: p, p_values: all, p_org_id: CTX.orgId });
-        }
-      }
+      await saveGroups('D01', hrGroups(objects(new Sheet('HRData', JSON.parse(before.HRData)))), hrGroups(objects(book._s.HRData)),
+        function (records) { return { records: records }; });
+    }
+    for (var dc in DATA_SHEETS) {
+      if (changed.indexOf(DATA_SHEETS[dc]) < 0) continue;
+      await saveGroups(dc, dataGroups(objects(new Sheet(DATA_SHEETS[dc], JSON.parse(before[DATA_SHEETS[dc]])))),
+        dataGroups(objects(book._s[DATA_SHEETS[dc]])), function (x) { return x; });
     }
 
     if (changed.indexOf('Indicators') >= 0) {
