@@ -110,7 +110,7 @@
   // ===== الشاشة بعد الدخول =====
   var ROLE = { admin: 'أدمن', manager: 'مدير مجال', senior: 'مسؤول أعلى', display: 'شاشة عرض' };
 
-  async function renderHome() {
+  async function renderHome(auto) {
     var s = await validSession();
     if (!s) { show('login'); return; }
     var r = await call('/rest/v1/rpc/session_context', { token: s.access_token, body: {} });
@@ -171,9 +171,11 @@
       box.appendChild(d);
     });
     show('home');
-    // رابط رسالة التذكير (?domain=الرمز، T23): بعد الدخول تُفتح شاشة المجال مباشرة لمديره.
+    // بعد الدخول تُفتح الشاشة مباشرة كما في الأداة الحالية: شاشة المجال من رابط رسالة التذكير (?domain=الرمز، T23)،
+    // وإلا الشاشة الوحيدة المتاحة. ولمن له أكثر من عضوية تبقى القائمة ليختار.
+    var links = Array.prototype.slice.call(box.querySelectorAll('a.open-tool'));
     var want = new URLSearchParams(location.search).get('domain');
-    var go = want && Array.prototype.filter.call(box.querySelectorAll('a.open-tool'), function (a) { return a.dataset.domain === want; })[0];
+    var go = (want && links.filter(function (a) { return a.dataset.domain === want; })[0]) || (auto && links.length === 1 && rows.length === 1 && links[0]);
     if (go) { history.replaceState(null, '', location.pathname); go.click(); }
   }
 
@@ -188,7 +190,7 @@
     if (err) { msg('loginMsg', err); return; }
     f.reset();
     hidePasswords();
-    renderHome();
+    renderHome(true);
   });
 
   $('resendForm').addEventListener('submit', async function (e) {
@@ -222,7 +224,7 @@
     f.reset();
     hidePasswords();
     if (err) { show('login'); msg('loginMsg', 'عُيّنت كلمة المرور. سجّل الدخول الآن.', 'ok'); return; }
-    renderHome();
+    renderHome(true);
   });
 
   $('logout').addEventListener('click', async function () {
