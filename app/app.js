@@ -141,12 +141,15 @@
       add('الصلاحية', ROLE[m.role] || m.role);
       if (m.domain_code) add('المجال', m.domain_code);
       add('الحالة', m.locked ? (m.lock_message || 'مقفلة') : 'نشطة', m.locked ? 'locked' : '');
-      // المرحلة 2: لوحة الموارد البشرية (D01) للأدمن ولمدير D01. بقية الشاشات تُفتح في مراحل لاحقة.
-      if (!m.locked && (m.role === 'admin' || (m.role === 'manager' && m.domain_code === 'D01'))) {
+      // المرحلة 2–3: أداة المجالات الأساسية للأدمن ولمديريها (صفحة المدير كما في الأداة الحالية). البقية في مراحل لاحقة.
+      var TOOL = { D01: 'hr-preview', D02: 'ad-entry', D03: 'proc-entry', D04: 'fin-entry', D05: 'it-entry', D06: 'pm-entry',
+        D07: 'bd-entry', D08: 'legal-entry', D10: 'warehouse-entry', D12: 'risk-entry' };
+      if (!m.locked && (m.role === 'admin' || (m.role === 'manager' && TOOL[m.domain_code]))) {
         var open = document.createElement('a');
         open.className = 'open-tool';
-        open.href = 'tool.html?page=hr-preview&domain=D01';
-        open.textContent = 'لوحة الموارد البشرية';
+        open.href = m.role === 'admin' ? 'tool.html'
+          : 'tool.html?page=' + TOOL[m.domain_code] + '&domain=' + m.domain_code;
+        open.textContent = m.role === 'admin' ? 'فتح الأداة' : 'فتح شاشة المجال';
         open.addEventListener('click', function () {
           sessionStorage.clear();
           sessionStorage.setItem('kpiOrgId', m.org_id);
