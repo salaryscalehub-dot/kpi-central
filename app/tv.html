@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex, nofollow">
+  <meta name="referrer" content="no-referrer">
+  <title>KPI Central | شاشة العرض</title>
+  <link rel="icon" href="/assets/brand/kpi-central-logo-email.png">
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Arabic:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="app.css">
+</head>
+<body>
+  <!-- شاشة العرض (T22): kpi-central.com/app/tv.html?الرمز تفتح لوحة الأداء الكلية للمنشأة دون بريد أو كلمة مرور. -->
+  <div class="auth-layout">
+    <div class="auth-main">
+      <div class="auth-shell">
+        <header class="page-heading">
+          <img src="/assets/brand/kpi-central-logo-email.png" alt="KPI Central" class="brand-logo">
+        </header>
+        <main class="card" aria-live="polite">
+          <section id="v-wait">
+            <h1>شاشة العرض</h1>
+            <p>جار فتح لوحة الأداء الكلية...</p>
+          </section>
+          <section id="v-code" hidden>
+            <h1>شاشة العرض</h1>
+            <p id="tvNotice" class="msg"></p>
+            <p>أدخل رمز شاشة العرض كما أرسله أدمن منشأتك.</p>
+            <form id="tvForm" style="margin-top:14px">
+              <div class="field"><label for="tvCode">رمز شاشة العرض</label><input id="tvCode" autocomplete="off" required dir="ltr" maxlength="40"></div>
+              <button type="submit">فتح الشاشة</button>
+            </form>
+          </section>
+        </main>
+      </div>
+    </div>
+  </div>
+  <script src="config.js"></script>
+  <script>
+  (function () {
+    'use strict';
+    var CFG = window.KPI_CONFIG || {};
+    var URL_ = String(CFG.supabaseUrl || '').replace(/\/+$/, ''), KEY = CFG.supabaseKey || '';
+    var $ = function (id) { return document.getElementById(id); };
+    function ask(msg) {
+      $('v-wait').hidden = true; $('v-code').hidden = false;
+      $('tvNotice').textContent = msg || '';
+      $('tvCode').focus();
+    }
+    async function open(code) {
+      code = String(code || '').toUpperCase().replace(/[\s-]/g, '');
+      if (!code) { ask(''); return; }
+      $('v-wait').hidden = false; $('v-code').hidden = true;
+      var r, b = null;
+      try {
+        r = await fetch(URL_ + '/functions/v1/display-session', { method: 'POST',
+          headers: { apikey: KEY, 'Content-Type': 'application/json' }, body: JSON.stringify({ code: code }) });
+        b = await r.json().catch(function () { return null; });
+      } catch (e) { ask('تعذر الاتصال. تحقق من الإنترنت ثم حاول مجدداً.'); return; }
+      if (!r.ok || !b || !b.access_token) { ask((b && b.message) || 'تعذر فتح شاشة العرض.'); return; }
+      // جلسة هذا التبويب فقط: لا تمس جلسة المستخدم في المتصفح (localStorage).
+      sessionStorage.clear();
+      sessionStorage.setItem('kpi.session', JSON.stringify({ access_token: b.access_token, refresh_token: b.refresh_token,
+        expires_at: b.expires_at, email: 'display' }));
+      sessionStorage.setItem('kpiOrgId', b.org_id);
+      sessionStorage.setItem('kpiUserRole', 'senior');
+      sessionStorage.setItem('kpiDomainCode', '');
+      sessionStorage.setItem('kpiSessionToken', 'supabase');
+      sessionStorage.setItem('kpiDisplay', code);
+      location.replace('tool.html?page=executive-preview');
+    }
+    $('tvForm').addEventListener('submit', function (e) { e.preventDefault(); open($('tvCode').value); });
+    // الرمز بعد «?» مباشرة كما في الأداة الحالية (tv?الرمز)، أو ?code=الرمز.
+    var q = location.search.replace(/^\?/, ''), p = new URLSearchParams(q);
+    open(p.get('code') || (q.indexOf('=') < 0 ? decodeURIComponent(q) : ''));
+  })();
+  </script>
+</body>
+</html>
