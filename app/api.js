@@ -636,7 +636,11 @@
           target: Number.isFinite(t) ? t : null, unit: r.unit === '' ? null : String(r.unit),
           display_shape: r.displayShape === '' ? null : String(r.displayShape),
           sort_order: Number(r.order) || (state.indicators[key] || {}).sort_order || 0, settings: settingsObj };
-        if (state.indicators[key]) {
+        if (CTX.role === 'manager') {
+          // «مدير المجال يحدد المستهدفات» (targetOwner): المستهدف وهامش السماح فقط، عبر دالة القاعدة (T26).
+          await rpc('save_indicator_targets', { p_org_id: CTX.orgId, p_domain: r.domainCode, p_indicator: r.indicatorCode,
+            p_target: row.target, p_settings: settingsObj });
+        } else if (state.indicators[key]) {
           await req('PATCH', '/rest/v1/indicators?org_id=eq.' + eq(CTX.orgId) + '&domain_code=eq.' + eq(r.domainCode) +
             '&indicator_code=eq.' + eq(r.indicatorCode), row, { Prefer: 'return=minimal' });
         } else {
