@@ -72,7 +72,35 @@
   var NOT_HERE = { getAuthStatus: 1, requestInitialAdminSetup: 1, completeAccountSetup: 1, loginApp: 1, renewDisplaySession: 1 };
 
   // ===== الجلسة =====
-  function loadSession() { try { return JSON.parse(localStorage.getItem(STORE) || 'null'); } catch (e) { return null; } }
+  // جلسة كل تبويب مستقلة: الدخول بحساب آخر في تبويب آخر (مدير مثلاً) يغيّر الجلسة المشتركة في localStorage،
+  // فتُنسخ هنا عند فتح الأداة إلى sessionStorage، ولا يُؤخذ من المشتركة إلا ما كان للبريد نفسه.
+  function parse(v) { try { return JSON.parse(v || 'null'); } catch (e) { return null; } }
+  function sharedSession() { return parse(localStorage.getItem(STORE)); }
+  function loadSession() {
+    var own = parse(sessionStorage.getItem(STORE));
+    if (!own) {
+      own = sharedSession();
+      if (own) sessionStorage.setItem(STORE, JSON.stringify(own));
+      return own;
+    }
+    var shared = sharedSession();
+    // التبويبات بالحساب نفسه تتشارك آخر تجديد (رمز التجديد يُستعمل مرة واحدة).
+    if (shared && shared.email === own.email && (shared.expires_at || 0) > (own.expires_at || 0)) {
+      sessionStorage.setItem(STORE, JSON.stringify(shared));
+      return shared;
+    }
+    return own;
+  }
+  function saveSession(n) {
+    sessionStorage.setItem(STORE, JSON.stringify(n));
+    var shared = sharedSession();
+    if (!shared || shared.email === n.email) localStorage.setItem(STORE, JSON.stringify(n));
+  }
+  function dropSession() {
+    var own = parse(sessionStorage.getItem(STORE)), shared = sharedSession();
+    sessionStorage.removeItem(STORE);
+    if (shared && own && shared.email === own.email) localStorage.removeItem(STORE);
+  }
   function toLogin(reason) {
     try { sessionStorage.clear(); } catch (e) { /* */ }
     location.replace('./' + (reason ? '#' + reason : ''));
@@ -91,11 +119,11 @@
     var r = await fetch(URL_ + '/auth/v1/token?grant_type=refresh_token', {
       method: 'POST', headers: { apikey: KEY, 'Content-Type': 'application/json' },
       body: JSON.stringify({ refresh_token: s.refresh_token }) });
-    if (!r.ok) { localStorage.removeItem(STORE); toLogin(); throw new Error('انتهت الجلسة. سجّل الدخول مجدداً.'); }
+    if (!r.ok) { dropSession(); toLogin(); throw new Error('انتهت الجلسة. سجّل الدخول مجدداً.'); }
     var b = await r.json();
     var n = { access_token: b.access_token, refresh_token: b.refresh_token,
               expires_at: b.expires_at || Math.floor(Date.now() / 1000) + (b.expires_in || 3600), email: s.email };
-    localStorage.setItem(STORE, JSON.stringify(n));
+    saveSession(n);
     return n.access_token;
   }
 
@@ -106,7 +134,7 @@
     catch (e) { throw new Error('تعذر الاتصال. تحقق من الإنترنت ثم حاول مجدداً.'); }
     var text = await r.text(), data = null;
     try { data = text ? JSON.parse(text) : null; } catch (e) { data = text; }
-    if (r.status === 401) { localStorage.removeItem(STORE); toLogin(); throw new Error('انتهت الجلسة. سجّل الدخول مجدداً.'); }
+    if (r.status === 401) { dropSession(); toLogin(); throw new Error('انتهت الجلسة. سجّل الدخول مجدداً.'); }
     if (!r.ok) {
       var err = new Error((data && data.message) || 'تعذر تنفيذ الطلب.');
       err.hint = data && data.hint; err.status = r.status;
@@ -781,9 +809,52 @@
       state.loaded = 0; // نعيد التحميل في الاستدعاء التالي: الأوراق قد تكون تغيّرت جزئياً.
       throw e;
     }
-    if (writes) state.loaded = 0;
+    if (writes) { state.loaded = 0; settingsChanged = true; }
     return result === undefined ? null : JSON.parse(JSON.stringify(result));
   }
+  // ===== تحسينات النسخة الجديدة على الصفحات (بطلب عبدالرحمن، 7 ديسمبر؛ tool.html مولَّد فلا يُعدَّل) =====
+  var settingsChanged = false;
+  domReady().then(function () {
+    // (1) «متابعة الإدخال الشهري» تحتفظ بما حمّلته أول مرة؛ بعد أي حفظ تُحدَّث عند فتحها (موعد الإغلاق وغيره).
+    document.addEventListener('click', function (e) {
+      if (!settingsChanged || !e.target.closest || !e.target.closest('#sidebarMonthlyMonitoring')) return;
+      settingsChanged = false;
+      setTimeout(function () { var b = document.getElementById('mmRefresh'); if (b) b.click(); }, 0);
+    });
+    // (2) حفظ «إعدادات النظام»: شاشة في الوسط والصفحة مغبشة، كما في «إدارة مدراء المجالات».
+    var overlay = document.createElement('div');
+    overlay.className = 'mu-save-overlay'; overlay.hidden = true; overlay.setAttribute('role', 'status'); overlay.setAttribute('aria-live', 'polite');
+    overlay.innerHTML = '<div class="mu-save-dialog"><div class="mu-save-icon"></div><strong></strong><p></p>' +
+      '<button class="mu-save-close" type="button">إغلاق</button></div>';
+    document.body.appendChild(overlay);
+    var close = overlay.querySelector('button');
+    close.onclick = function () { overlay.hidden = true; };
+    function show(state, title, message) {
+      overlay.dataset.state = state; overlay.hidden = false;
+      overlay.querySelector('.mu-save-icon').textContent = state === 'loading' ? '' : state === 'success' ? '✓' : '!';
+      overlay.querySelector('strong').textContent = title; overlay.querySelector('p').textContent = message || '';
+      close.hidden = state === 'loading';
+    }
+    var watched = null;
+    function watch() {
+      var st = document.getElementById('asStatus');
+      if (!st || st === watched) return;
+      watched = st;
+      new MutationObserver(function () {
+        var text = st.textContent.trim();
+        if (/^جار حفظ/.test(text)) show('loading', 'جار حفظ الإعدادات...', 'يتم حفظ إعدادات النظام الآن.');
+        else if (overlay.hidden || overlay.dataset.state !== 'loading' || !text) return;
+        else if (/\bsuccess\b/.test(st.className)) show('success', 'تم حفظ الإعدادات بنجاح', text);
+        else show('error', 'لم يتم الحفظ', text);
+      }).observe(st, { childList: true, characterData: true, subtree: true, attributes: true });
+    }
+    if (!document.getElementById('asStatus')) {
+      var finder = new MutationObserver(function () { if (document.getElementById('asStatus')) { finder.disconnect(); watch(); } });
+      finder.observe(document.body, { childList: true, subtree: true });
+    }
+    watch();
+  });
+
   window.KPI_API = { invoke: function (name, args) {
     var p = queue.then(function () { return invoke(name, args); });
     queue = p.catch(function () {});
