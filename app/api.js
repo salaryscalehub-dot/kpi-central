@@ -55,7 +55,18 @@
     getAdminSystemSettings: null,
     saveAdminSystemSettings: null,
     getExecutiveRotation: null,
-    saveExecutiveRotation: null
+    saveExecutiveRotation: null,
+    // المرحلة 4، الدفعة 2: المدراء والمسؤولون الأعلى والمجالات المخصصة (T20).
+    getAdminUsersSettings: null,
+    saveAdminUsersSettings: null,
+    saveDomainManagerRowLocal: null,
+    createCustomDomainLocal: null,
+    getCustomDomainManagersLocal: null,
+    saveCustomDomainManagerLocal: null,
+    sendManagerSetupLink: null,
+    sendSeniorSetupLink: null,
+    sendCustomDomainManagerSetupLinkLocal: null,
+    getPlanUsage: null
   };
   // دوال الجلسة في النظام الحالي لا تُستدعى هنا: الدخول عبر Supabase.
   var NOT_HERE = { getAuthStatus: 1, requestInitialAdminSetup: 1, completeAccountSetup: 1, loginApp: 1, renewDisplaySession: 1 };
@@ -222,6 +233,10 @@
     ]);
     var org = res[0][0] || {}, domains = res[1], members = res[2], prefs = (res[3][0] || {}).preferences || {};
     state.prefs = res[3][0] || null;
+    // org_members: الأدمن يرى كل الأعضاء ببريدهم وجوالهم، وغيره نفسه فقط؛ فأسماء البقية من memberships.
+    var emails = res[9] || [];
+    state.members = emails;
+    if (CTX.role === 'admin') members = emails;
     var byRole = function (role, d) { return members.filter(function (m) { return m.role === role && (!d || m.domain_code === d); })[0] || {}; };
 
     // Settings: الشركة في الأعمدة A–E، والمجالات الأساسية في G–L (كما في الملف الحالي).
@@ -229,25 +244,30 @@
       'كود المجال', 'المجال', 'التفعيل', 'اسم المسؤول', 'البريد الإلكتروني', 'رقم الجوال']];
     var core = domains.filter(function (d) { return d.code.length === 3; });
     var custom = domains.filter(function (d) { return d.code.length === 4; });
-    // البريد من org_members: الأدمن يرى بريد كل الأعضاء، وغيره بريده فقط.
-    var emails = res[9] || [];
     var emailOf = function (role, d) { return (emails.filter(function (m) { return m.role === role && (!d || m.domain_code === d); })[0] || {}).email || ''; };
     var admin = byRole('admin'), senior = byRole('senior');
+    // الاسم الفارغ يُعرض بالبريد: نموذج الإعدادات المخفي في الأداة الحالية يشترط الاسم (T20).
+    var adminEmail = CTX.role === 'admin' ? CTX.email : '', seniorEmail = emailOf('senior');
     for (var i = 0; i < Math.max(core.length, 1); i++) {
-      var d = core[i];
-      settings.push([i === 0 ? cell(org.name) : '', i === 0 ? cell(admin.name) : '', i === 0 && CTX.role === 'admin' ? CTX.email : '',
-        i === 0 ? cell(senior.name) : '', i === 0 ? emailOf('senior') : '', '',
-        d ? d.code : '', d ? d.name : '', d ? (d.enabled ? 'نعم' : 'لا') : '', d ? cell(byRole('manager', d.code).name) : '',
-        d ? (emailOf('manager', d.code) || cell(d.responsible_email)) : '', '']);
+      var d = core[i], mgr = d ? byRole('manager', d.code) : {}, mgrEmail = d ? (emailOf('manager', d.code) || cell(d.responsible_email)) : '';
+      settings.push([i === 0 ? cell(org.name) : '', i === 0 ? (cell(admin.name) || adminEmail) : '', i === 0 ? adminEmail : '',
+        i === 0 ? (cell(senior.name) || seniorEmail) : '', i === 0 ? seniorEmail : '', '',
+        d ? d.code : '', d ? d.name : '', d ? (d.enabled ? 'نعم' : 'لا') : '', d ? (cell(mgr.name) || mgrEmail) : '',
+        mgrEmail, d ? cell(mgr.phone) : '']);
     }
-    // إعدادات النظام في الخلية M2 كما في الملف الحالي (getAdminSystemSettings).
-    if (prefs.ADMIN_SYSTEM_SETTINGS) { settings[0].push('ADMIN_SYSTEM_SETTINGS'); settings[1].push(JSON.stringify(prefs.ADMIN_SYSTEM_SETTINGS)); }
+    // إعدادات النظام في M2، والمسؤولون الأعلى في N2، كما في الملف الحالي (getAdminSystemSettings، seniorUsersRead_).
+    var seniors = members.filter(function (m) { return m.role === 'senior'; }).map(function (m) {
+      return { name: cell(m.name), email: cell(m.email), title: cell(m.title), permission: 'full' };
+    });
+    settings[0].push('ADMIN_SYSTEM_SETTINGS', 'ADMIN_SENIOR_USERS');
+    settings[1].push(prefs.ADMIN_SYSTEM_SETTINGS ? JSON.stringify(prefs.ADMIN_SYSTEM_SETTINGS) : '', CTX.role === 'admin' ? JSON.stringify(seniors) : '');
     var customSheet = [['domainCode', 'name', 'description', 'enabled', 'accessState', 'displayOrder', 'managerName', 'managerEmail',
       'managerPhone', 'createdAt', 'updatedAt']].concat(custom.map(function (d) {
         // مدير المجال المخصص هو صاحب العضوية في القاعدة (لا البريد المسجل في الورقة)، فبريده هو بريد الجلسة.
-        var email = CTX.role === 'manager' && CTX.domainCode === d.code ? CTX.email : cell(d.responsible_email);
-        return [d.code, d.name, cell(d.description), d.enabled, d.access_state, d.display_order, cell(byRole('manager', d.code).name),
-          email, '', cell(d.created_at), cell(d.updated_at)];
+        var m = byRole('manager', d.code);
+        var email = CTX.role === 'manager' && CTX.domainCode === d.code ? CTX.email : (cell(m.email) || cell(d.responsible_email));
+        return [d.code, d.name, cell(d.description), d.enabled, d.access_state, d.display_order, cell(m.name),
+          email, cell(m.phone), cell(d.created_at), cell(d.updated_at)];
       }));
     var prefSheet = [['key', 'value']].concat(Object.keys(prefs).filter(function (k) { return k !== 'ADMIN_SYSTEM_SETTINGS'; }).map(function (k) { return [k, cell(prefs[k])]; }));
 
@@ -306,7 +326,7 @@
   function ROTATE_KEY() { return 'T_' + CTX.orgId + '_EXEC_ROTATE_MINUTES'; }
 
   // ===== حفظ ما تغيّر =====
-  var WRITABLE = ['Settings', 'AppPreferences', 'Indicators', 'HRData', 'EntryRosters', 'StrategySetup', 'StrategyData', 'CustomIndicatorData'].concat(Object.keys(DATA_SHEETS).map(function (d) { return DATA_SHEETS[d]; }));
+  var WRITABLE = ['Settings', 'CustomDomains', 'AppPreferences', 'Indicators', 'HRData', 'EntryRosters', 'StrategySetup', 'StrategyData', 'CustomIndicatorData'].concat(Object.keys(DATA_SHEETS).map(function (d) { return DATA_SHEETS[d]; }));
   function snapshot() {
     var s = {};
     Object.keys(book._s).forEach(function (k) { s[k] = JSON.stringify(book._s[k]._d); });
@@ -362,6 +382,89 @@
     }
   }
 
+  // ===== المدراء والمسؤولون الأعلى (T20) =====
+  // التعيين وإلغاؤه عبر Edge Function `org-member`: البريد الجديد يحتاج حساباً في Auth.
+  function orgMember(body) {
+    return req('POST', '/functions/v1/org-member', Object.assign({ org_id: CTX.orgId }, body));
+  }
+  function memberOf(role, code, email) {
+    return (state.members || []).filter(function (m) {
+      return m.role === role && (!code || m.domain_code === code) && (!email || String(m.email || '').toLowerCase() === email);
+    })[0] || null;
+  }
+  // changes: { code: { name, email, phone, oldEmail } }. الإلغاء أولاً، ليصح نقل بريد من مجال إلى آخر في حفظ واحد.
+  async function saveManagers(changes) {
+    var codes = Object.keys(changes);
+    for (var i = 0; i < codes.length; i++) {
+      var c = changes[codes[i]];
+      if (!c.email && (c.oldEmail || memberOf('manager', codes[i]))) await orgMember({ action: 'remove', role: 'manager', domain_code: codes[i] });
+    }
+    for (var j = 0; j < codes.length; j++) {
+      var x = changes[codes[j]];
+      if (!x.email) continue;
+      var cur = memberOf('manager', codes[j]);
+      // الاسم المعروض بالبريد (لأن الاسم فارغ) لا يُحفظ اسماً.
+      var name = x.name === x.email && cur && String(cur.email || '').toLowerCase() === x.email ? (cur.name || x.name) : x.name;
+      await orgMember({ action: 'assign', role: 'manager', domain_code: codes[j], email: x.email, name: name, phone: x.phone || null });
+    }
+  }
+  async function saveSeniors(list) {
+    var seen = {}, wanted = [];
+    (Array.isArray(list) ? list : []).forEach(function (u) {
+      var email = String(u && u.email || '').trim().toLowerCase();
+      if (!email || seen[email]) return;
+      seen[email] = true;
+      wanted.push({ email: email, name: String(u.name || '').trim(), title: String(u.title || '').trim() });
+    });
+    var current = (state.members || []).filter(function (m) { return m.role === 'senior'; });
+    for (var i = 0; i < current.length; i++) {
+      var e = String(current[i].email || '').toLowerCase();
+      if (!seen[e]) await orgMember({ action: 'remove', role: 'senior', email: e });
+    }
+    for (var j = 0; j < wanted.length; j++) {
+      var w = wanted[j], cur = memberOf('senior', null, w.email);
+      if (cur && cell(cur.name) === w.name && cell(cur.title) === w.title) continue;
+      await orgMember({ action: 'assign', role: 'senior', email: w.email, name: w.name, title: w.title || null });
+    }
+  }
+  // CustomDomains: مجال جديد (createCustomDomainLocal)، وحالته وترتيبه، ومديره.
+  async function saveCustomDomains(oldRows, newRows) {
+    var rows = function (d) {
+      var h = d[0] || [], out = {};
+      d.slice(1).forEach(function (r) {
+        var o = {}; h.forEach(function (k, i) { o[k] = r[i] === undefined || r[i] === null ? '' : r[i]; });
+        if (o.domainCode) out[String(o.domainCode)] = o;
+      });
+      return out;
+    };
+    var was = rows(oldRows), now = rows(newRows), mgr = {};
+    var bool = function (v) { return v === true || String(v).toLowerCase() === 'true'; };
+    var text = function (v) { return String(v === undefined || v === null ? '' : v).trim(); };
+    for (var code in was) if (!now[code]) throw new Error('حذف مجال مخصص غير متاح.');
+    for (code in now) {
+      var n = now[code], o = was[code];
+      var fields = { name: text(n.name), description: text(n.description) || null, enabled: bool(n.enabled),
+        access_state: text(n.accessState) || 'active', display_order: Number(n.displayOrder) || 0 };
+      if (!o) {
+        await req('POST', '/rest/v1/domains', Object.assign({ org_id: CTX.orgId, code: code }, fields), { Prefer: 'return=minimal' });
+      } else {
+        var patch = {};
+        if (text(o.name) !== fields.name) patch.name = fields.name;
+        if (text(o.description) !== text(n.description)) patch.description = fields.description;
+        if (bool(o.enabled) !== fields.enabled) patch.enabled = fields.enabled;
+        if (text(o.accessState) !== text(n.accessState)) patch.access_state = fields.access_state;
+        if ((Number(o.displayOrder) || 0) !== fields.display_order) patch.display_order = fields.display_order;
+        if (Object.keys(patch).length) {
+          await req('PATCH', '/rest/v1/domains?org_id=eq.' + eq(CTX.orgId) + '&code=eq.' + eq(code), patch, { Prefer: 'return=minimal' });
+        }
+      }
+      var before = o ? [text(o.managerName), text(o.managerEmail).toLowerCase(), text(o.managerPhone)] : ['', '', ''];
+      var after = [text(n.managerName), text(n.managerEmail).toLowerCase(), text(n.managerPhone)];
+      if (before.join('|') !== after.join('|')) mgr[code] = { name: after[0], email: after[1], phone: after[2], oldEmail: before[1] };
+    }
+    await saveManagers(mgr);
+  }
+
   async function persist(before) {
     if (window.KPI_REFERENCE_SHEETS) throw new Error('وضع المرجع للقراءة فقط.');
     var changed = Object.keys(book._s).filter(function (k) { return JSON.stringify(book._s[k]._d) !== before[k]; });
@@ -375,23 +478,50 @@
       var at = function (rows, r, c) { var v = (rows[r] || [])[c]; return v === undefined || v === null ? '' : String(v).replace(/^'/, '').trim(); };
       var rowsN = Math.max(sOld0.length, sNew0.length), colsN = 0;
       sOld0.concat(sNew0).forEach(function (r) { colsN = Math.max(colsN, r.length); });
-      var orgName = null, domPatch = {}, other = [];
+      var orgName = null, adminName = null, domPatch = {}, mgrChanged = {}, seniorTop = false, seniorList = false, other = [];
       for (var ri = 1; ri < rowsN; ri++) for (var ci = 0; ci < colsN; ci++) {
         var a0 = at(sOld0, ri, ci), b0 = at(sNew0, ri, ci);
         if (a0 === b0) continue;
         var code0 = at(sNew0, ri, 6) || at(sOld0, ri, 6);
         if (ri === 1 && ci === 0) orgName = b0;
+        else if (ri === 1 && ci === 1) adminName = b0;
+        else if (ri === 1 && (ci === 3 || ci === 4)) seniorTop = true;
         else if (ri === 1 && ci === 12) prefPatch.ADMIN_SYSTEM_SETTINGS = JSON.parse(b0);
+        else if (ri === 1 && ci === 13) seniorList = true;
+        else if (ri === 1 && ci === 14) continue; // جوالات قديمة (O2) تُقرأ فقط
         else if (ci === 7 && code0) (domPatch[code0] = domPatch[code0] || {}).name = b0;
         else if (ci === 8 && code0) (domPatch[code0] = domPatch[code0] || {}).enabled = b0 === 'نعم';
+        else if (ci >= 9 && ci <= 11 && code0) mgrChanged[code0] = { name: at(sNew0, ri, 9), email: at(sNew0, ri, 10).toLowerCase(), phone: at(sNew0, ri, 11),
+          oldEmail: at(sOld0, ri, 10).toLowerCase() };
         else other.push((ri + 1) + ':' + (ci + 1));
       }
-      if (other.length) throw new Error('هذه الوظيفة لم تُنقل بعد إلى النسخة الجديدة (المسؤولون وبريدهم في إعدادات الشركة).');
+      if (other.length) throw new Error('هذه الوظيفة لم تُنقل بعد إلى النسخة الجديدة (' + other.join('، ') + ' في إعدادات الشركة).');
       if (orgName !== null) await req('PATCH', '/rest/v1/organizations?id=eq.' + eq(CTX.orgId), { name: orgName }, { Prefer: 'return=minimal' });
+      if (adminName !== null) {
+        var me = (state.members || []).filter(function (m) { return m.role === 'admin' && String(m.email || '').toLowerCase() === CTX.email.toLowerCase(); })[0];
+        if (!me) throw new Error('تعذر تحديد عضويتك في المنشأة.');
+        if (!adminName) throw new Error('يرجى تعبئة حقل: اسم الآدمن');
+        await req('PATCH', '/rest/v1/memberships?id=eq.' + eq(me.id), { name: adminName === String(me.email) ? me.name : adminName }, { Prefer: 'return=minimal' });
+      }
       for (var dcode in domPatch) {
         await req('PATCH', '/rest/v1/domains?org_id=eq.' + eq(CTX.orgId) + '&code=eq.' + eq(dcode), domPatch[dcode], { Prefer: 'return=minimal' });
       }
+      await saveManagers(mgrChanged);
+      if (seniorList || seniorTop) {
+        var wanted;
+        if (seniorList) {
+          try { wanted = JSON.parse(at(sNew0, 1, 13) || '[]'); } catch (e) { throw new Error('بيانات المسؤولين الأعلى غير صالحة.'); }
+        } else {
+          wanted = (state.members || []).filter(function (m) { return m.role === 'senior'; })
+            .map(function (m) { return { name: m.name, email: m.email, title: m.title }; });
+          var top = { name: at(sNew0, 1, 3), email: at(sNew0, 1, 4).toLowerCase(), title: (wanted[0] || {}).title || '' };
+          if (top.name === top.email && wanted[0] && wanted[0].email === top.email) top.name = wanted[0].name || top.name;
+          wanted = (top.email ? [top] : []).concat(wanted.slice(1));
+        }
+        await saveSeniors(wanted);
+      }
     }
+    if (changed.indexOf('CustomDomains') >= 0) await saveCustomDomains(JSON.parse(before.CustomDomains), book._s.CustomDomains._d);
     if (changed.indexOf('AppPreferences') >= 0) {
       objects(book._s.AppPreferences).forEach(function (r) { if (r.key) prefPatch[String(r.key)] = String(r.value); });
     }
@@ -560,6 +690,8 @@
   L('authSession_ = function () { return window.__kpiSession(); };');
   L('getDashboardSpreadsheetId_ = function () { return "SUPABASE"; };');
   L('authAssertTenantActive_ = function () {};');
+  // حدود الباقة من ورقة المنصة في الدفعة 5 (القرار 8)؛ حتى ذلك الحين لا حد هنا.
+  L('planGuardChange_ = function () {};');
 
   // ===== تنفيذ دالة =====
   var queue = Promise.resolve();
@@ -576,6 +708,38 @@
     if ((name === 'getCustomDomainRuntime' || name === 'saveCustomDomainIndicatorValue') && args[0] === '') return ['session'].concat(args.slice(1));
     return args;
   }
+  // دوال تُنفَّذ هنا لا في Code.js: إرسال روابط التعيين عبر auth-send-setup-link، وحدود الباقة (الدفعة 5).
+  async function sendSetupLink(member, missing, message) {
+    if (!member) throw new Error(missing);
+    await req('POST', '/functions/v1/auth-send-setup-link', { membership_id: member.id });
+    return { success: true, message: message };
+  }
+  var OVERRIDES = {
+    sendManagerSetupLink: async function (code) {
+      code = String(code || '');
+      if (!/^D(?:0[1-9]|1[0-2])$/.test(code)) throw new Error('رمز المجال غير صحيح.');
+      var d = (L('getCompanySettings')().domains || []).filter(function (x) { return String(x.code) === code; })[0];
+      if (!d || d.enabled === false || String(d.enabled).toLowerCase() === 'false') throw new Error('المجال غير مفعّل.');
+      return sendSetupLink(memberOf('manager', code), 'أدخل بريداً إلكترونياً صحيحاً لمدير المجال واحفظه أولاً.',
+        'تم إرسال رابط التعيين إلى البريد المسجل.');
+    },
+    sendSeniorSetupLink: async function (email) {
+      var value = String(email || '').trim().toLowerCase();
+      return sendSetupLink(value && memberOf('senior', null, value), 'احفظ بيانات المسؤول الأعلى أولاً، ثم أرسل الرابط.',
+        'تم إرسال رابط تعيين كلمة المرور إلى ' + value + '.');
+    },
+    sendCustomDomainManagerSetupLinkLocal: async function (code) {
+      code = String(code || '').trim();
+      if (!/^D\d{3}$/.test(code)) throw new Error('رمز المجال المخصص غير صالح.');
+      return sendSetupLink(memberOf('manager', code), 'لا يوجد مدير مسجل لهذا المجال. احفظ بيانات المدير أولاً.',
+        'تم إرسال رابط تعيين كلمة المرور إلى بريد مدير المجال.');
+    },
+    getPlanUsage: async function () {
+      var managers = (state.members || []).filter(function (m) { return m.role === 'manager'; }).length;
+      var custom = objects(book._s.CustomDomains).length;
+      return { usage: { dataEntryUsers: managers, customDomains: custom }, limits: { dataEntry: null, customDomains: null }, planCode: '' };
+    }
+  };
   async function invoke(name, args) {
     args = fixCustomArgs(name, args);
     if (NOT_HERE[name]) throw new Error('الدخول في النسخة الجديدة من صفحة الدخول.');
@@ -584,6 +748,12 @@
     if (allowed && allowed.indexOf(domainArg(name, args)) < 0) throw new Error('هذا المجال لم يُنقل بعد إلى النسخة الجديدة.');
     var writes = !/^get/.test(name);
     if (writes || Date.now() - state.loaded > 5000) await loadBook();
+    if (OVERRIDES[name]) {
+      if (window.KPI_REFERENCE_SHEETS && writes) throw new Error('وضع المرجع للقراءة فقط.');
+      // حدود الباقة تطلبها صفحات أخرى أيضاً، وفشلها صامت في الواجهة؛ فلغير الأدمن لا شيء.
+      if (CTX.role !== 'admin') { if (name === 'getPlanUsage') return null; throw new Error('ليس لديك صلاحية لهذه العملية.'); }
+      return JSON.parse(JSON.stringify(await OVERRIDES[name].apply(null, args)));
+    }
     var before = snapshot(), result;
     try {
       // سياق الجلسة كما يضبطه غلاف الصلاحيات في Apps Script (authInstall_) لبعض الدوال (saveExecutiveRotation).
