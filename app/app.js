@@ -160,6 +160,7 @@
           // يُمرَّر آخر معامل في كل استدعاء كما في Apps Script؛ الجلسة الفعلية من Supabase.
           sessionStorage.setItem('kpiSessionToken', 'supabase');
         });
+        if (m.role === 'manager') open.dataset.domain = m.domain_code;
         d.appendChild(open);
       } else if (!m.locked) {
         var soon = document.createElement('div');
@@ -170,6 +171,10 @@
       box.appendChild(d);
     });
     show('home');
+    // رابط رسالة التذكير (?domain=الرمز، T23): بعد الدخول تُفتح شاشة المجال مباشرة لمديره.
+    var want = new URLSearchParams(location.search).get('domain');
+    var go = want && Array.prototype.filter.call(box.querySelectorAll('a.open-tool'), function (a) { return a.dataset.domain === want; })[0];
+    if (go) { history.replaceState(null, '', location.pathname); go.click(); }
   }
 
   // ===== الأحداث =====

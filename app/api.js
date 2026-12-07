@@ -70,7 +70,9 @@
     // المرحلة 4، الدفعة 3: رابط شاشة العرض (T22).
     getDisplayLink: null,
     createDisplayLink: null,
-    revokeDisplayLink: null
+    revokeDisplayLink: null,
+    // المرحلة 4، الدفعة 4: التذكير (T23).
+    sendDomainReminder: null
   };
   // دوال الجلسة في النظام الحالي لا تُستدعى هنا: الدخول عبر Supabase.
   var NOT_HERE = { getAuthStatus: 1, requestInitialAdminSetup: 1, completeAccountSetup: 1, loginApp: 1, renewDisplaySession: 1 };
@@ -813,6 +815,9 @@
     revokeDisplayLink: async function () {
       await revokeLinks();
       return displayState(null);
+    },
+    sendDomainReminder: async function (code, period) {
+      return req('POST', '/functions/v1/reminder-send', { org_id: CTX.orgId, domain_code: String(code || ''), period: String(period || '') });
     },
     getPlanUsage: async function () {
       var managers = (state.members || []).filter(function (m) { return m.role === 'manager'; }).length;
