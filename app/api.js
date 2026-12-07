@@ -72,7 +72,10 @@
     createDisplayLink: null,
     revokeDisplayLink: null,
     // المرحلة 4، الدفعة 4: التذكير (T23).
-    sendDomainReminder: null
+    sendDomainReminder: null,
+    // المرحلة 5، الدفعة 5ج: صفحة «الاشتراك والفوترة» (T27؛ بالتنسيق مع محادثة المرحلة 4).
+    getBillingInfo: null,
+    saveBillingDetails: null
   };
   // دوال الجلسة في النظام الحالي لا تُستدعى هنا: الدخول عبر Supabase.
   var NOT_HERE = { getAuthStatus: 1, requestInitialAdminSetup: 1, completeAccountSetup: 1, loginApp: 1, renewDisplaySession: 1 };
@@ -823,10 +826,15 @@
     sendDomainReminder: async function (code, period) {
       return req('POST', '/functions/v1/reminder-send', { org_id: CTX.orgId, domain_code: String(code || ''), period: String(period || '') });
     },
+    // حدود الباقة من القاعدة (T27)؛ والمنع نفسه في القاعدة لكل طلب.
     getPlanUsage: async function () {
-      var managers = (state.members || []).filter(function (m) { return m.role === 'manager'; }).length;
-      var custom = objects(book._s.CustomDomains).length;
-      return { usage: { dataEntryUsers: managers, customDomains: custom }, limits: { dataEntry: null, customDomains: null }, planCode: '' };
+      return rpc('my_plan_usage', { p_org: CTX.orgId });
+    },
+    getBillingInfo: async function () {
+      return rpc('my_billing', { p_org: CTX.orgId });
+    },
+    saveBillingDetails: async function (payload) {
+      return rpc('save_billing_details', { p_org: CTX.orgId, p: payload || {} });
     }
   };
   async function invoke(name, args) {
