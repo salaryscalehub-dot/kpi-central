@@ -22762,7 +22762,9 @@ tbody.append(tr);
     const addButton = node(
       'button',
       'fin-button',
-      active.code === 'D12'
+      active.code === 'D02' && code === 'AD06'
+        ? 'إضافة عقد'
+        : active.code === 'D12'
         ? code === 'RK01'
           ? 'إضافة خطر'
           : code === 'RK02'
