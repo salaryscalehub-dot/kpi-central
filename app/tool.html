@@ -5,7 +5,7 @@
 <!-- مولَّد آلياً بواسطة tools/port/build.mjs من legacy/dashboard — لا تعدّله يدوياً. -->
 <meta name="robots" content="noindex, nofollow">
 <script src="config.js"></script>
-<script src="legacy/server.js?v=f7aa738e85"></script>
+<script src="legacy/server.js?v=3a444cea56"></script>
 <script src="api.js?v=fd7b055d5d"></script>
   <base target="_top">
 <script>
@@ -13544,14 +13544,26 @@ window.ProjectsBoard = (function () {
           : sum / rows.length;
       }
 
-      case 'PM03':
-        return total(rows, 'spent');
+      case 'PM03': {
+        const budget = total(rows, 'budget');
+        const spent = total(rows, 'spent');
+
+        return budget === null || spent === null || budget === 0
+          ? null
+          : spent / budget * 100;
+      }
 
       case 'PM04':
         return c.number(data.count);
 
-      case 'PM05':
-        return c.number(data.collected);
+      case 'PM05': {
+        const invoiced = c.number(data.invoiced);
+        const collected = c.number(data.collected);
+
+        return invoiced === null || collected === null || invoiced === 0
+          ? null
+          : collected / invoiced * 100;
+      }
 
       default: {
         let config = {};
@@ -14030,6 +14042,15 @@ window.ProjectsBoard = (function () {
         })
       );
 
+      if (code === 'PM05') {
+        const rate = resultValue(item, data);
+
+        values.push({
+          label: 'نسبة التحصيل %',
+          value: rate === null ? null : Math.round(rate * 10) / 10
+        });
+      }
+
       if (item.displayShape === 'table') {
         c.renderPagedTable(body, {
           headers: ['البيان', 'القيمة'],
@@ -14099,7 +14120,7 @@ window.ProjectsBoard = (function () {
     data,
     previousData
   ) {
-    if (['PM01', 'PM03'].includes(item.indicatorCode)) return;
+    if (item.indicatorCode === 'PM01') return;
     const footer = n('div', 'hrd-target');
 
     const previous = n(
@@ -14164,9 +14185,7 @@ window.ProjectsBoard = (function () {
       const suffix =
         item.indicatorCode === 'PM01'
           ? ' مشروع'
-          : item.indicatorCode === 'PM03'
-            ? ' ريال'
-            : item.unit === '%'
+          : item.unit === '%'
               ? '%'
               : '';
 
