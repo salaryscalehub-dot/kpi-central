@@ -933,7 +933,8 @@
       list.map(function (c) {
         return '<tr><td class="num">' + fmtDateTime(c.at) + '</td><td><b>' + esc(c.company) + '</b><div class="small">' + esc(c.name) + '</div></td>' +
           '<td><a href="mailto:' + esc(c.email) + '">' + esc(c.email) + '</a><div class="small num">' + esc(c.phone) + '</div></td>' +
-          '<td style="max-width:280px">' + (esc(c.notes) || '—') + (c.adminNotes ? '<div class="small" style="margin-top:4px">📝 ' + esc(c.adminNotes) + '</div>' : '') + '</td>' +
+          '<td style="max-width:280px">' + (esc(c.notes) || '—') + (c.adminNotes ? '<div class="small" style="margin-top:4px">📝 ' + esc(c.adminNotes) + '</div>' : '') +
+          (c.reply ? '<div class="small" style="margin-top:4px">✉ أُرسل رد ' + fmtDateTime(c.repliedAt) + ': ' + esc(c.reply) + '</div>' : '') + '</td>' +
           '<td>' + chip(c.status, CONTACT_STATUS[c.status] || c.status) + '</td>' +
           '<td><button class="btn sm" onclick="editContact(' + c.row + ')">تحديث</button></td></tr>';
       }).join('') + '</tbody></table></div>' : '<div class="empty">' + (d.contacts.length ? 'لا توجد طلبات بهذه الحالة' : 'لم يصل أي طلب تواصل بعد. تظهر الطلبات هنا عند إرسال نموذج «تواصل معنا» في الموقع.') + '</div>') + '</div>';
@@ -944,9 +945,10 @@
     openForm({ title: 'تحديث طلب — ' + c.company,
       fields: [
         { name: 'status', label: 'الحالة', type: 'select', value: c.status, options: Object.keys(CONTACT_STATUS).map(function (s) { return [s, CONTACT_STATUS[s]]; }) },
-        { name: 'adminNotes', label: 'ملاحظات المتابعة', type: 'textarea', value: c.adminNotes }
+        { name: 'adminNotes', label: 'ملاحظات المتابعة (داخلية، لا تُرسل للعميل)', type: 'textarea', value: c.adminNotes },
+        { name: 'reply', label: 'رد على العميل (يُرسل إلى بريده عند الحفظ)', type: 'textarea', value: '' }
       ],
-      onSubmit: function (v) { return api('updateContact', row, v.status, v.adminNotes).then(function (d) { renderContacts(d); return 'حُفظ'; }); } });
+      onSubmit: function (v) { return api('updateContact', row, v.status, v.adminNotes, v.reply).then(function (d) { renderContacts(d); return v.reply && v.reply.trim() ? 'حُفظ وأُرسل الرد' : 'حُفظ'; }); } });
   }
 
   /* =================================================================== الإعدادات */

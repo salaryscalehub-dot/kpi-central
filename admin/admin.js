@@ -101,8 +101,13 @@
     },
     cancelPayment: function (id, reason) { return rpc('platform_cancel_payment', { p_payment: id, p_reason: reason }); },
     getContacts: function () { return rpc('platform_contacts'); },
-    updateContact: function (row, status, notes) {
-      return rpc('platform_update_contact', { p_id: Number(row), p_status: status, p_admin_notes: notes || '' });
+    updateContact: async function (row, status, notes, reply) {
+      await rpc('platform_update_contact', { p_id: Number(row), p_status: status, p_admin_notes: notes || '' });
+      if (reply && String(reply).trim()) {
+        try { await fnCall({ action: 'contactReply', contactId: Number(row), reply: String(reply).trim() }); }
+        catch (e) { throw new Error('حُفظت الحالة والملاحظات، لكن تعذر إرسال الرد: ' + (e && e.message || e)); }
+      }
+      return rpc('platform_contacts');
     },
     getPlatformSettings: function () { return rpc('platform_settings').then(function (s) { s.resendConfigured = true; return s; }); },
     savePlatformSettings: function (data) {
