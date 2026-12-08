@@ -12650,6 +12650,10 @@ window.FinanceUnifiedBoard = (function () {
   }
 
   function indicatorStatus(item, value) {
+    if (item.indicatorCode === 'FI05' && missing(value)) {
+      return 'red';
+    }
+
     if (
       isStatistic(item) ||
       missing(value) ||
@@ -22791,6 +22795,8 @@ tbody.append(tr);
         ? 'إضافة فئة مشتريات'
         : active.code === 'D03' && code === 'PU09'
         ? 'إضافة مورد'
+        : ({IT02: 'إضافة فئة تذاكر', IT05: 'إضافة نظام', IT08: 'إضافة مشروع', PM01: 'إضافة مشروع', BD05: 'إضافة مجال/منطقة', BD06: 'إضافة موظف', BD07: 'إضافة فرصة', BD02: 'إضافة مرحلة', LG01: 'إضافة قضية', LG02: 'إضافة قضية', LG05: 'إضافة عقد'}[code] && active.code !== 'D12' && active.code !== 'D10')
+        ? ({IT02: 'إضافة فئة تذاكر', IT05: 'إضافة نظام', IT08: 'إضافة مشروع', PM01: 'إضافة مشروع', BD05: 'إضافة مجال/منطقة', BD06: 'إضافة موظف', BD07: 'إضافة فرصة', BD02: 'إضافة مرحلة', LG01: 'إضافة قضية', LG02: 'إضافة قضية', LG05: 'إضافة عقد'}[code])
         : active.code === 'D01'
         ? 'إضافة إدارة'
         : active.code === 'D12'
@@ -22810,7 +22816,9 @@ tbody.append(tr);
         WH08: 'إضافة مستودع',
         WH09: 'إضافة مستودع'
       }[code] || 'إضافة عنصر')
-    : 'إضافة مخالفة'
+    : (active.code === 'D08' && code === 'LG09')
+    ? 'إضافة مخالفة'
+    : 'إضافة عنصر'
     );
 
     addButton.type = 'button';
