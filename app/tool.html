@@ -1612,6 +1612,20 @@
     white-space: nowrap;
   }
 
+  /* عمودان متجاوران: لا تتراكب أرقامهما؛ كل رقم يمتد إلى الخارج بعيداً عن العمود الآخر. */
+  .dashboard-surface .hrd-bar-group:has(.hrd-series-1):not(:has(.hrd-series-2)):not(.hrd-stacked-risk) .hrd-bar span {
+    left: auto;
+    transform: none;
+  }
+  .dashboard-surface .hrd-bar-group:has(.hrd-series-1):not(:has(.hrd-series-2)):not(.hrd-stacked-risk) .hrd-series-0 span {
+    inset-inline-end: 50%;
+    inset-inline-start: auto;
+  }
+  .dashboard-surface .hrd-bar-group:has(.hrd-series-1):not(:has(.hrd-series-2)):not(.hrd-stacked-risk) .hrd-series-1 span {
+    inset-inline-start: 50%;
+    inset-inline-end: auto;
+  }
+
   .dashboard-surface .hrd-bar-labels {
     display: flex;
     justify-content: space-around;
@@ -22767,6 +22781,8 @@ tbody.append(tr);
       'fin-button',
       active.code === 'D02' && code === 'AD06'
         ? 'إضافة عقد'
+        : active.code === 'D03' && code === 'PU04'
+        ? 'إضافة فئة مشتريات'
         : active.code === 'D01'
         ? 'إضافة إدارة'
         : active.code === 'D12'
