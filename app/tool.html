@@ -4717,6 +4717,14 @@ function overlay(host, item, data) {
 
       name.title = row.name || '';
 
+      if (project && first !== null && second !== null) {
+        foreground.style.background = c.statusColors[
+          (progress ? second < first : second > first)
+            ? 'red'
+            : 'green'
+        ];
+      }
+
       track.append(background, foreground);
       line.append(track);
 
@@ -14122,7 +14130,7 @@ window.ProjectsBoard = (function () {
     data,
     previousData
   ) {
-    if (['PM01', 'PM03'].includes(item.indicatorCode)) return;
+    if (['PM01', 'PM02', 'PM03'].includes(item.indicatorCode)) return;
     const footer = n('div', 'hrd-target');
 
     const previous = n(
