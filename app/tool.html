@@ -21281,6 +21281,8 @@ function managerTargetsEditor(root) {
               : 'هامش السماح %'
             : active.code === 'D04' && draft.item.indicatorCode === 'FI05'
               ? 'المستهدف / اليوم من الشهر التالي'
+            : active.code === 'D05' && draft.item.indicatorCode === 'IT05'
+              ? 'المستهدف (عدد الساعات لكل الأنظمة)'
             : 'المستهدف' +
               (
                 draft.item.evaluationUnit
