@@ -15,6 +15,7 @@
   try{Object.defineProperty(google.script,'run',{configurable:true,get:function(){return wrapRun(rawRun);}});}catch(e){google.script.run=wrapRun(rawRun);}
 })();
 </script>
+<style>html.kpi-manager-session #page-admin-home,html.kpi-manager-session .app-sidebar{display:none!important}html.kpi-manager-session .app-workspace{grid-column:1/-1!important}html.kpi-senior-session #page-admin-home,html.kpi-senior-session #sidebarAdminHome,html.kpi-senior-session #sidebarCompanySettings,html.kpi-senior-session #sidebarManagersUsers,html.kpi-senior-session #sidebarBilling,html.kpi-senior-session #sidebarMonthlyMonitoring,html.kpi-senior-session #sidebarIndicatorSettings,html.kpi-senior-session #sidebarIndicatorSettingsMenu,html.kpi-senior-session .fin-edit,html.kpi-senior-session #unifiedDomainTools,html.kpi-senior-session #udShell,html.kpi-senior-session [data-dashboard-order-button],html.kpi-senior-session .ep-admin-only{display:none!important}html:not(.kpi-senior-session) .ep-senior-only{display:none!important}html.kpi-senior-session .app-sidebar,html.kpi-senior-session #epGrid,html.kpi-senior-session #epStatus,html.kpi-senior-session .ep-summary article:first-child{display:none!important}html.kpi-senior-session .app-workspace{grid-column:1/-1!important}</style>
 
 
   <meta charset="UTF-8">
@@ -5694,7 +5695,7 @@ window.HRState=(function(){
       <span class="ep-kicker ep-admin-only">شاشة المسؤول الأعلى</span>
       <h1 id="epTitle"><span class="ep-admin-only">معاينة الداشبورد الكلي</span><span class="ep-senior-only">لوحة الأداء الكلية</span></h1>
       <p class="ep-admin-only">اختر المجال لفتح لوحة العرض الحالية كما ستظهر للمسؤول الأعلى.</p>
-      <p class="ep-senior-only">اختر مجالاً لعرض لوحته، أو اعرض كل المجالات بملء الشاشة.</p>
+      <p class="ep-senior-only">اعرض كل المجالات بملء الشاشة.</p>
     </div>
     <div class="ep-head-actions"><button type="button" class="ep-refresh" id="epRefresh">تحديث المجالات</button></div>
   </header>
@@ -23855,8 +23856,8 @@ return {
        * التنقل داخل الأداة دون إعادة تحميل الصفحة.
        */
             navigate: function (page, domainCode) {
-              // شاشة العرض (التلفزيون): لوحة الأداء الكلية فقط، ولا تنقل إلى أي صفحة أخرى.
-              if (window.sessionStorage.getItem('kpiDisplay') && page !== 'executive-preview') return false;
+              // المسؤول الأعلى وشاشة العرض: لوحة الأداء الكلية فقط، ولا تنقل إلى أي صفحة أخرى.
+              if ((window.sessionStorage.getItem('kpiDisplay') || window.sessionStorage.getItem('kpiUserRole') === 'senior') && page !== 'executive-preview' && !document.body.classList.contains('exec-present')) return false;
               const managerPages = {
   D01: 'hr-preview',
   D02: 'ad-entry',
