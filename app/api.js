@@ -878,7 +878,9 @@
     // كما في الأداة الحالية (Index.html): مدة التقليب تُعرض ولا تُعدَّل في شاشة العرض.
     document.documentElement.classList.add('kpi-display-session');
     var css = document.createElement('style');
-    css.textContent = 'html.kpi-display-session .ep-rotate-edit{display:none!important}html.kpi-display-session #epRotateValue{display:inline!important}';
+    css.textContent = 'html.kpi-display-session .ep-rotate-edit{display:none!important}html.kpi-display-session #epRotateValue{display:inline!important}'
+      // شاشة العرض: لوحة الأداء الكلية وحدها؛ بلا قائمة جانبية ولا صفحة الإدارة (عزل الواجهة، T42).
+      + 'html.kpi-display-session .app-sidebar,html.kpi-display-session #page-admin-home{display:none!important}html.kpi-display-session .app-workspace{grid-column:1/-1!important}';
     document.head.appendChild(css);
     // الإلغاء أو رابط جديد يوقف الشاشة خلال دقيقة على الأكثر (TEST_PLAN 1.6.9)، ولو لم تطلب بيانات.
     setInterval(function () {

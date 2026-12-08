@@ -6,7 +6,7 @@
 <meta name="robots" content="noindex, nofollow">
 <script src="config.js"></script>
 <script src="legacy/server.js?v=f6e303f716"></script>
-<script src="api.js?v=4a381c0dcc"></script>
+<script src="api.js?v=fd7b055d5d"></script>
   <base target="_top">
 <script>
 (function(){
@@ -23855,6 +23855,8 @@ return {
        * التنقل داخل الأداة دون إعادة تحميل الصفحة.
        */
             navigate: function (page, domainCode) {
+              // شاشة العرض (التلفزيون): لوحة الأداء الكلية فقط، ولا تنقل إلى أي صفحة أخرى.
+              if (window.sessionStorage.getItem('kpiDisplay') && page !== 'executive-preview') return false;
               const managerPages = {
   D01: 'hr-preview',
   D02: 'ad-entry',
