@@ -22783,6 +22783,8 @@ tbody.append(tr);
         ? 'إضافة عقد'
         : active.code === 'D03' && ['PU04', 'PU08'].includes(code)
         ? 'إضافة فئة مشتريات'
+        : active.code === 'D03' && code === 'PU09'
+        ? 'إضافة مورد'
         : active.code === 'D01'
         ? 'إضافة إدارة'
         : active.code === 'D12'
