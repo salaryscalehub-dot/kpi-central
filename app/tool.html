@@ -14254,9 +14254,7 @@ window.ProjectsBoard = (function () {
       card.append(title, body);
 
       const status =
-        item.indicatorCode === 'PM03'
-          ? budgetStatus(data)
-          : item.type === 'إحصائية'
+        item.type === 'إحصائية'
             ? 'neutral'
             : c.status(value, item);
 
