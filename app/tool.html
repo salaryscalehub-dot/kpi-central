@@ -5,7 +5,7 @@
 <!-- مولَّد آلياً بواسطة tools/port/build.mjs من legacy/dashboard — لا تعدّله يدوياً. -->
 <meta name="robots" content="noindex, nofollow">
 <script src="config.js"></script>
-<script src="legacy/server.js?v=f6e303f716"></script>
+<script src="legacy/server.js?v=f7aa738e85"></script>
 <script src="api.js?v=fd7b055d5d"></script>
   <base target="_top">
 <script>
@@ -21275,6 +21275,8 @@ function managerTargetsEditor(root) {
             ? draft.item.toleranceMode === 'points'
               ? 'هامش السماح / نقطة مئوية'
               : 'هامش السماح %'
+            : active.code === 'D04' && draft.item.indicatorCode === 'FI05'
+              ? 'المستهدف / اليوم من الشهر التالي'
             : 'المستهدف' +
               (
                 draft.item.evaluationUnit
@@ -22781,6 +22783,10 @@ tbody.append(tr);
       'fin-button',
       active.code === 'D02' && code === 'AD06'
         ? 'إضافة عقد'
+        : active.code === 'D04' && code === 'FI07'
+        ? 'إضافة بنك'
+        : active.code === 'D04' && code === 'FI11'
+        ? 'إضافة تمويل/قرض'
         : active.code === 'D03' && ['PU04', 'PU08'].includes(code)
         ? 'إضافة فئة مشتريات'
         : active.code === 'D03' && code === 'PU09'
