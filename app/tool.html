@@ -14094,7 +14094,7 @@ window.ProjectsBoard = (function () {
     data,
     previousData
   ) {
-    if (item.indicatorCode === 'PM03') return;
+    if (['PM01', 'PM03'].includes(item.indicatorCode)) return;
     const footer = n('div', 'hrd-target');
 
     const previous = n(
