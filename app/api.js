@@ -246,6 +246,8 @@
     if (i.name !== null) s.name = i.name;
     s.enabled = i.enabled;
     s.target = cell(i.target);
+    // الفارغ أو الصفر (القيمة التي كانت تُكتب افتراضياً) يعني «بلا هامش خاص»، فيأخذ الافتراضي.
+    if (!Number(s.tolerancePercent)) s.tolerancePercent = state.defaultTolerance || 0;
     var header = IND_HEADER.concat(Object.keys(s).filter(function (k) { return IND_HEADER.indexOf(k) < 0; }));
     return { header: header, row: s };
   }
@@ -278,6 +280,9 @@
     if (DISPLAY && !res[0].length) { toLogin(); throw new Error('رابط شاشة العرض أُلغي. اطلب رابطاً جديداً من أدمن منشأتك.'); }
     var org = res[0][0] || {}, domains = res[1], members = res[2], prefs = (res[3][0] || {}).preferences || {};
     state.prefs = res[3][0] || null;
+    // هامش السماح الافتراضي (إعدادات النظام) يسري على كل مؤشر لم يُحدَّد له هامش خاص.
+    var sysTol = Number(((prefs.ADMIN_SYSTEM_SETTINGS || {}).defaultTolerance));
+    state.defaultTolerance = Number.isFinite(sysTol) && sysTol > 0 ? sysTol : 0;
     // org_members: الأدمن يرى كل الأعضاء ببريدهم وجوالهم، وغيره نفسه فقط؛ فأسماء البقية من memberships.
     var emails = res[9] || [];
     state.members = emails;
@@ -634,6 +639,8 @@
       for (var i = 0; i < list.length; i++) {
         var r = list[i], key = r.domainCode + '|' + r.indicatorCode, settingsObj = Object.assign({}, r);
         delete settingsObj.domainCode; delete settingsObj.indicatorCode;
+        // المساوي للهامش الافتراضي لا يُخزَّن، فيبقى المؤشر تابعاً له إن غيّره الأدمن من إعدادات النظام.
+        if (Number(settingsObj.tolerancePercent) === (state.defaultTolerance || 0)) delete settingsObj.tolerancePercent;
         var t = r.target === '' || r.target === null ? null : Number(r.target);
         var row = { name: r.name === '' ? null : String(r.name), enabled: r.enabled === true || String(r.enabled).toLowerCase() === 'true',
           target: Number.isFinite(t) ? t : null, unit: r.unit === '' ? null : String(r.unit),
