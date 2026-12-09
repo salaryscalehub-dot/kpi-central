@@ -10291,15 +10291,6 @@ function saveEntryCatalog(payload) {
         );
       }
 
-      if (
-        old &&
-        String(old.group || '') !== classification
-      ) {
-        throw new Error(
-          'لا يمكن نقل البند بين التصنيفات؛ عرّف اسماً جديداً.'
-        );
-      }
-
       seenIds.add(id);
 
       const aliases = Array.from(new Set(
@@ -10330,7 +10321,8 @@ function saveEntryCatalog(payload) {
         id: id,
         name: name,
         aliases: aliases,
-        group: classification
+        group: classification,
+        hidden: row.hidden === true
       };
     });
 

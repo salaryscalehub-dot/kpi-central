@@ -5,7 +5,7 @@
 <!-- مولَّد آلياً بواسطة tools/port/build.mjs من legacy/dashboard — لا تعدّله يدوياً. -->
 <meta name="robots" content="noindex, nofollow">
 <script src="config.js"></script>
-<script src="legacy/server.js?v=654e805c65"></script>
+<script src="legacy/server.js?v=14eca670b0"></script>
 <script src="api.js?v=fd7b055d5d"></script>
   <base target="_top">
 <script>
@@ -2355,6 +2355,25 @@ body.ud-monthly .app-main {
   text-align: right;
   line-height: 1.7;
   overflow-wrap: anywhere;
+}
+
+.ud-bd05 {
+  min-width: 0;
+}
+
+.ud-bd05 th,
+.ud-bd05 td {
+  width: auto;
+  padding: 5px 4px;
+}
+
+.ud-bd05 thead th:nth-child(1) { width: 27%; }
+.ud-bd05 thead th:nth-child(2) { width: 18%; }
+.ud-bd05 thead th:nth-child(6) { width: 8%; }
+
+.ud-bd05 select,
+.ud-bd05 input {
+  padding-inline: 4px;
 }
 
 .ud-three-table .fin-field {
@@ -22467,7 +22486,14 @@ function monthlyEditor() {
   const head = node('thead');
   const heading = node('tr');
 
-  heading.append(node('th', '', 'البيان'));
+  const bdSingleLine = active.code === 'D07' && code === 'BD05';
+
+  if (bdSingleLine) {
+    table.classList.add('ud-bd05');
+    heading.append(node('th', '', 'الاسم'), node('th', '', 'التصنيف'));
+  } else {
+    heading.append(node('th', '', 'البيان'));
+  }
 
   periods.forEach(p => {
     heading.append(node(
@@ -22476,6 +22502,8 @@ function monthlyEditor() {
       monthLabel(p)
     ));
   });
+
+  if (bdSingleLine) heading.append(node('th', '', ''));
 
   head.append(heading);
   table.append(head);
@@ -22677,7 +22705,7 @@ tbody.append(tr);
           id: String(index),
           name: row.name
         }))
-      : group ? group.items : [];
+      : group ? group.items.filter(item => !item.hidden) : [];
 
   entities.forEach((entity, index) => {
     const tbody = node('tbody');
@@ -22771,12 +22799,74 @@ tbody.append(tr);
           groupField.options
         );
 
-        selector.input.disabled =
-          !entity.id.startsWith('n_');
+        selector.input.disabled = false;
 
         selector.input.required = true;
         nameCell.append(selector.wrap);
       }
+    }
+
+    if (bdSingleLine) {
+      const line = node('tr');
+
+      Array.from(nameCell.children).forEach(wrapper => {
+        const td = node('td');
+        td.append(wrapper);
+        line.append(td);
+      });
+
+      const monthRows = periods.map(p =>
+        draft.monthDrafts[p][cfg.property]
+          .find(row => row._entityId === entity.id)
+      );
+
+      const temp = node('tbody');
+
+      cfg.fields
+        .filter(f => !['name', 'group'].includes(f.key))
+        .forEach(field => appendField(temp, field, monthRows));
+
+      Array.from(temp.querySelectorAll('td')).forEach(td => line.append(td));
+
+      const hasValues = monthRows.some(row =>
+        row && cfg.fields.some(f =>
+          !['name', 'group'].includes(f.key) &&
+          row[f.key] !== '' && row[f.key] !== null && row[f.key] !== undefined
+        )
+      );
+
+      const hideCell = node('td');
+      const hideButton = node('button', 'fin-button', '✕');
+
+      hideButton.type = 'button';
+      hideButton.title = hasValues
+        ? 'لا يمكن إخفاء بند له قيم في الأشهر المعروضة؛ فرّغ قيمه أولاً.'
+        : 'إخفاء البند';
+      hideButton.disabled = hasValues;
+
+      hideButton.onclick = () => {
+        if (entity.id.startsWith('n_')) {
+          group.items.splice(group.items.indexOf(entity), 1);
+
+          periods.forEach(p => {
+            const list = draft.monthDrafts[p][cfg.property];
+            const at = list.findIndex(r => r._entityId === entity.id);
+            if (at >= 0) list.splice(at, 1);
+          });
+        } else {
+          entity.hidden = true;
+        }
+
+        App.setDirty(true);
+        monthlyEditor();
+        board();
+      };
+
+      hideCell.append(hideButton);
+      line.append(hideCell);
+      tbody.append(line);
+      table.append(tbody);
+      return;
     }
 
     titleRow.append(nameCell);
