@@ -9002,11 +9002,11 @@ function bdNormalize_(item, source, month, period) {
         (
           !/^\d{4}-(0[1-9]|1[0-2])$/
             .test(r.closeMonth) ||
-          r.closeMonth <= period
+          r.closeMonth < period
         )
       ) {
         throw Error(
-          'شهر الإغلاق المتوقع يجب أن يكون بعد شهر القياس، بصيغة YYYY-MM.'
+          'شهر الإغلاق المتوقع يجب أن يكون شهر القياس أو بعده، بصيغة YYYY-MM.'
         );
       }
 
