@@ -5,7 +5,7 @@
 <!-- مولَّد آلياً بواسطة tools/port/build.mjs من legacy/dashboard — لا تعدّله يدوياً. -->
 <meta name="robots" content="noindex, nofollow">
 <script src="config.js"></script>
-<script src="legacy/server.js?v=4e14756dd9"></script>
+<script src="legacy/server.js?v=654e805c65"></script>
 <script src="api.js?v=fd7b055d5d"></script>
   <base target="_top">
 <script>
@@ -15809,6 +15809,8 @@ window.BDBoard = (function() {
       ['field', 'region'].forEach(g => {
         const subset =
           rs.filter(r => r.group === g);
+
+        if (!subset.length) return;
 
         const total =
           sum(subset, 'amount');

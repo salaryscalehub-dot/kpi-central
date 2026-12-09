@@ -9108,11 +9108,7 @@ function bdNormalize_(item, source, month, period) {
         const rs =
           out.items.filter(r => r.group === g);
 
-        if (!rs.length) {
-          throw Error(
-            'أضف المجالات والمناطق كل تصنيف بشكل مستقل.'
-          );
-        }
+        if (!rs.length) return;
 
         check(
           rs.reduce(
