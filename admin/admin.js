@@ -86,6 +86,8 @@
       }
       return org(await rpc('platform_org', { p_org: id }));
     },
+    // حذف المنشأة نهائياً (T71): القاعدة تتحقق من المالك والتأكيد والحالة؛ والدالة الحافة تحذف الإيصالات من المخزن.
+    deleteOrg: function (id, confirm) { return fnCall({ action: 'deleteOrg', orgId: id, confirm: confirm }); },
     getUsers: function () { return rpc('platform_users'); },
     getPayments: function () { return rpc('platform_payments'); },
     recordPayment: async function (params) {

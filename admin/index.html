@@ -539,6 +539,7 @@
     if (o.status === 'suspended' || o.status === 'cancelled') actions.push('<button class="btn" onclick="actReactivate()">إعادة التفعيل</button>');
     else actions.push('<button class="btn danger" onclick="actSuspend()">إيقاف المنشأة</button>');
     actions.push('<button class="btn" onclick="actPayLink()">رابط الدفع</button>');
+    if (o.status !== 'trialing' && o.status !== 'active') actions.push('<button class="btn danger" onclick="actDeleteOrg()">حذف المنشأة نهائياً</button>');
     if (o.spreadsheetUrl) actions.push('<a class="btn" href="' + esc(o.spreadsheetUrl) + '" target="_blank">فتح ملف المنشأة</a>');
 
     html += '<div class="card" style="margin-bottom:16px"><div class="action-grid">' + actions.join('') + '</div></div>';
@@ -702,6 +703,17 @@
     openForm({ title: 'إعادة تفعيل المنشأة', desc: 'تعود المنشأة إلى حالتها قبل الإيقاف. إن كانت الصلاحية منتهية، مدّدها أيضاً.',
       fields: [], submit: 'إعادة التفعيل',
       onSubmit: function () { return runOrgAction('reactivate', {}, 'أُعيد تفعيل المنشأة'); } });
+  }
+  function actDeleteOrg() {
+    var o = currentOrg;
+    openForm({ title: 'حذف المنشأة نهائياً', danger: true, submit: 'حذف نهائي',
+      desc: 'تُحذف بيانات <b>' + esc(o.name) + '</b> كلها: المجالات والمؤشرات والقيم والاستراتيجية والمستخدمون وروابط العرض والإيصالات والسجل. ' +
+        'تبقى المدفوعات وبيانات الفوترة الضريبية. <b>لا يمكن التراجع.</b>',
+      fields: [{ name: 'confirm', label: 'اكتب رقم المنشأة للتأكيد: ' + o.id, value: '' }],
+      onReady: function (form) { form.elements.confirm.setAttribute('dir', 'ltr'); },
+      onSubmit: function (v) {
+        return api('deleteOrg', o.id, v.confirm).then(function () { go('orgs'); return 'حُذفت المنشأة ' + o.id; });
+      } });
   }
   function actResendInvite() {
     openForm({ title: 'إعادة إرسال رابط التفعيل', submit: 'إرسال',
