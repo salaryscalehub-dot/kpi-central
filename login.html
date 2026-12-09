@@ -1,43 +1,5 @@
 <!doctype html>
-<html lang="ar" dir="rtl">
-<head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="robots" content="noindex">
-  <title>KPI Central | لوحة مؤشرات الأداء</title>
-  <link rel="icon" href="/assets/brand/kpi-central-logo-email.png">
-  <style>
-    html, body { margin: 0; height: 100%; background: #f3f6fa; overflow: hidden; }
-    #app { position: fixed; inset: 0; width: 100%; height: 100%; border: 0; display: block; }
-  </style>
-</head>
-<body>
-  <!-- لوحة KPI Central تُعرض داخل هذه الصفحة على kpi-central.com (وليس بالانتقال إلى script.google.com)،
-       لأن Google يرفض فتح التطبيق مباشرة لمن يسجّل الدخول بأكثر من حساب في المتصفح.
-       تفاصيل الرابط (تفعيل، تعيين كلمة مرور، تذكير...) تُمرَّر إلى التطبيق كما هي.
-       credentialless: يُحمَّل الإطار دون بيانات حساب Google في المتصفح (مثل النافذة الخاصة)،
-       فلا يحاول Google فتحه باسم حساب شخصي من خارج النطاق. -->
-  <iframe id="app" title="KPI Central" credentialless allow="fullscreen; clipboard-write" allowfullscreen></iframe>
-  <script>
-    (function () {
-      var base = 'https://script.google.com/macros/s/AKfycbyxZiMU3TaW2Gg86zrYHybpcK_OrayYRM-3QE0GKMV9HFswVb5t-82bpCFcA-SGLvRV/exec';
-      var query = window.location.search && window.location.search.length > 1 ? window.location.search : '?login=1';
-      document.getElementById('app').src = base + query;
-
-      // بعد الدخول يطلب التطبيق من هذه الصفحة فتح اللوحة. المتصفح يمنع الإطار من نقل الصفحة الأم
-      // إذا تأخر رد الخادم بعد ضغطة «دخول»، أما الصفحة الأم فتنقل نفسها دائماً.
-      window.addEventListener('message', function (event) {
-        var origin = String(event.origin || '');
-        if (!/^https:\/\/([a-z0-9-]+\.)*(googleusercontent\.com|google\.com)$/.test(origin)) return;
-        var url = event.data && event.data.kpiNavigate;
-        if (typeof url !== 'string') return;
-        var target;
-        try { target = new URL(url, window.location.href); } catch (e) { return; }
-        if (target.origin !== window.location.origin || target.pathname.replace(/\/$/, '') !== '/login') return;
-        window.location.assign(target.toString());
-      });
-    })();
-  </script>
-  <noscript><p style="text-align:center;font-family:Tahoma,sans-serif;margin-top:40px">يتطلب تشغيل لوحة KPI Central تفعيل JavaScript في المتصفح.</p></noscript>
-</body>
-</html>
+<html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex"><title>KPI Central</title>
+<script>var q=location.search||'';var m=q.match(/[?&]tv=([^&]*)/i);var t=m?'/app/tv.html?code='+m[1]:'/app/';window.__t=t;location.replace(t);</script></head>
+<body><p style="font-family:Tahoma,sans-serif;text-align:center;margin-top:40px">جارٍ التحويل… <a id="go" href="/app/">اضغط هنا إن لم يتم التحويل</a></p>
+<script>document.getElementById("go").href=window.__t||"/app/"</script></body></html>
