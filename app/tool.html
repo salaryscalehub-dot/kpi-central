@@ -17198,7 +17198,7 @@ window.LegalPanel = {
       if(shape==='table')table(body,['البيان','القيمة'],[[item.name||titles[code],value===null?null:code==='WH07'?fmt(value)+'%':fmt(value)+' '+(code==='WH02'?'مرة':'يوم')]],{formattedColumns:[1]});
       else renderBody(code,item,body,shape);
     } else renderBody(code,item,body,shape);
-    var target=document.createElement('div');target.className='hrd-target';if(!stat){var t=node('div','hrd-bottom-target');t.append(node('small','','المستهدف'),node('div','',c.missing(item.target)?'—':fmt(item.target)+(String(item.unit||'').trim()==='%'?'%':' '+(item.unit||''))));target.append(t);}var previous=node('div','hrd-bottom-previous');previous.append(node('small','','القياس السابق'));if(c.missing(previousValue)){previous.append(node('div','','—'));}else{var suffix=String(item.unit||'').trim()==='%'?'%':(['WH02'].includes(code)?' مرة':code==='WH06'?' يوم':code==='WH01'||code==='WH05'?' ريال':'');c.renderPreviousLine(previous,{text:fmt(previousValue)+suffix,current:value,previous:previousValue,direction:stat?'none':item.performanceDirection||'higher'});}target.append(previous);card.append(target);return card;
+    var target=document.createElement('div');target.className='hrd-target';if(!stat){var t=node('div','hrd-bottom-target');t.append(node('small','','المستهدف'),node('div','',c.missing(item.target)?'—':fmt(item.target)+(String(item.unit||'').trim()==='%'?'%':' '+(code==='WH05'?'ريال':(item.unit||'')))));target.append(t);}var previous=node('div','hrd-bottom-previous');previous.append(node('small','','القياس السابق'));if(c.missing(previousValue)){previous.append(node('div','','—'));}else{var suffix=String(item.unit||'').trim()==='%'?'%':(['WH02'].includes(code)?' مرة':code==='WH06'?' يوم':code==='WH01'||code==='WH05'?' ريال':'');c.renderPreviousLine(previous,{text:fmt(previousValue)+suffix,current:value,previous:previousValue,direction:stat?'none':item.performanceDirection||'higher'});}target.append(previous);card.append(target);return card;
   }
   function render(){if(!root)return;c.reset();$('warehousedGrid').replaceChildren();$('warehousedPeriod').value=current.period||'';var items=(current.settings||[]).filter(function(item){return item.enabled===true||String(item.enabled).toLowerCase()==='true';}).sort(function(a,b){return Number(a.order||0)-Number(b.order||0);});items.forEach(function(item){$('warehousedGrid').append(card(item));});$('warehousedCompany').textContent=window.App&&App.state.settings&&App.state.settings.company?App.state.settings.company.companyName||'':'';$('warehousedUpdatedAt').textContent='بيانات المستودعات والمخزون للشهر المحدد.';if(!items.length){$('warehousedMessage').textContent='لا توجد مؤشرات مفعّلة للمستودعات والمخزون.';$('warehousedMessage').hidden=false;}else $('warehousedMessage').hidden=true;DomainScreens.fitGrid($('warehousedGrid'),items);}
   $('warehouseDetailsClose').onclick=function(){$('warehouseDetails').close();};
@@ -21338,6 +21338,8 @@ function managerTargetsEditor(root) {
               : 'هامش السماح %'
             : active.code === 'D04' && draft.item.indicatorCode === 'FI05'
               ? 'المستهدف / اليوم من الشهر التالي'
+            : active.code === 'D10' && draft.item.indicatorCode === 'WH05'
+              ? 'المستهدف (إجمالي قيمة التالف / ريال)'
             : active.code === 'D05' && draft.item.indicatorCode === 'IT05'
               ? 'المستهدف (عدد الساعات لكل الأنظمة)'
             : 'المستهدف' +
