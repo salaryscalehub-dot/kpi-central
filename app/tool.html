@@ -22703,6 +22703,23 @@ tbody.append(tr);
     return;
   }
 
+  if (active.code === 'D12' && code === 'RK07') {
+    const answerField = cfg.fields.find(f => f.key === 'value');
+    const answerRows = periods.map(p => {
+      const list = draft.monthDrafts[p][cfg.property] || [];
+      const chosen = list.find(row => row.value) || list[0] ||
+        { name: '', _entityId: 'answer', value: '' };
+
+      draft.monthDrafts[p][cfg.property] = [chosen];
+      return chosen;
+    });
+
+    const body = node('tbody');
+    appendField(body, answerField, answerRows);
+    table.append(body);
+    return;
+  }
+
   const entities = active.code === 'D12' && code === 'RK03'
     ? (group ? group.items.filter(entity => periods.some(p => {
         const sourceRows = data(p, 'RK05').departments || [];
