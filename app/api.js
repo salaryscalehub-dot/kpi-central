@@ -803,8 +803,21 @@
     var base = location.origin + location.pathname.replace(/[^/]*$/, '') + 'tv.html?';
     return { active: true, code: r.code, url: base + r.code, shortUrl: base.replace(/^https?:\/\//, '') + r.code, createdAt: r.created_at || '' };
   }
-  function revokeLinks() {
-    return req('PATCH', '/rest/v1/display_links?org_id=eq.' + eq(CTX.orgId) + '&revoked_at=is.null', { revoked_at: new Date().toISOString() },
+  // T83: رابط المنشأة العام (بلا مسؤول) أو رابط مسؤول أعلى بعينه (ببريده) يعرض مجالاته فقط.
+  function linkFilter(member) {
+    return 'org_id=eq.' + eq(CTX.orgId) + '&revoked_at=is.null&member_id=' + (member ? 'eq.' + eq(member.id) : 'is.null');
+  }
+  // الوسيط { member: البريد } صريحاً: النص وحده يُتجاهل، لأن طبقة Apps Script تضيف رمز الجلسة آخر كل استدعاء.
+  function linkMember(arg) {
+    if (!arg || typeof arg !== 'object') return null;
+    var e = String(arg.member || '').trim().toLowerCase();
+    if (!e) throw new Error('احفظ بيانات المسؤول الأعلى أولاً، ثم أنشئ رابط العرض.');
+    var m = memberOf('senior', null, e);
+    if (!m) throw new Error('احفظ بيانات المسؤول الأعلى أولاً، ثم أنشئ رابط العرض.');
+    return m;
+  }
+  function revokeLinks(member) {
+    return req('PATCH', '/rest/v1/display_links?' + linkFilter(member), { revoked_at: new Date().toISOString() },
       { Prefer: 'return=minimal' });
   }
   // ===== شعار المنشأة (T79) =====
@@ -855,17 +868,21 @@
       return sendSetupLink(memberOf('manager', code), 'لا يوجد مدير مسجل لهذا المجال. احفظ بيانات المدير أولاً.',
         'تم إرسال رابط تعيين كلمة المرور إلى بريد مدير المجال.');
     },
-    getDisplayLink: async function () {
-      var rows = await get('display_links?select=code,created_at&org_id=eq.' + eq(CTX.orgId) + '&revoked_at=is.null');
+    getDisplayLink: async function (email) {
+      var member = linkMember(email);
+      var rows = await get('display_links?select=code,created_at&' + linkFilter(member));
       return displayState(rows[0]);
     },
-    createDisplayLink: async function () {
-      await revokeLinks();
-      var rows = await req('POST', '/rest/v1/display_links?select=code,created_at', { org_id: CTX.orgId }, { Prefer: 'return=representation' });
+    createDisplayLink: async function (email) {
+      var member = linkMember(email);
+      await revokeLinks(member);
+      var body = { org_id: CTX.orgId };
+      if (member) body.member_id = member.id;
+      var rows = await req('POST', '/rest/v1/display_links?select=code,created_at', body, { Prefer: 'return=representation' });
       return displayState(rows[0]);
     },
-    revokeDisplayLink: async function () {
-      await revokeLinks();
+    revokeDisplayLink: async function (email) {
+      await revokeLinks(linkMember(email));
       return displayState(null);
     },
     sendDomainReminder: async function (code, period) {

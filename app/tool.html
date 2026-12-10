@@ -6,7 +6,7 @@
 <meta name="robots" content="noindex, nofollow">
 <script src="config.js"></script>
 <script src="legacy/server.js?v=74da55ec27"></script>
-<script src="api.js?v=329c14e3f4"></script>
+<script src="api.js?v=40f3872ef2"></script>
 <script src="support.js?v=859ff0d867" defer></script>
   <base target="_top">
 <script>
@@ -5908,7 +5908,8 @@ body.exec-present .dashboard-surface .hrd-footer{display:flex!important;margin-t
   }, 60 * 60 * 1000);
   // «رابط شاشة العرض» (للأدمن): نافذة واحدة تُفتح من أي زر يحمل data-display-link (هنا وفي «إدارة مدراء المجالات»).
   (function () {
-    var dlg = null, st = { active: false };
+    // T83: الزر في سطر المسؤول الأعلى يحمل بريده (data-member)، فيُنشأ له رابط يعرض مجالاته فقط؛ وبدونه رابط المنشأة العام.
+    var dlg = null, st = { active: false }, member = '';
     function q(sel) { return dlg.querySelector(sel); }
     function make() {
       dlg = document.createElement('div'); dlg.className = 'dl-overlay'; dlg.hidden = true;
@@ -5938,15 +5939,21 @@ body.exec-present .dashboard-surface .hrd-footer{display:flex!important;margin-t
     function call(name, done) {
       busy(true); msg('جارٍ التنفيذ...');
       google.script.run.withSuccessHandler(function (r) { busy(false); paint(r); msg(done || ''); })
-        .withFailureHandler(function (e) { busy(false); msg(e && e.message || 'تعذر تنفيذ الطلب.'); })[name]();
+        .withFailureHandler(function (e) { busy(false); msg(e && e.message || 'تعذر تنفيذ الطلب.'); })[name](member ? { member: member } : undefined);
     }
-    function open() {
+    function open(b) {
       if (!dlg) make();
+      member = (b && b.dataset.member) || '';
+      var who = (b && b.dataset.memberName) || '';
+      q('#dlTitle').textContent = '📺 رابط شاشة العرض' + (member ? ' — ' + (who || 'المسؤول الأعلى') : '');
+      q('.dl-intro').textContent = member
+        ? 'رابط خاص بهذا المسؤول: يعرض لوحة الأداء الكلية بمجالاته فقط، ويتبع تغيير صلاحيته، ويتوقف إن حُذف. يُفتح على التلفزيون دون بريد أو كلمة مرور.'
+        : 'يفتح لوحة الأداء الكلية على تلفزيون الرئيس مباشرة (عرض فقط)، دون بريد أو كلمة مرور.';
       dlg.hidden = false; q('.dl-on').hidden = true; q('.dl-off').hidden = true; q('.dl-copy').hidden = true; q('.dl-revoke').hidden = true;
       call('getDisplayLink', '');
     }
     function close() { if (dlg) dlg.hidden = true; }
-    document.addEventListener('click', function (e) { var b = e.target && e.target.closest && e.target.closest('[data-display-link]'); if (b) { e.preventDefault(); open(); } });
+    document.addEventListener('click', function (e) { var b = e.target && e.target.closest && e.target.closest('[data-display-link]'); if (b) { e.preventDefault(); open(b); } });
     document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && dlg && !dlg.hidden) close(); });
     window.DisplayLinkDialog = { open: open };
   })();
@@ -7270,7 +7277,7 @@ payload.company.targetOwner = state.targetOwner;google.script.run.withSuccessHan
   $('muSaveClose').onclick=hideSaveState;
   function markDirty(){dirty=true;if(window.App&&window.App.setDirty)window.App.setDirty(true);}
   function input(value,placeholder,type){const el=document.createElement('input');el.type=type||'text';el.value=value||'';el.placeholder=placeholder||'';el.addEventListener('input',()=>{el.classList.remove('mu-invalid');markDirty();});return el;}
-  function addSeniorRow(item){item=item||{name:'',email:'',title:'',permission:'full'};const tr=document.createElement('tr');const cells=[];for(let i=0;i<5;i++){const td=document.createElement('td');tr.append(td);cells.push(td);}cells[0].append(input(item.name,'اسم المسؤول'));cells[1].append(input(item.email,'name@company.com','email'));cells[2].append(input(item.title,'المسمى الوظيفي'));const sel=document.createElement('select');[['full','عرض كاملة للداشبورد'],['domains','عرض مجالات محددة']].forEach(o=>{const op=document.createElement('option');op.value=o[0];op.textContent=o[1];sel.append(op);});sel.value=item.permission==='domains'?'domains':'full';sel.addEventListener('change',markDirty);const permBox=document.createElement('div');permBox.className='mu-perm';permBox.append(sel,seniorScope(sel,item.domains||[]));cells[3].append(permBox);const remove=document.createElement('button');remove.type='button';remove.className='mu-remove';remove.textContent='حذف';remove.onclick=()=>{const nm=cells[0].querySelector('input').value.trim();if(!window.confirm('حذف المسؤول الأعلى'+(nm?' «'+nm+'»':'')+'؟ سيفقد صلاحية الدخول.'))return;tr.remove();markDirty();saveSeniors(null);};const saveS=document.createElement('button');saveS.type='button';saveS.className='mu-save';saveS.textContent='حفظ';saveS.onclick=()=>saveSeniors(saveS);const sendS=document.createElement('button');sendS.type='button';sendS.className='mu-send-setup';sendS.textContent='إرسال رابط تعيين كلمة السر';sendS.disabled=!String(item.email||'').trim();sendS.style.marginInlineStart='6px';sendS.onclick=()=>{if(dirty){show('احفظ الإعدادات أولاً ثم أرسل الرابط.','error');return;}const em=cells[1].querySelector('input').value.trim();sendS.disabled=true;sendS.textContent='جار الإرسال...';google.script.run.withSuccessHandler(r=>{sendS.disabled=false;sendS.textContent='إعادة إرسال رابط تعيين كلمة السر';show(r&&r.message||'تم إرسال الرابط.','success');}).withFailureHandler(e=>{sendS.disabled=false;sendS.textContent='إرسال رابط تعيين كلمة السر';show(e&&e.message||'تعذر الإرسال.','error');}).sendSeniorSetupLink(em);};cells[1].querySelector('input').addEventListener('input',e=>{sendS.disabled=!e.target.value.trim();});cells[4].style.whiteSpace='nowrap';sendS.style.marginInlineStart='6px';remove.style.marginInlineStart='6px';const tv=document.createElement('button');tv.type='button';tv.className='mu-send-setup';tv.dataset.displayLink='1';tv.textContent='📺 رابط شاشة العرض';tv.title='رابط قصير يفتح لوحة الأداء الكلية على التلفزيون دون كلمة مرور';tv.style.marginInlineStart='6px';cells[4].append(saveS,sendS,remove,tv);seniorBody.append(tr);}
+  function addSeniorRow(item){const saved=!!item;item=item||{name:'',email:'',title:'',permission:'full'};const tr=document.createElement('tr');tr.dataset.savedEmail=saved?String(item.email||'').trim().toLowerCase():'';const cells=[];for(let i=0;i<5;i++){const td=document.createElement('td');tr.append(td);cells.push(td);}cells[0].append(input(item.name,'اسم المسؤول'));cells[1].append(input(item.email,'name@company.com','email'));cells[2].append(input(item.title,'المسمى الوظيفي'));const sel=document.createElement('select');[['full','عرض كاملة للداشبورد'],['domains','عرض مجالات محددة']].forEach(o=>{const op=document.createElement('option');op.value=o[0];op.textContent=o[1];sel.append(op);});sel.value=item.permission==='domains'?'domains':'full';sel.addEventListener('change',markDirty);const permBox=document.createElement('div');permBox.className='mu-perm';permBox.append(sel,seniorScope(sel,item.domains||[]));cells[3].append(permBox);const remove=document.createElement('button');remove.type='button';remove.className='mu-remove';remove.textContent='حذف';remove.onclick=()=>{const nm=cells[0].querySelector('input').value.trim();if(!window.confirm('حذف المسؤول الأعلى'+(nm?' «'+nm+'»':'')+'؟ سيفقد صلاحية الدخول.'))return;saveSeniors(remove,tr,true);};const saveS=document.createElement('button');saveS.type='button';saveS.className='mu-save';saveS.textContent='حفظ';saveS.onclick=()=>saveSeniors(saveS,tr);const sendS=document.createElement('button');sendS.type='button';sendS.className='mu-send-setup';sendS.textContent='إرسال رابط تعيين كلمة السر';sendS.disabled=!String(item.email||'').trim();sendS.style.marginInlineStart='6px';sendS.onclick=()=>{const cur=rowSenior(tr),was=savedSeniors().find(u=>String(u.email||'').toLowerCase()===tr.dataset.savedEmail);if(!was||String(cur.email).toLowerCase()!==tr.dataset.savedEmail){show('احفظ بيانات هذا المسؤول أولاً ثم أرسل الرابط.','error');return;}const em=cells[1].querySelector('input').value.trim();sendS.disabled=true;sendS.textContent='جار الإرسال...';google.script.run.withSuccessHandler(r=>{sendS.disabled=false;sendS.textContent='إعادة إرسال رابط تعيين كلمة السر';show(r&&r.message||'تم إرسال الرابط.','success');}).withFailureHandler(e=>{sendS.disabled=false;sendS.textContent='إرسال رابط تعيين كلمة السر';show(e&&e.message||'تعذر الإرسال.','error');}).sendSeniorSetupLink(em);};cells[1].querySelector('input').addEventListener('input',e=>{sendS.disabled=!e.target.value.trim();});cells[4].style.whiteSpace='nowrap';sendS.style.marginInlineStart='6px';remove.style.marginInlineStart='6px';const tv=document.createElement('button');tv.type='button';tv.className='mu-send-setup';tv.dataset.displayLink='1';tv.textContent='📺 رابط شاشة العرض';tv.title='رابط قصير يفتح لوحة الأداء الكلية بمجالات هذا المسؤول على التلفزيون دون كلمة مرور';tv.addEventListener('click',()=>{tv.dataset.member=tr.dataset.savedEmail||cells[1].querySelector('input').value.trim()||'-';tv.dataset.memberName=cells[0].querySelector('input').value.trim();});tv.style.marginInlineStart='6px';cells[4].append(saveS,sendS,remove,tv);seniorBody.append(tr);}
   // T75: «عرض مجالات محددة» تختار المجالات التي يطّلع عليها المسؤول الأعلى.
   function seniorScope(sel,picked){const box=document.createElement('div');box.className='mu-scope';const btn=document.createElement('button');btn.type='button';btn.className='mu-scope-btn';const list=document.createElement('div');list.className='mu-scope-list';list.hidden=true;const doms=(companyData&&companyData.domains||[]).filter(d=>d.enabled===true||String(d.enabled).toLowerCase()==='true'||picked.indexOf(d.code)>=0);doms.forEach(d=>{const lb=document.createElement('label');const cb=document.createElement('input');cb.type='checkbox';cb.dataset.scope=d.code;cb.checked=picked.indexOf(d.code)>=0;cb.onchange=()=>{btn.classList.remove('mu-invalid');count();markDirty();};const t=document.createElement('span');t.textContent=d.name||d.code;lb.append(cb,t);list.append(lb);});if(!doms.length){const e=document.createElement('div');e.className='mu-empty';e.textContent='لا توجد مجالات مفعّلة.';list.append(e);}function count(){const n=list.querySelectorAll('input[data-scope]:checked').length;btn.innerHTML='';const a=document.createElement('span');a.textContent=n?'المجالات المختارة: '+n:'اختر المجالات';const b=document.createElement('span');b.textContent='▾';btn.append(a,b);}count();btn.onclick=e=>{e.stopPropagation();const open=list.hidden;document.querySelectorAll('#muSeniorRows .mu-scope-list').forEach(x=>x.hidden=true);list.hidden=!open;if(open){const r=btn.getBoundingClientRect();list.style.top=(r.bottom+4)+'px';list.style.right=(window.innerWidth-r.right)+'px';list.style.minWidth=Math.max(230,r.width)+'px';}};list.onclick=e=>e.stopPropagation();const sync=()=>{box.hidden=sel.value!=='domains';if(box.hidden)list.hidden=true;};sel.addEventListener('change',sync);sync();box.append(btn,list);return box;}
   const closeScopes=()=>document.querySelectorAll('#muSeniorRows .mu-scope-list').forEach(x=>x.hidden=true);document.addEventListener('click',closeScopes);window.addEventListener('scroll',e=>{if(!(e.target&&e.target.closest&&e.target.closest('.mu-scope-list')))closeScopes();},true);
@@ -7286,7 +7293,17 @@ payload.company.targetOwner = state.targetOwner;google.script.run.withSuccessHan
   function load(){google.script.run.withSuccessHandler(function(data){companyData=data;google.script.run.withSuccessHandler(function(users){userData=users||{seniorUsers:[],managerPhones:{}};userData.managerPhones=userData.managerPhones||{};if(!userData.seniorUsers||!userData.seniorUsers.length){const c=data.company||{};if(c.seniorName||c.seniorEmail)userData.seniorUsers=[{name:c.seniorName||'',email:c.seniorEmail||'',title:'المسؤول الأعلى',permission:'full'}];}baselineCompany=clone(companyData);baselineUsers=clone(userData);renderSeniors();renderDomains();}).withFailureHandler(err=>show(err&&err.message||'تعذر تحميل المستخدمين.','error')).getAdminUsersSettings();}).withFailureHandler(err=>show(err&&err.message||'تعذر تحميل المجالات.','error')).getCompanySettings();}
   $('muAddSenior').onclick=()=>{addSeniorRow();markDirty();};
  
-  function saveSeniors(btn){
+  // T82: «حفظ» و«حذف» في كل سطر يخصان سطره وحده: يُتحقق منه وحده، وتبقى بقية الأسطر كما حُفظت آخر مرة (ولو عُدّلت ولم تُحفظ).
+  function rowSenior(tr){const e=tr.querySelectorAll('input,select');const u={name:e[0].value.trim(),email:e[1].value.trim(),title:e[2].value.trim(),permission:e[3].value};if(u.permission==='domains')u.domains=Array.from(tr.querySelectorAll('input[data-scope]:checked')).map(x=>x.dataset.scope);return u;}
+  function savedSeniors(){return clone((baselineUsers&&baselineUsers.seniorUsers)||userData.seniorUsers||[]).filter(u=>u&&(u.name||u.email));}
+  function validRow(tr){
+    const e=tr.querySelectorAll('input,select');const name=e[0],email=e[1];
+    if(!name.value.trim()||!email.value.trim()){if(!name.value.trim())markInvalid(name);if(!email.value.trim())markInvalid(email);show('أكمل اسم وبريد المسؤول الأعلى قبل الحفظ.','error');return false;}
+    if(!email.value.includes('@')||!email.value.split('@')[1].includes('.')){markInvalid(email);show('تحقق من صيغة البريد الإلكتروني للمسؤول الأعلى.','error');return false;}
+    if(e[3].value==='domains'&&!tr.querySelector('input[data-scope]:checked')){markInvalid(tr.querySelector('.mu-scope-btn'));show('اختر مجالاً واحداً على الأقل للمسؤول الأعلى «'+name.value.trim()+'».','error');return false;}
+    return true;
+  }
+  function saveSeniors(btn,tr,removing){
   btn=btn||{};
   if(!userData){
     show('لم تكتمل بيانات المسؤولين الأعلى بعد. حاول مرة أخرى.','error');
@@ -7295,57 +7312,45 @@ payload.company.targetOwner = state.targetOwner;google.script.run.withSuccessHan
 
   clearInvalid();
 
-  const seniorRows=Array.from(seniorBody.querySelectorAll('tr'));
+  const lower=v=>String(v||'').trim().toLowerCase();
+  const savedEmail=lower(tr&&tr.dataset.savedEmail);
+  let seniors=savedSeniors();
+  let entry=null;
 
-  for(const tr of seniorRows){
-    const e=tr.querySelectorAll('input,select');
-    const name=e[0];
-    const email=e[1];
-    const title=e[2];
-
-    if(!(name.value.trim()||email.value.trim()||title.value.trim())) continue;
-
-    if(!name.value.trim()||!email.value.trim()){
-      if(!name.value.trim()) markInvalid(name);
-      if(!email.value.trim()) markInvalid(email);
-      show('أكمل اسم وبريد كل مسؤول أعلى قبل الحفظ.','error');
+  if(removing){
+    // سطر لم يُحفظ بعد: يُزال من الشاشة فقط.
+    if(!savedEmail){tr.remove();if(!seniorBody.children.length)addSeniorRow();refreshDirty();return;}
+    seniors=seniors.filter(u=>lower(u.email)!==savedEmail);
+  }else{
+    if(!validRow(tr))return;
+    entry=rowSenior(tr);
+    if(seniors.some(u=>lower(u.email)===lower(entry.email)&&lower(u.email)!==savedEmail)){
+      markInvalid(tr.querySelectorAll('input')[1]);
+      show('البريد الإلكتروني مكرر في قائمة المسؤولين الأعلى.','error');
       return;
     }
-
-    if(!email.value.includes('@')||!email.value.split('@')[1].includes('.')){
-      markInvalid(email);
-      show('تحقق من صيغة البريد الإلكتروني للمسؤول الأعلى.','error');
-      return;
-    }
-
-    if(e[3].value==='domains'&&!tr.querySelector('input[data-scope]:checked')){
-      markInvalid(tr.querySelector('.mu-scope-btn'));
-      show('اختر مجالاً واحداً على الأقل للمسؤول الأعلى «'+name.value.trim()+'».','error');
-      return;
-    }
+    const at=savedEmail?seniors.findIndex(u=>lower(u.email)===savedEmail):-1;
+    if(at>=0)seniors[at]=entry;else seniors.push(entry);
   }
 
-  const seniors=readSeniors();
-
-  saveState('يتم حفظ بيانات المسؤولين الأعلى الآن...','loading');
+  saveState(removing?'يتم حذف المسؤول الأعلى الآن...':'يتم حفظ بيانات المسؤول الأعلى الآن...','loading');
 
   btn.disabled=true;
   btn.textContent='جار الحفظ...';
 
   google.script.run
     .withSuccessHandler(function(){
-      userData.seniorUsers=seniors;
-      baselineUsers=clone(userData);
-      dirty=false;
+      userData.seniorUsers=clone(seniors);
+      baselineUsers=baselineUsers||clone(userData);
+      baselineUsers.seniorUsers=clone(seniors);
+      if(removing)tr.remove();else tr.dataset.savedEmail=lower(entry.email);
+      if(removing&&!seniorBody.children.length)addSeniorRow();
 
       btn.disabled=false;
       btn.textContent='حفظ';
+      refreshDirty();
 
-      if(window.App&&window.App.setDirty){
-        window.App.setDirty(false);
-      }
-
-      show('تم حفظ المسؤولين الأعلى بنجاح.','success');
+      show(removing?'تم حذف المسؤول الأعلى.':'تم حفظ المسؤول الأعلى بنجاح.','success');
     })
     .withFailureHandler(function(err){
       btn.disabled=false;
@@ -7360,9 +7365,16 @@ payload.company.targetOwner = state.targetOwner;google.script.run.withSuccessHan
     })
     .saveAdminUsersSettings({
       seniorUsers:seniors,
-      managerPhones:userData.managerPhones||{}
+      // الجوالات كما حُفظت آخر مرة: حفظ سطر المسؤول لا يحفظ تعديلات جدول المجالات.
+      managerPhones:(baselineUsers&&baselineUsers.managerPhones)||userData.managerPhones||{}
     });
 
+  }
+  // هل بقي في الصفحة تعديل لم يُحفظ؟ (أسطر المسؤولين مقابل آخر حفظ)
+  function refreshDirty(){
+    const norm=list=>JSON.stringify((list||[]).map(u=>[String(u.name||''),String(u.email||'').toLowerCase(),String(u.title||''),u.permission==='domains'?(u.domains||[]).slice().sort().join(','):'full']));
+    dirty=norm(readSeniors())!==norm(savedSeniors());
+    if(window.App&&window.App.setDirty)window.App.setDirty(dirty);
   }
   load();
 })();
