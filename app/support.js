@@ -11,15 +11,14 @@
   var MONTH_RE = new RegExp('(' + MONTHS + ')\\s*\\d{4}|\\b\\d{4}-\\d{2}\\b', 'i');
 
   var CSS =
-    // زر عائم ثابت أسفل يمين الشاشة (كأزرار التواصل المباشر)، وتظهر تسميته عند المرور.
+    // زر عائم ثابت أسفل يمين الشاشة (كأزرار التواصل المباشر)، بالأيقونة والتسمية معاً دائماً (T87).
     '.sup-fab{position:fixed;right:24px;bottom:24px;z-index:15000;display:flex;align-items:center;gap:0;height:56px;min-width:56px;padding:0;' +
     'border:0;border-radius:28px;background:linear-gradient(135deg,#13a8ab,#1f4f7c);color:#fff;font:inherit;font-size:14px;font-weight:700;' +
     'cursor:pointer;box-shadow:0 8px 22px rgba(16,36,58,.32);direction:rtl;overflow:hidden;transition:box-shadow .2s,transform .2s}' +
     '.sup-fab:hover,.sup-fab:focus-visible{box-shadow:0 10px 28px rgba(16,36,58,.42);transform:translateY(-2px)}' +
     '.sup-fab:focus-visible{outline:3px solid #91d9da;outline-offset:2px}' +
     '.sup-fab svg{flex:none;width:56px;height:28px}' +
-    '.sup-fab span{max-width:0;opacity:0;white-space:nowrap;transition:max-width .25s,opacity .2s,padding .25s;direction:rtl}' +
-    '.sup-fab:hover span,.sup-fab:focus-visible span{max-width:140px;opacity:1;padding-left:20px}' +
+    '.sup-fab span{white-space:nowrap;direction:rtl;padding-left:20px}' +
     'body.exec-present .sup-fab{display:none}@media print{.sup-fab{display:none}}' +
     '.sup-overlay{position:fixed;inset:0;z-index:20000;display:grid;place-items:center;background:rgba(19,39,63,.45);backdrop-filter:blur(3px);padding:18px}' +
     '.sup-overlay[hidden]{display:none}' +
