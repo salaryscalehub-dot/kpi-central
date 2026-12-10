@@ -1,4 +1,4 @@
-// زر «الدعم الفني» داخل الأداة (T77). يظهر في أعلى الأداة لكل مستخدمي المنشأة، ولا يظهر في شاشة العرض.
+// زر «الدعم الفني» داخل الأداة (T77، T78). زر عائم أسفل يسار الأداة لكل مستخدمي المنشأة، ولا يظهر في شاشة العرض.
 // يرسل إلى الدالة الحافة support-request برمز الجلسة؛ والقاعدة تربط الطلب بالمستخدم والمنشأة.
 // يُرفق تلقائياً: الشاشة والمجال والشهر المختار والمتصفح والجهاز. الرد يصل إلى بريد المستخدم.
 (function () {
@@ -11,11 +11,16 @@
   var MONTH_RE = new RegExp('(' + MONTHS + ')\\s*\\d{4}|\\b\\d{4}-\\d{2}\\b', 'i');
 
   var CSS =
-    '.sup-btn{display:inline-flex;align-items:center;gap:7px;border:1px solid rgba(255,255,255,.35);background:rgba(255,255,255,.08);color:#fff;' +
-    'border-radius:8px;padding:7px 13px;font:inherit;font-size:13px;cursor:pointer;white-space:nowrap}' +
-    '.sup-btn:hover{background:rgba(255,255,255,.16)}.sup-btn i{font-style:normal;display:inline-grid;place-items:center;width:18px;height:18px;' +
-    'border-radius:50%;background:#fff;color:#10294a;font-size:12px;font-weight:700}' +
-    '.sup-head-end{display:flex;align-items:center;gap:14px}' +
+    // زر عائم ثابت أسفل يسار الشاشة (كأزرار التواصل المباشر)، وتظهر تسميته عند المرور.
+    '.sup-fab{position:fixed;left:24px;bottom:24px;z-index:15000;display:flex;align-items:center;gap:0;height:56px;min-width:56px;padding:0;' +
+    'border:0;border-radius:28px;background:linear-gradient(135deg,#13a8ab,#1f4f7c);color:#fff;font:inherit;font-size:14px;font-weight:700;' +
+    'cursor:pointer;box-shadow:0 8px 22px rgba(16,36,58,.32);direction:ltr;overflow:hidden;transition:box-shadow .2s,transform .2s}' +
+    '.sup-fab:hover,.sup-fab:focus-visible{box-shadow:0 10px 28px rgba(16,36,58,.42);transform:translateY(-2px)}' +
+    '.sup-fab:focus-visible{outline:3px solid #91d9da;outline-offset:2px}' +
+    '.sup-fab svg{flex:none;width:56px;height:28px}' +
+    '.sup-fab span{max-width:0;opacity:0;white-space:nowrap;transition:max-width .25s,opacity .2s,padding .25s;direction:rtl}' +
+    '.sup-fab:hover span,.sup-fab:focus-visible span{max-width:140px;opacity:1;padding-right:20px}' +
+    'body.exec-present .sup-fab{display:none}@media print{.sup-fab{display:none}}' +
     '.sup-overlay{position:fixed;inset:0;z-index:20000;display:grid;place-items:center;background:rgba(19,39,63,.45);backdrop-filter:blur(3px);padding:18px}' +
     '.sup-overlay[hidden]{display:none}' +
     '.sup-dialog{direction:rtl;width:min(520px,100%);max-height:calc(100vh - 36px);overflow:auto;background:#fff;border-radius:14px;' +
@@ -208,16 +213,18 @@
   function close() { overlay.hidden = true; overlay.replaceChildren(); }
 
   function mount() {
-    var header = document.querySelector('.app-header');
-    if (!header || document.getElementById('supportButton')) return;
+    // في شاشات الأداة فقط (لها الشريط العلوي)، ومرة واحدة.
+    if (!document.querySelector('.app-header') || document.getElementById('supportButton')) return;
     build();
-    var btn = el('button', { type: 'button', class: 'sup-btn', id: 'supportButton', title: 'أرسل مشكلة أو سؤالاً أو اقتراحاً إلى فريق KPI Central' },
-      [el('i', { text: '?', 'aria-hidden': 'true' }), el('span', { text: 'الدعم الفني' })]);
+    var icon = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+    icon.setAttribute('viewBox', '0 0 24 24'); icon.setAttribute('aria-hidden', 'true');
+    icon.innerHTML = '<path fill="currentColor" d="M12 3C6.5 3 2 6.6 2 11c0 2.4 1.3 4.5 3.4 6L4.6 21l4.3-2.3c1 .2 2 .3 3.1.3 5.5 0 10-3.6 10-8s-4.5-8-10-8z" opacity=".95"/>' +
+      '<text x="12" y="15" text-anchor="middle" font-size="10" font-weight="700" font-family="Arial,sans-serif" fill="#1f4f7c">?</text>';
+    var btn = el('button', { type: 'button', class: 'sup-fab', id: 'supportButton', 'aria-label': 'الدعم الفني',
+      title: 'الدعم الفني: أرسل مشكلة أو سؤالاً أو اقتراحاً إلى فريق KPI Central' }, [el('span', { text: 'الدعم الفني' })]);
+    btn.insertBefore(icon, btn.firstChild);
     btn.onclick = open;
-    // بجانب وصف اللوحة (يسار الشريط)، فلا يتغير ترتيب الشريط.
-    var role = header.querySelector('.app-header__role');
-    var end = el('div', { class: 'sup-head-end' });
-    if (role) { header.replaceChild(end, role); end.appendChild(btn); end.appendChild(role); } else header.appendChild(btn);
+    document.body.appendChild(btn);
   }
 
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', mount); else mount();
