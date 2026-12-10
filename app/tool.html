@@ -2381,6 +2381,27 @@ body.ud-monthly .app-main {
   overflow-wrap: anywhere;
 }
 
+.ud-name-row {
+  display: flex;
+  align-items: flex-end;
+  gap: 8px;
+}
+
+.ud-name-row > :first-child {
+  flex: 1;
+  min-width: 0;
+}
+
+.ud-name-row .ud-hide {
+  flex: none;
+  min-width: 38px;
+}
+
+.ud-name-row .ud-hide:disabled {
+  opacity: .45;
+  cursor: not-allowed;
+}
+
 .ud-bd05 {
   min-width: 0;
 }
@@ -22971,6 +22992,63 @@ tbody.append(tr);
               row._entityId === entity.id
             )
     );
+
+    // T84: زر ✕ لحذف البند من قائمة الإدخال بسلوك T63 (BD05): يُخفى المحفوظ ويبقى في السجل،
+    // ويُمنع إن كانت له قيم في الأشهر المعروضة، والجديد غير المحفوظ يُزال. الموارد البشرية: HR01 وHR02 («إضافة إدارة»).
+    const rowHideable =
+      group && !fixed && !linked &&
+      active.code === 'D01' && ['HR01', 'HR02'].includes(code);
+
+    if (rowHideable) {
+      // الأشهر القابلة للتعديل فقط: قيم الشهر الأقدم (للمقارنة) لا تمنع الحذف، وتبقى في السجل.
+      const hasValues = () => rows.some((row, i) =>
+        editable(periods[i]) &&
+        row && cfg.fields.some(f =>
+          !['name', 'group'].includes(f.key) &&
+          row[f.key] !== '' && row[f.key] !== null && row[f.key] !== undefined
+        )
+      );
+
+      const box = node('div', 'ud-name-row');
+      Array.from(nameCell.childNodes).forEach(child => box.append(child));
+
+      const hideButton = node('button', 'fin-button ud-hide', '✕');
+      hideButton.type = 'button';
+      // تُعاد حالته مع كل تعديل في قيم الإدارة (تفريغها يتيح الحذف دون إعادة فتح النافذة).
+      const refreshHide = () => {
+        const has = hasValues();
+        hideButton.disabled = has;
+        hideButton.title = has
+          ? 'لا يمكن حذف إدارة لها قيم في الشهر الحالي أو السابق؛ فرّغ قيمها أولاً.'
+          : 'حذف الإدارة من قائمة الإدخال';
+        hideButton.setAttribute('aria-label', hideButton.title);
+      };
+      refreshHide();
+      ['input', 'change'].forEach(type =>
+        tbody.addEventListener(type, () => setTimeout(refreshHide, 0))
+      );
+
+      hideButton.onclick = () => {
+        if (entity.id.startsWith('n_')) {
+          group.items.splice(group.items.indexOf(entity), 1);
+
+          periods.forEach(p => {
+            const list = draft.monthDrafts[p][cfg.property];
+            const at = list.findIndex(r => r._entityId === entity.id);
+            if (at >= 0) list.splice(at, 1);
+          });
+        } else {
+          entity.hidden = true;
+        }
+
+        App.setDirty(true);
+        monthlyEditor();
+        board();
+      };
+
+      box.append(hideButton);
+      nameCell.append(box);
+    }
 
     cfg.fields
       .filter(f =>
