@@ -12453,11 +12453,16 @@ function saveAdminUsersSettings(input) {
     if (sheet.getMaxColumns() < 15) sheet.insertColumnsAfter(sheet.getMaxColumns(), 15 - sheet.getMaxColumns());
     const data = input && typeof input === 'object' ? input : {};
     const seniorUsers = Array.isArray(data.seniorUsers) ? data.seniorUsers.map(function(user) {
-      return { name: String(user.name || '').trim(), email: String(user.email || '').trim().toLowerCase(), title: String(user.title || '').trim(), permission: 'full' };
+      // T75: «عرض مجالات محددة» تحفظ المجالات المختارة؛ وغيرها «عرض كاملة للداشبورد».
+      const domains = user.permission === 'domains' && Array.isArray(user.domains) ? user.domains.map(String).filter(Boolean) : [];
+      const out = { name: String(user.name || '').trim(), email: String(user.email || '').trim().toLowerCase(), title: String(user.title || '').trim(), permission: user.permission === 'domains' ? 'domains' : 'full' };
+      if (out.permission === 'domains') out.domains = domains;
+      return out;
     }).filter(function(user) { return user.name || user.email || user.title; }) : [];
     const seen = {};
     seniorUsers.forEach(function(user) {
       if (!user.name || !user.email || user.email.indexOf('@') < 1 || user.email.split('@')[1].indexOf('.') < 1) throw new Error('أدخل اسماً وبريداً إلكترونياً صحيحاً لكل مسؤول أعلى.');
+      if (user.permission === 'domains' && !user.domains.length) throw new Error('اختر مجالاً واحداً على الأقل للمسؤول الأعلى «' + user.name + '».');
       if (seen[user.email]) throw new Error('البريد الإلكتروني مكرر في قائمة المسؤولين الأعلى.');
       seen[user.email] = true;
     });

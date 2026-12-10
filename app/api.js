@@ -307,7 +307,9 @@
     }
     // إعدادات النظام في M2، والمسؤولون الأعلى في N2، كما في الملف الحالي (getAdminSystemSettings، seniorUsersRead_).
     var seniors = members.filter(function (m) { return m.role === 'senior'; }).map(function (m) {
-      return { name: cell(m.name), email: cell(m.email), title: cell(m.title), permission: 'full' };
+      var u = { name: cell(m.name), email: cell(m.email), title: cell(m.title), permission: m.domain_codes ? 'domains' : 'full' };
+      if (m.domain_codes) u.domains = m.domain_codes.slice();
+      return u;
     });
     settings[0].push('ADMIN_SYSTEM_SETTINGS', 'ADMIN_SENIOR_USERS');
     settings[1].push(prefs.ADMIN_SYSTEM_SETTINGS ? JSON.stringify(prefs.ADMIN_SYSTEM_SETTINGS) : '', CTX.role === 'admin' ? JSON.stringify(seniors) : '');
@@ -464,7 +466,9 @@
       var email = String(u && u.email || '').trim().toLowerCase();
       if (!email || seen[email]) return;
       seen[email] = true;
-      wanted.push({ email: email, name: String(u.name || '').trim(), title: String(u.title || '').trim() });
+      // T75: null = كل المجالات، وإلا المجالات المختارة.
+      var codes = u.permission === 'domains' && Array.isArray(u.domains) ? u.domains.map(String).filter(Boolean).sort() : null;
+      wanted.push({ email: email, name: String(u.name || '').trim(), title: String(u.title || '').trim(), domains: codes });
     });
     var current = (state.members || []).filter(function (m) { return m.role === 'senior'; });
     for (var i = 0; i < current.length; i++) {
@@ -473,8 +477,9 @@
     }
     for (var j = 0; j < wanted.length; j++) {
       var w = wanted[j], cur = memberOf('senior', null, w.email);
-      if (cur && cell(cur.name) === w.name && cell(cur.title) === w.title) continue;
-      await orgMember({ action: 'assign', role: 'senior', email: w.email, name: w.name, title: w.title || null });
+      var curCodes = cur && cur.domain_codes ? cur.domain_codes.slice().sort().join(',') : null;
+      if (cur && cell(cur.name) === w.name && cell(cur.title) === w.title && curCodes === (w.domains ? w.domains.join(',') : null)) continue;
+      await orgMember({ action: 'assign', role: 'senior', email: w.email, name: w.name, title: w.title || null, domain_codes: w.domains });
     }
   }
   // CustomDomains: مجال جديد (createCustomDomainLocal)، وحالته وترتيبه، ومديره.
@@ -563,8 +568,9 @@
           try { wanted = JSON.parse(at(sNew0, 1, 13) || '[]'); } catch (e) { throw new Error('بيانات المسؤولين الأعلى غير صالحة.'); }
         } else {
           wanted = (state.members || []).filter(function (m) { return m.role === 'senior'; })
-            .map(function (m) { return { name: m.name, email: m.email, title: m.title }; });
+            .map(function (m) { return { name: m.name, email: m.email, title: m.title, permission: m.domain_codes ? 'domains' : 'full', domains: m.domain_codes }; });
           var top = { name: at(sNew0, 1, 3), email: at(sNew0, 1, 4).toLowerCase(), title: (wanted[0] || {}).title || '' };
+          if (wanted[0] && wanted[0].email === top.email) { top.permission = wanted[0].permission; top.domains = wanted[0].domains; }
           if (top.name === top.email && wanted[0] && wanted[0].email === top.email) top.name = wanted[0].name || top.name;
           wanted = (top.email ? [top] : []).concat(wanted.slice(1));
         }
