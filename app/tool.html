@@ -6,7 +6,7 @@
 <meta name="robots" content="noindex, nofollow">
 <script src="config.js"></script>
 <script src="legacy/server.js?v=74da55ec27"></script>
-<script src="api.js?v=7d0393b23a"></script>
+<script src="api.js?v=43f473e158"></script>
 <script src="support.js?v=b9fcc525a4" defer></script>
   <base target="_top">
 <script>
@@ -16,7 +16,7 @@
   try{Object.defineProperty(google.script,'run',{configurable:true,get:function(){return wrapRun(rawRun);}});}catch(e){google.script.run=wrapRun(rawRun);}
 })();
 </script>
-<style>html.kpi-manager-session #page-admin-home,html.kpi-manager-session .app-sidebar{display:none!important}html.kpi-manager-session .app-workspace{grid-column:1/-1!important}html.kpi-senior-session #page-admin-home,html.kpi-senior-session #sidebarAdminHome,html.kpi-senior-session #sidebarCompanySettings,html.kpi-senior-session #sidebarManagersUsers,html.kpi-senior-session #sidebarBilling,html.kpi-senior-session #sidebarMonthlyMonitoring,html.kpi-senior-session #sidebarIndicatorSettings,html.kpi-senior-session #sidebarIndicatorSettingsMenu,html.kpi-senior-session .fin-edit,html.kpi-senior-session #unifiedDomainTools,html.kpi-senior-session #udShell,html.kpi-senior-session [data-dashboard-order-button],html.kpi-senior-session .ep-admin-only{display:none!important}html:not(.kpi-senior-session) .ep-senior-only{display:none!important}html.kpi-senior-session .app-sidebar,html.kpi-display-session #epGrid,html.kpi-display-session #epStatus,html.kpi-senior-session .ep-summary article:first-child{display:none!important}html:not(.kpi-senior-session) .senior-back,html.kpi-display-session .senior-back{display:none!important}html.kpi-senior-session .app-workspace{grid-column:1/-1!important}</style>
+<style>html.kpi-manager-session #page-admin-home,html.kpi-manager-session .app-sidebar{display:none!important}html.kpi-manager-session .app-workspace{grid-column:1/-1!important}html.kpi-senior-session #page-admin-home,html.kpi-senior-session #sidebarAdminHome,html.kpi-senior-session #sidebarCompanySettings,html.kpi-senior-session #sidebarManagersUsers,html.kpi-senior-session #sidebarBilling,html.kpi-senior-session #sidebarMonthlyMonitoring,html.kpi-senior-session #sidebarIndicatorSettings,html.kpi-senior-session #sidebarIndicatorSettingsMenu,html.kpi-senior-session .fin-edit,html.kpi-senior-session #unifiedDomainTools,html.kpi-senior-session #udShell,html.kpi-senior-session [data-dashboard-order-button],html.kpi-senior-session .ep-admin-only{display:none!important}html:not(.kpi-senior-session) .ep-senior-only{display:none!important}html.kpi-senior-session .app-sidebar,html.kpi-display-session:not(.kpi-senior-link) #epGrid,html.kpi-display-session:not(.kpi-senior-link) #epStatus,html.kpi-senior-session .ep-summary article:first-child{display:none!important}html:not(.kpi-senior-session) .senior-back,html.kpi-display-session:not(.kpi-senior-link) .senior-back{display:none!important}html.kpi-senior-session .app-workspace{grid-column:1/-1!important}</style>
 
 
   <meta charset="UTF-8">
@@ -24233,7 +24233,9 @@ return {
               if ((window.sessionStorage.getItem('kpiDisplay') || window.sessionStorage.getItem('kpiUserRole') === 'senior') && page !== 'executive-preview' && !document.body.classList.contains('exec-present')) {
                 const seniorPages = ['hr-dashboard', 'ad-dashboard', 'proc-dashboard', 'fin-dashboard', 'it-dashboard', 'pm-dashboard', 'bd-dashboard',
                   'legal-dashboard', 'strategy-dashboard', 'warehouse-dashboard', 'risk-dashboard', 'custom-dashboard'];
-                if (window.sessionStorage.getItem('kpiDisplay') || !seniorPages.includes(page)) return false;
+                // رابط شاشة العرض الخاص بمسؤول أعلى (T90) كالمسؤول نفسه؛ ورابط المنشأة العام: لوحة الأداء الكلية فقط.
+                const seniorLink = document.documentElement.classList.contains('kpi-senior-link');
+                if ((window.sessionStorage.getItem('kpiDisplay') && !seniorLink) || !seniorPages.includes(page)) return false;
               }
               const managerPages = {
   D01: 'hr-preview',
@@ -24704,7 +24706,7 @@ document.getElementById('strategyModule').hidden = !isStrategy;
         document.querySelector(
           '.app-header__role'
                 ).textContent = sessionStorage.getItem('kpiUserRole') === 'senior'
-          ? 'لوحة المسؤول الأعلى' + (window.KPI_USER_NAME && !sessionStorage.getItem('kpiDisplay') ? ' - ' + window.KPI_USER_NAME : '')
+          ? 'لوحة المسؤول الأعلى' + (window.KPI_USER_NAME ? ' - ' + window.KPI_USER_NAME : '')
           : page === 'fin-settings'
           ? 'إعداد مؤشرات المالية'
           : page === 'strategy-settings'

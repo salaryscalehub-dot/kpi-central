@@ -293,7 +293,14 @@
     // اسم المستخدم في عنوان «لوحة المسؤول الأعلى - الاسم» (T88).
     var meRow = emails.filter(function (m) { return String(m.email || '').toLowerCase() === String(CTX.email || '').toLowerCase(); })[0];
     window.KPI_USER_NAME = meRow && meRow.name ? String(meRow.name) : '';
-    if (CTX.role === 'senior' && !DISPLAY) {
+    if (DISPLAY) {
+      // رابط شاشة العرض: لمسؤول أعلى (T90) يعرض اسمه وبطاقات مجالاته كصفحته؛ والرابط العام كما هو.
+      var dctx = null;
+      try { dctx = await rpc('display_context'); } catch (e) { dctx = null; }
+      window.KPI_USER_NAME = dctx && dctx.member ? String(dctx.name || '') : '';
+      document.documentElement.classList.toggle('kpi-senior-link', !!(dctx && dctx.member));
+    }
+    if (CTX.role === 'senior') {
       var roleLabel = document.querySelector('.app-header__role');
       if (roleLabel && /^لوحة المسؤول الأعلى/.test(roleLabel.textContent.trim()))
         roleLabel.textContent = 'لوحة المسؤول الأعلى' + (window.KPI_USER_NAME ? ' - ' + window.KPI_USER_NAME : '');
