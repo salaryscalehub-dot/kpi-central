@@ -535,7 +535,7 @@
 
   function renderOrg(o) {
     currentOrg = o;
-    var html = header(esc(o.name) + ' ' + statusChip(o.status), '<span class="code">' + esc(o.id) + '</span> · سُجّلت ' + fmtDate(o.requestedAt),
+    var html = header((o.logoUrl ? '<img src="' + esc(o.logoUrl) + '" alt="شعار المنشأة" style="height:44px;max-width:160px;object-fit:contain;vertical-align:middle;margin-left:12px;background:#fff;border:1px solid var(--line);border-radius:8px;padding:4px 8px">' : '') + esc(o.name) + ' ' + statusChip(o.status), '<span class="code">' + esc(o.id) + '</span> · سُجّلت ' + fmtDate(o.requestedAt),
       '', ['orgs', 'المنشآت والاشتراكات']);
 
     // الإجراءات

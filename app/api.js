@@ -75,7 +75,10 @@
     sendDomainReminder: null,
     // المرحلة 5، الدفعة 5ج: صفحة «الاشتراك والفوترة» (T27؛ بالتنسيق مع محادثة المرحلة 4).
     getBillingInfo: null,
-    saveBillingDetails: null
+    saveBillingDetails: null,
+    // شعار المنشأة (T79): الرفع والحذف من «إعدادات النظام» للأدمن.
+    uploadOrgLogo: null,
+    removeOrgLogo: null
   };
   // دوال الجلسة في النظام الحالي لا تُستدعى هنا: الدخول عبر Supabase.
   var NOT_HERE = { getAuthStatus: 1, requestInitialAdminSetup: 1, completeAccountSetup: 1, loginApp: 1, renewDisplaySession: 1 };
@@ -152,7 +155,7 @@
     try { data = text ? JSON.parse(text) : null; } catch (e) { data = text; }
     if (r.status === 401) { dropSession(); toLogin(); throw new Error('انتهت الجلسة. سجّل الدخول مجدداً.'); }
     if (!r.ok) {
-      var err = new Error((data && data.message) || 'تعذر تنفيذ الطلب.');
+      var err = new Error((data && (data.message || data.error)) || 'تعذر تنفيذ الطلب.');
       err.hint = data && data.hint; err.status = r.status;
       throw err;
     }
@@ -266,7 +269,7 @@
     }
     var o = eq(CTX.orgId);
     var res = await Promise.all([
-      get('organizations?select=id,name&id=eq.' + o),
+      get('organizations?select=id,name,logo_path&id=eq.' + o),
       get('domains?select=code,name,enabled,responsible_email,access_state,display_order,description,created_at,updated_at&org_id=eq.' + o + '&deleted_at=is.null&order=display_order,code'),
       get('memberships?select=role,domain_code,name&org_id=eq.' + o + '&deleted_at=is.null'),
       get('org_preferences?select=preferences,rotation_seconds&org_id=eq.' + o),
@@ -279,6 +282,7 @@
     ]);
     if (DISPLAY && !res[0].length) { toLogin(); throw new Error('رابط شاشة العرض أُلغي. اطلب رابطاً جديداً من أدمن منشأتك.'); }
     var org = res[0][0] || {}, domains = res[1], members = res[2], prefs = (res[3][0] || {}).preferences || {};
+    setOrgLogo(org.logo_path ? logoUrl(org.logo_path) : '');
     state.prefs = res[3][0] || null;
     // هامش السماح الافتراضي (إعدادات النظام) يسري على كل مؤشر لم يُحدَّد له هامش خاص.
     var sysTol = Number(((prefs.ADMIN_SYSTEM_SETTINGS || {}).defaultTolerance));
@@ -803,7 +807,35 @@
     return req('PATCH', '/rest/v1/display_links?org_id=eq.' + eq(CTX.orgId) + '&revoked_at=is.null', { revoked_at: new Date().toISOString() },
       { Prefer: 'return=minimal' });
   }
+  // ===== شعار المنشأة (T79) =====
+  // window.KPI_ORG_LOGO رابط الشعار أو ''؛ وكل <img data-org-logo> يأخذه ويُخفى إن لم يوجد، والحدث kpi:org-logo لمن يرسمه بنفسه.
+  function logoUrl(path) { return URL_ + '/storage/v1/object/public/org-logos/' + String(path).split('/').map(encodeURIComponent).join('/'); }
+  function applyOrgLogo() {
+    var url = window.KPI_ORG_LOGO || '';
+    document.querySelectorAll('img[data-org-logo]').forEach(function (img) {
+      if (url) { if (img.getAttribute('src') !== url) img.src = url; img.hidden = false; } else { img.removeAttribute('src'); img.hidden = true; }
+      var box = img.closest('[data-org-logo-box]');
+      if (box) box.hidden = !url;
+    });
+  }
+  function setOrgLogo(url) {
+    var changed = (window.KPI_ORG_LOGO || '') !== url;
+    window.KPI_ORG_LOGO = url;
+    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', applyOrgLogo, { once: true }); else applyOrgLogo();
+    if (changed) { try { window.dispatchEvent(new Event('kpi:org-logo')); } catch (e) { /* */ } }
+  }
+  window.KPI_APPLY_ORG_LOGO = applyOrgLogo;
+  async function orgLogo(body) {
+    var r = await req('POST', '/functions/v1/org-logo', Object.assign({ org_id: CTX.orgId }, body));
+    if (!r || !r.ok) throw new Error((r && r.error) || 'تعذر حفظ الشعار.');
+    var url = r.path ? logoUrl(r.path) : '';
+    setOrgLogo(url);
+    return { url: url };
+  }
+
   var OVERRIDES = {
+    uploadOrgLogo: function (image) { return orgLogo({ action: 'upload', image: image }); },
+    removeOrgLogo: function () { return orgLogo({ action: 'remove' }); },
     sendManagerSetupLink: async function (code) {
       code = String(code || '');
       if (!/^D(?:0[1-9]|1[0-2])$/.test(code)) throw new Error('رمز المجال غير صحيح.');

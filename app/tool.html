@@ -6,7 +6,7 @@
 <meta name="robots" content="noindex, nofollow">
 <script src="config.js"></script>
 <script src="legacy/server.js?v=74da55ec27"></script>
-<script src="api.js?v=51abb601d5"></script>
+<script src="api.js?v=329c14e3f4"></script>
 <script src="support.js?v=859ff0d867" defer></script>
   <base target="_top">
 <script>
@@ -161,6 +161,21 @@
     flex-wrap: wrap;
     gap: 8px 18px;
     min-width: 0;
+  }
+
+  /* شعار المنشأة (T79) */
+  .app-header__logo {
+    display: block;
+    height: 40px;
+    max-width: 150px;
+    object-fit: contain;
+    padding: 4px 8px;
+    border-radius: 8px;
+    background: #ffffff;
+  }
+
+  .app-header__logo[hidden] {
+    display: none;
   }
 
   .app-header__title {
@@ -5636,6 +5651,7 @@ window.HRState=(function(){
 
       <header class="app-header">
         <div class="app-header__identity">
+          <img class="app-header__logo" data-org-logo alt="شعار المنشأة" hidden>
           <span class="app-header__title">
             Dashboard
           </span>
@@ -5746,12 +5762,12 @@ window.HRState=(function(){
         <section id="page-executive-preview" class="app-page" aria-labelledby="epTitle" hidden>
           <div class="ep-page" aria-labelledby="epTitle">
   <header class="ep-head">
-    <div>
+    <div class="ep-brand"><span class="ep-org-logo" data-org-logo-box hidden><img data-org-logo alt="شعار المنشأة" hidden></span><div>
       <span class="ep-kicker ep-admin-only">شاشة المسؤول الأعلى</span>
       <h1 id="epTitle"><span class="ep-admin-only">معاينة الداشبورد الكلي</span><span class="ep-senior-only">لوحة الأداء الكلية</span></h1>
       <p class="ep-admin-only">اختر المجال لفتح لوحة العرض الحالية كما ستظهر للمسؤول الأعلى.</p>
       <p class="ep-senior-only">اعرض كل المجالات بملء الشاشة.</p>
-    </div>
+    </div></div>
     <div class="ep-head-actions"><button type="button" class="ep-refresh" id="epRefresh">تحديث المجالات</button></div>
   </header>
   <section class="ep-hero">
@@ -5790,6 +5806,8 @@ body.exec-present .dashboard-surface .hrd-grid>.hrd-card{height:auto!important;m
 body.exec-present .dashboard-surface .hrd-footer{display:flex!important;margin-top:auto!important;padding-top:8px}
 .xp-side{position:fixed;top:0;right:0;bottom:0;width:var(--xp-side);background:#081a2e;color:#cfe0f3;z-index:100000;display:flex;flex-direction:column;gap:10px;padding:14px 10px;font-family:'Noto Sans Arabic',Tahoma,sans-serif;direction:rtl;border-left:1px solid #1b3352}
 .xp-logo{background:#fff;border-radius:10px;padding:6px}.xp-logo img{display:block;width:100%}
+.ep-brand{display:flex;align-items:center;gap:16px;min-width:0}.ep-org-logo{flex:none;display:flex;align-items:center;justify-content:center;background:#fff;border:1px solid #e2e8ef;border-radius:12px;padding:8px 12px;box-shadow:0 2px 8px rgba(25,45,70,.05)}.ep-org-logo[hidden]{display:none}.ep-org-logo img{display:block;max-height:64px;max-width:200px;object-fit:contain}
+.xp-logo.xp-org img{max-height:110px;object-fit:contain}.xp-powered{display:flex;align-items:center;justify-content:center;gap:6px;margin:-4px 0 2px;font-size:10px;color:#8fa6c0}.xp-powered img{height:15px;width:auto;background:#fff;border-radius:3px;padding:1px 3px}
 .xp-ctrl{display:flex;gap:6px}.xp-btn{border:0;border-radius:9px;padding:10px 6px;font-weight:700;font-size:13px;cursor:pointer;font-family:inherit}
 .xp-next{flex:1;background:#13a8ab;color:#fff}.xp-pause{flex:0 0 42px;background:#173f6b;color:#fff}
 .xp-timer{height:4px;border-radius:4px;background:#1b3352;overflow:hidden}.xp-timer i{display:block;height:100%;width:0;background:#13a8ab}
@@ -6137,7 +6155,11 @@ body.exec-present .dashboard-surface .hrd-footer{display:flex!important;margin-t
     document.documentElement.style.setProperty('--xp-side', SIDE + 'px');
     document.body.classList.add('exec-present');
     var side = el('aside', 'xp-side');
-    var logo = el('div', 'xp-logo'); var img = el('img'); img.src = LOGO; img.alt = 'KPI Central'; logo.append(img);
+    // شعار المنشأة إن وُجد (T79)، ومعه «مدعوم من KPI Central» صغيراً؛ وإلا شعار KPI Central كما كان.
+    var orgLogo = window.KPI_ORG_LOGO || '';
+    var logo = el('div', orgLogo ? 'xp-logo xp-org' : 'xp-logo'); var img = el('img'); img.src = orgLogo || LOGO; img.alt = orgLogo ? 'شعار المنشأة' : 'KPI Central'; logo.append(img);
+    var powered = null;
+    if (orgLogo) { powered = el('div', 'xp-powered'); var small = el('img'); small.src = LOGO; small.alt = 'KPI Central'; powered.append(document.createTextNode('مدعوم من'), small); }
     var ctrl = el('div', 'xp-ctrl');
     var nextBtn = el('button', 'xp-btn xp-next', 'المجال التالي ←');
     var pause = el('button', 'xp-btn xp-pause', '❚❚'); pause.title = 'إيقاف/تشغيل التنقل التلقائي';
@@ -6148,7 +6170,8 @@ body.exec-present .dashboard-surface .hrd-footer{display:flex!important;margin-t
     var listBox = el('div', 'xp-list');
     var items = list.map(function (d, i) { var b = el('button', 'xp-item'); b.type = 'button'; b.append(el('b'), document.createTextNode(d.name)); b.onclick = function () { if (state) show(i); }; listBox.append(b); return b; });
     var exitBtn = el('button', 'xp-btn xp-exit', 'إنهاء العرض ✕');
-    side.append(logo, ctrl, monthBox, timer, pageLabel, listBox, exitBtn);
+    side.append(logo); if (powered) side.append(powered);
+    side.append(ctrl, monthBox, timer, pageLabel, listBox, exitBtn);
     var stage = el('div', 'xp-stage');
     var load = el('div', 'xp-loading');
     document.body.append(stage, side, load);
@@ -7070,6 +7093,7 @@ body.exec-present .dashboard-surface .hrd-footer{display:flex!important;margin-t
 #companySettingsForm,#settingsLoading,#settingsRetry,#settingsError{display:none!important}
 #adminSystemSettings{direction:rtl;display:grid;gap:16px;color:#24364b;font-size:14px}
 #adminSystemSettings .as-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
+#adminSystemSettings .as-logo{margin-top:16px}#adminSystemSettings .as-logo-row{display:flex;gap:18px;align-items:center;flex-wrap:wrap}#adminSystemSettings .as-logo-preview{width:200px;height:110px;flex:none;display:flex;align-items:center;justify-content:center;border:1px dashed #c9d4e0;border-radius:10px;background:#f8fbff;padding:8px;box-sizing:border-box}#adminSystemSettings .as-logo-preview img{max-width:100%;max-height:100%;object-fit:contain}#adminSystemSettings .as-logo-preview img[hidden],#adminSystemSettings .as-logo-preview span[hidden]{display:none}#adminSystemSettings .as-logo-preview span{color:#8492a3;font-size:12px}#adminSystemSettings .as-logo-info{flex:1;min-width:240px}#adminSystemSettings .as-logo-info p{margin:0 0 6px}#adminSystemSettings .as-logo-actions{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:12px}
 #adminSystemSettings .as-card{background:#fff;border:1px solid #dfe6ee;border-radius:12px;padding:18px;box-shadow:0 2px 8px rgba(25,45,70,.04)}
 #adminSystemSettings .as-card h2{font-size:16px;margin:0 0 14px;color:#183456}
 #adminSystemSettings .as-card p{font-size:13px;color:#66788c;line-height:1.7;margin:8px 0 0}
@@ -7111,7 +7135,7 @@ body.exec-present .dashboard-surface .hrd-footer{display:flex!important;margin-t
  const description=host.querySelector('.page-description');
  if(description)description.textContent='إدارة بيانات الشركة وفترة القياس والمستهدفات والتذكيرات.';
  const ui=document.createElement('div');ui.id='adminSystemSettings';
- ui.innerHTML='<div class="as-grid"><section class="as-card"><h2>معلومات الشركة</h2><div class="as-field"><label for="asCompanyName">اسم الشركة</label><input id="asCompanyName" type="text" maxlength="200" autocomplete="organization" required></div><div class="as-field"><label for="asPeriod">دورية القياس</label><select id="asPeriod" disabled aria-readonly="true" style="appearance:none;-webkit-appearance:none;background-image:none;pointer-events:none"><option value="monthly">شهري</option></select></div></section><section class="as-card"><h2>المسؤول عن المستهدفات وهوامش السماح</h2><div class="as-field"><label>من يحدد مستهدفات مؤشرات الأداء وهوامش السماح؟</label><div class="as-owner"><label class="as-choice"><input type="radio" name="asTargetOwner" value="admin"> الآدمن</label><label class="as-choice"><input type="radio" name="asTargetOwner" value="manager"> مدير الإدارة</label></div></div><div class="as-hint">حدد المسؤول عن إدخال وتعديل المستهدفات وهوامش السماح لجميع المجالات. عند اختيار الآدمن يتم التعديل من إعداد المؤشرات، وعند اختيار مدير الإدارة يتم التعديل من شاشة إدخال بيانات مجاله.</div></section><section class="as-card"><h2>هامش السماح الافتراضي</h2><div class="as-field"><label for="asTolerance">هامش السماح الافتراضي (%)</label><input id="asTolerance" type="number" min="0" max="100" step="0.1" value="0"></div><p>هامش السماح هو الانحراف المقبول عن المستهدف قبل اعتبار الأداء خارج الحدود المقبولة. قيمته الافتراضية صفر، ويمكن تعديلها لاحقاً لكل مؤشر على حدة.</p></section><section class="as-card"><h2>موعد إغلاق الإدخال</h2><div class="as-field"><label for="asClosingDay">يوم الإغلاق من الشهر التالي لشهر القياس</label><select id="asClosingDay"><option value="">اختر اليوم</option></select></div><p>يُحدد اليوم فقط؛ الشهر المقصود هو الشهر التالي لشهر القياس.</p></section></div><section class="as-card as-reminders"><div class="as-actions"><div><h2 style="margin:0">التذكيرات</h2><p>تُرسل الأيام المحددة في الشهر التالي لشهر القياس، ويمكن تعديل المستلمين والوقت والرسالة.</p></div><button type="button" class="btn" id="asAddReminder">إضافة تذكير +</button></div><div class="as-hint" style="margin:12px 0">التذكير الأول افتراضياً يوم 1 الساعة 8 صباحاً، والثاني يوم 3 الساعة 8 صباحاً للمجالات غير المكتملة، وتقرير الرئيس التنفيذي يُرسل بعد الإغلاق.</div><div class="as-table-wrap"><table><thead><tr><th>التذكير</th><th>يوم الإرسال</th><th>الوقت</th><th>المستلمون</th><th>نسخة إلى</th><th>الرسالة</th><th>إجراء</th></tr></thead><tbody id="asReminderRows"></tbody></table></div></section><div class="as-actions"><span id="asStatus" class="as-status" role="status"></span><div style="display:flex;gap:8px"><button type="button" class="btn" id="asCancel">إلغاء</button><button type="button" class="btn btn-primary" id="asSave">حفظ الإعدادات</button></div></div><div id="asMailModal" class="as-modal" hidden><div class="as-modal-card" role="dialog" aria-modal="true" aria-labelledby="asMailTitle"><h3 id="asMailTitle">تحرير رسالة التذكير</h3><div class="as-field"><label for="asMailSubject">موضوع الرسالة</label><input id="asMailSubject" type="text" maxlength="200"></div><div class="as-field"><label for="asMailBody">نص الرسالة</label><textarea id="asMailBody" maxlength="5000"></textarea></div><div class="as-modal-actions"><button type="button" class="btn" id="asMailCancel">إلغاء</button><button type="button" class="btn btn-primary" id="asMailSave">حفظ الرسالة</button></div></div></div>';
+ ui.innerHTML='<div class="as-grid"><section class="as-card"><h2>معلومات الشركة</h2><div class="as-field"><label for="asCompanyName">اسم الشركة</label><input id="asCompanyName" type="text" maxlength="200" autocomplete="organization" required></div><div class="as-field"><label for="asPeriod">دورية القياس</label><select id="asPeriod" disabled aria-readonly="true" style="appearance:none;-webkit-appearance:none;background-image:none;pointer-events:none"><option value="monthly">شهري</option></select></div></section><section class="as-card"><h2>المسؤول عن المستهدفات وهوامش السماح</h2><div class="as-field"><label>من يحدد مستهدفات مؤشرات الأداء وهوامش السماح؟</label><div class="as-owner"><label class="as-choice"><input type="radio" name="asTargetOwner" value="admin"> الآدمن</label><label class="as-choice"><input type="radio" name="asTargetOwner" value="manager"> مدير الإدارة</label></div></div><div class="as-hint">حدد المسؤول عن إدخال وتعديل المستهدفات وهوامش السماح لجميع المجالات. عند اختيار الآدمن يتم التعديل من إعداد المؤشرات، وعند اختيار مدير الإدارة يتم التعديل من شاشة إدخال بيانات مجاله.</div></section><section class="as-card"><h2>هامش السماح الافتراضي</h2><div class="as-field"><label for="asTolerance">هامش السماح الافتراضي (%)</label><input id="asTolerance" type="number" min="0" max="100" step="0.1" value="0"></div><p>هامش السماح هو الانحراف المقبول عن المستهدف قبل اعتبار الأداء خارج الحدود المقبولة. قيمته الافتراضية صفر، ويمكن تعديلها لاحقاً لكل مؤشر على حدة.</p></section><section class="as-card"><h2>موعد إغلاق الإدخال</h2><div class="as-field"><label for="asClosingDay">يوم الإغلاق من الشهر التالي لشهر القياس</label><select id="asClosingDay"><option value="">اختر اليوم</option></select></div><p>يُحدد اليوم فقط؛ الشهر المقصود هو الشهر التالي لشهر القياس.</p></section></div><section class="as-card as-logo" id="asLogoCard"><h2>شعار المنشأة</h2><div class="as-logo-row"><div class="as-logo-preview"><img id="asLogoImg" alt="شعار المنشأة" hidden><span id="asLogoEmpty">لا يوجد شعار</span></div><div class="as-logo-info"><p>يظهر في أعلى الأداة، وفي لوحة الأداء الكلية للمسؤول الأعلى، وفي العرض بملء الشاشة وشاشة التلفزيون، ومعه «مدعوم من KPI Central». يُحفظ فور رفعه.</p><div class="as-hint">PNG أو JPG أو WebP، حتى 1 ميجابايت. يُفضَّل شعار بخلفية شفافة أو بيضاء.</div><div class="as-logo-actions"><input type="file" id="asLogoFile" accept="image/png,image/jpeg,image/webp" hidden><button type="button" class="btn btn-primary" id="asLogoPick">رفع شعار</button><button type="button" class="btn" id="asLogoRemove" hidden>حذف الشعار</button><span id="asLogoStatus" class="as-status" role="status"></span></div></div></div></section><section class="as-card as-reminders"><div class="as-actions"><div><h2 style="margin:0">التذكيرات</h2><p>تُرسل الأيام المحددة في الشهر التالي لشهر القياس، ويمكن تعديل المستلمين والوقت والرسالة.</p></div><button type="button" class="btn" id="asAddReminder">إضافة تذكير +</button></div><div class="as-hint" style="margin:12px 0">التذكير الأول افتراضياً يوم 1 الساعة 8 صباحاً، والثاني يوم 3 الساعة 8 صباحاً للمجالات غير المكتملة، وتقرير الرئيس التنفيذي يُرسل بعد الإغلاق.</div><div class="as-table-wrap"><table><thead><tr><th>التذكير</th><th>يوم الإرسال</th><th>الوقت</th><th>المستلمون</th><th>نسخة إلى</th><th>الرسالة</th><th>إجراء</th></tr></thead><tbody id="asReminderRows"></tbody></table></div></section><div class="as-actions"><span id="asStatus" class="as-status" role="status"></span><div style="display:flex;gap:8px"><button type="button" class="btn" id="asCancel">إلغاء</button><button type="button" class="btn btn-primary" id="asSave">حفظ الإعدادات</button></div></div><div id="asMailModal" class="as-modal" hidden><div class="as-modal-card" role="dialog" aria-modal="true" aria-labelledby="asMailTitle"><h3 id="asMailTitle">تحرير رسالة التذكير</h3><div class="as-field"><label for="asMailSubject">موضوع الرسالة</label><input id="asMailSubject" type="text" maxlength="200"></div><div class="as-field"><label for="asMailBody">نص الرسالة</label><textarea id="asMailBody" maxlength="5000"></textarea></div><div class="as-modal-actions"><button type="button" class="btn" id="asMailCancel">إلغاء</button><button type="button" class="btn btn-primary" id="asMailSave">حفظ الرسالة</button></div></div></div>';
  const form=document.getElementById('companySettingsForm');if(form)form.insertAdjacentElement('afterend',ui);else host.appendChild(ui);
  const $=function(id){return document.getElementById(id);};
  const defaults={period:'monthly',closingDay:'',defaultTolerance:0,reminders:[{id:'rem-1',name:'التذكير الأول',day:'1',time:'08:00',to:'managers',cc:'admin',subject:'استكمال بيانات مؤشرات الأداء للشهر',body:'السلام عليكم،\n\nنأمل استكمال بيانات مؤشرات الأداء الخاصة بمجالكم عن شهر القياس، والتأكد من حفظ البيانات قبل موعد الإغلاق.\n\nشكراً لتعاونكم.'},{id:'rem-2',name:'التذكير الثاني',day:'3',time:'08:00',to:'incomplete',cc:'admin',subject:'تذكير باستكمال بيانات مؤشرات الأداء',body:'السلام عليكم،\n\nلا تزال بيانات مؤشرات الأداء لمجالكم غير مكتملة. نأمل الدخول واستكمالها وحفظها في أقرب وقت.\n\nشكراً لتعاونكم.'},{id:'rem-3',name:'تقرير الرئيس التنفيذي',day:'after-close',time:'08:00',to:'senior',cc:'managers_admin',subject:'ملخص استكمال إدخال مؤشرات الأداء',body:'السلام عليكم،\n\nمرفق ملخص المجالات التي لم تستكمل بيانات مؤشرات الأداء حتى موعد الإغلاق.\n\nمع التحية.'}]};
@@ -7120,6 +7144,14 @@ body.exec-present .dashboard-surface .hrd-footer{display:flex!important;margin-t
  function status(msg,kind){$('asStatus').textContent=msg||'';$('asStatus').className='as-status'+(kind?' '+kind:'');}
  function addDayOptions(select,includeClose){select.replaceChildren();if(includeClose){const blank=document.createElement('option');blank.value='';blank.textContent='اختر اليوم';select.appendChild(blank);}for(let day=1;day<=31;day++){const option=document.createElement('option');option.value=String(day);option.textContent=String(day);select.appendChild(option);}if(includeClose){const after=document.createElement('option');after.value='after-close';after.textContent='بعد الإغلاق';select.appendChild(after);}}
  addDayOptions($('asClosingDay'),true);
+ // شعار المنشأة (T79): يُرفع ويُحذف فوراً، مستقلاً عن «حفظ الإعدادات».
+ function logoStatus(msg,kind){$('asLogoStatus').textContent=msg||'';$('asLogoStatus').className='as-status'+(kind?' '+kind:'');}
+ function logoShow(){const url=window.KPI_ORG_LOGO||'';const img=$('asLogoImg');if(url){img.src=url;img.hidden=false;}else{img.removeAttribute('src');img.hidden=true;}$('asLogoEmpty').hidden=!!url;$('asLogoRemove').hidden=!url;$('asLogoPick').textContent=url?'تغيير الشعار':'رفع شعار';}
+ function logoBusy(on){$('asLogoPick').disabled=on;$('asLogoRemove').disabled=on;}
+ logoShow();window.addEventListener('kpi:org-logo',logoShow);
+ $('asLogoPick').addEventListener('click',function(){$('asLogoFile').click();});
+ $('asLogoFile').addEventListener('change',function(){const f=this.files&&this.files[0];this.value='';if(!f)return;if(!/^image\/(png|jpeg|webp)$/.test(f.type)){logoStatus('صيغة الشعار غير مدعومة. استخدم PNG أو JPG أو WebP.','error');return;}if(f.size>1048576){logoStatus('حجم الشعار أكبر من 1 ميجابايت.','error');return;}const reader=new FileReader();reader.onload=function(){logoBusy(true);logoStatus('جار رفع الشعار...');google.script.run.withSuccessHandler(function(){logoBusy(false);logoShow();logoStatus('تم حفظ الشعار.','success');}).withFailureHandler(function(e){logoBusy(false);logoStatus(e&&e.message?e.message:'تعذر حفظ الشعار.','error');}).uploadOrgLogo({type:f.type,data:String(reader.result)});};reader.onerror=function(){logoStatus('تعذر قراءة الصورة.','error');};reader.readAsDataURL(f);});
+ $('asLogoRemove').addEventListener('click',function(){if(!window.confirm('حذف شعار المنشأة؟'))return;logoBusy(true);logoStatus('جار الحذف...');google.script.run.withSuccessHandler(function(){logoBusy(false);logoShow();logoStatus('حُذف الشعار.','success');}).withFailureHandler(function(e){logoBusy(false);logoStatus(e&&e.message?e.message:'تعذر حذف الشعار.','error');}).removeOrgLogo();});
  function recipientsOptions(selected,kind){const values=kind==='to'?[['managers','مديرو المجالات'],['incomplete','مديرو المجالات غير المكتملة فقط'],['senior','المسؤول الأعلى'],['admin','الآدمن']]:[['none','لا أحد'],['admin','الآدمن'],['managers','مديرو المجالات'],['managers_admin','مديرو المجالات والآدمن'],['senior','المسؤول الأعلى']];return values.map(function(pair){return '<option value="'+pair[0]+'"'+(pair[0]===selected?' selected':'')+'>'+pair[1]+'</option>';}).join('');}
  function drawRows(){const body=$('asReminderRows');body.replaceChildren();rows.forEach(function(item,index){const tr=document.createElement('tr');const name=document.createElement('td');name.className='as-row-name';name.textContent=item.name;tr.appendChild(name);const dayCell=document.createElement('td');const day=document.createElement('select');addDayOptions(day,false);const after=document.createElement('option');after.value='after-close';after.textContent='بعد الإغلاق';day.appendChild(after);day.value=item.day||'1';day.dataset.key='day';dayCell.appendChild(day);tr.appendChild(dayCell);const timeCell=document.createElement('td');const time=document.createElement('input');time.type='time';time.value=item.time||'08:00';time.dataset.key='time';timeCell.appendChild(time);tr.appendChild(timeCell);const toCell=document.createElement('td');const to=document.createElement('select');to.innerHTML=recipientsOptions(item.to,'to');to.dataset.key='to';toCell.appendChild(to);tr.appendChild(toCell);const ccCell=document.createElement('td');const cc=document.createElement('select');cc.innerHTML=recipientsOptions(item.cc,'cc');cc.dataset.key='cc';ccCell.appendChild(cc);tr.appendChild(ccCell);const msgCell=document.createElement('td');const msg=document.createElement('button');msg.type='button';msg.className='btn';msg.textContent='تحرير الرسالة';msg.dataset.edit=String(index);msgCell.appendChild(msg);tr.appendChild(msgCell);const removeCell=document.createElement('td');const remove=document.createElement('button');remove.type='button';remove.className='btn';remove.textContent='حذف';remove.dataset.remove=String(index);removeCell.appendChild(remove);tr.appendChild(removeCell);body.appendChild(tr);});}
  function uiState(){return {companyName:$('asCompanyName').value.trim(),targetOwner:(document.querySelector('input[name="asTargetOwner"]:checked')||{}).value||'admin',period:$('asPeriod').value,closingDay:$('asClosingDay').value,defaultTolerance:Number($('asTolerance').value),reminders:rows};}
