@@ -6,7 +6,7 @@
 <meta name="robots" content="noindex, nofollow">
 <script src="config.js"></script>
 <script src="legacy/server.js?v=74da55ec27"></script>
-<script src="api.js?v=40f3872ef2"></script>
+<script src="api.js?v=7d0393b23a"></script>
 <script src="support.js?v=b9fcc525a4" defer></script>
   <base target="_top">
 <script>
@@ -16,7 +16,7 @@
   try{Object.defineProperty(google.script,'run',{configurable:true,get:function(){return wrapRun(rawRun);}});}catch(e){google.script.run=wrapRun(rawRun);}
 })();
 </script>
-<style>html.kpi-manager-session #page-admin-home,html.kpi-manager-session .app-sidebar{display:none!important}html.kpi-manager-session .app-workspace{grid-column:1/-1!important}html.kpi-senior-session #page-admin-home,html.kpi-senior-session #sidebarAdminHome,html.kpi-senior-session #sidebarCompanySettings,html.kpi-senior-session #sidebarManagersUsers,html.kpi-senior-session #sidebarBilling,html.kpi-senior-session #sidebarMonthlyMonitoring,html.kpi-senior-session #sidebarIndicatorSettings,html.kpi-senior-session #sidebarIndicatorSettingsMenu,html.kpi-senior-session .fin-edit,html.kpi-senior-session #unifiedDomainTools,html.kpi-senior-session #udShell,html.kpi-senior-session [data-dashboard-order-button],html.kpi-senior-session .ep-admin-only{display:none!important}html:not(.kpi-senior-session) .ep-senior-only{display:none!important}html.kpi-senior-session .app-sidebar,html.kpi-senior-session #epGrid,html.kpi-senior-session #epStatus,html.kpi-senior-session .ep-summary article:first-child{display:none!important}html.kpi-senior-session .app-workspace{grid-column:1/-1!important}</style>
+<style>html.kpi-manager-session #page-admin-home,html.kpi-manager-session .app-sidebar{display:none!important}html.kpi-manager-session .app-workspace{grid-column:1/-1!important}html.kpi-senior-session #page-admin-home,html.kpi-senior-session #sidebarAdminHome,html.kpi-senior-session #sidebarCompanySettings,html.kpi-senior-session #sidebarManagersUsers,html.kpi-senior-session #sidebarBilling,html.kpi-senior-session #sidebarMonthlyMonitoring,html.kpi-senior-session #sidebarIndicatorSettings,html.kpi-senior-session #sidebarIndicatorSettingsMenu,html.kpi-senior-session .fin-edit,html.kpi-senior-session #unifiedDomainTools,html.kpi-senior-session #udShell,html.kpi-senior-session [data-dashboard-order-button],html.kpi-senior-session .ep-admin-only{display:none!important}html:not(.kpi-senior-session) .ep-senior-only{display:none!important}html.kpi-senior-session .app-sidebar,html.kpi-display-session #epGrid,html.kpi-display-session #epStatus,html.kpi-senior-session .ep-summary article:first-child{display:none!important}html:not(.kpi-senior-session) .senior-back,html.kpi-display-session .senior-back{display:none!important}html.kpi-senior-session .app-workspace{grid-column:1/-1!important}</style>
 
 
   <meta charset="UTF-8">
@@ -172,6 +172,28 @@
     padding: 4px 8px;
     border-radius: 8px;
     background: #ffffff;
+  }
+
+  /* زر الرجوع للمسؤول الأعلى من لوحة مجال (T88) */
+  .senior-back {
+    margin-inline-start: auto;
+    margin-inline-end: 16px;
+    padding: 7px 14px;
+    border: 1px solid rgba(255, 255, 255, .35);
+    border-radius: 8px;
+    background: rgba(255, 255, 255, .08);
+    color: #ffffff;
+    font: inherit;
+    font-size: 13px;
+    cursor: pointer;
+  }
+
+  .senior-back:hover {
+    background: rgba(255, 255, 255, .16);
+  }
+
+  .senior-back[hidden] {
+    display: none;
   }
 
   .app-header__logo[hidden] {
@@ -5227,7 +5249,7 @@ window.HRState=(function(){
 })();
 </script>
 
-<script>if(sessionStorage.getItem('kpiUserRole')==='senior'&&sessionStorage.getItem('kpiSessionToken'))document.documentElement.classList.add('kpi-senior-session');if(sessionStorage.getItem('kpiUserRole')==='manager'&&sessionStorage.getItem('kpiSessionToken'))document.documentElement.classList.add('kpi-manager-session');</script>
+<script>if(sessionStorage.getItem('kpiUserRole')==='senior'&&sessionStorage.getItem('kpiSessionToken'))document.documentElement.classList.add('kpi-senior-session');if(sessionStorage.getItem('kpiUserRole')==='manager'&&sessionStorage.getItem('kpiSessionToken'))document.documentElement.classList.add('kpi-manager-session');if(sessionStorage.getItem('kpiDisplay'))document.documentElement.classList.add('kpi-display-session');</script>
 </head>
 
 <body>
@@ -5683,6 +5705,7 @@ window.HRState=(function(){
           ></span>
         </div>
 
+        <button type="button" id="seniorBack" class="senior-back" hidden onclick="window.App &amp;&amp; window.App.navigate('executive-preview')">→ لوحة الأداء الكلية</button>
         <span class="app-header__role">
           لوحة الآدمن
         </span>
@@ -5787,7 +5810,7 @@ window.HRState=(function(){
       <span class="ep-kicker ep-admin-only">شاشة المسؤول الأعلى</span>
       <h1 id="epTitle"><span class="ep-admin-only">معاينة الداشبورد الكلي</span><span class="ep-senior-only">لوحة الأداء الكلية</span></h1>
       <p class="ep-admin-only">اختر المجال لفتح لوحة العرض الحالية كما ستظهر للمسؤول الأعلى.</p>
-      <p class="ep-senior-only">اعرض كل المجالات بملء الشاشة.</p>
+      <p class="ep-senior-only">اختر مجالاً لعرض لوحته، أو اعرض كل المجالات بملء الشاشة.</p>
     </div></div>
     <div class="ep-head-actions"><button type="button" class="ep-refresh" id="epRefresh">تحديث المجالات</button></div>
   </header>
@@ -24205,8 +24228,12 @@ return {
        * التنقل داخل الأداة دون إعادة تحميل الصفحة.
        */
             navigate: function (page, domainCode) {
-              // المسؤول الأعلى وشاشة العرض: لوحة الأداء الكلية فقط، ولا تنقل إلى أي صفحة أخرى.
-              if ((window.sessionStorage.getItem('kpiDisplay') || window.sessionStorage.getItem('kpiUserRole') === 'senior') && page !== 'executive-preview' && !document.body.classList.contains('exec-present')) return false;
+              // شاشة العرض: لوحة الأداء الكلية فقط. والمسؤول الأعلى: لوحة الأداء الكلية ولوحات مجالاته (عرض فقط، T88).
+              if ((window.sessionStorage.getItem('kpiDisplay') || window.sessionStorage.getItem('kpiUserRole') === 'senior') && page !== 'executive-preview' && !document.body.classList.contains('exec-present')) {
+                const seniorPages = ['hr-dashboard', 'ad-dashboard', 'proc-dashboard', 'fin-dashboard', 'it-dashboard', 'pm-dashboard', 'bd-dashboard',
+                  'legal-dashboard', 'strategy-dashboard', 'warehouse-dashboard', 'risk-dashboard', 'custom-dashboard'];
+                if (window.sessionStorage.getItem('kpiDisplay') || !seniorPages.includes(page)) return false;
+              }
               const managerPages = {
   D01: 'hr-preview',
   D02: 'ad-entry',
@@ -24670,10 +24697,13 @@ document.getElementById('strategyModule').hidden = !isStrategy;
   'warehouse-entry'
         ].includes(page);
 
+        // المسؤول الأعلى: «لوحة المسؤول الأعلى - اسمه» (T88)، وزر الرجوع إلى لوحة الأداء الكلية من لوحة أي مجال.
+        const seniorBack = document.getElementById('seniorBack');
+        if (seniorBack) seniorBack.hidden = page === 'executive-preview';
         document.querySelector(
           '.app-header__role'
                 ).textContent = sessionStorage.getItem('kpiUserRole') === 'senior'
-          ? 'لوحة المسؤول الأعلى'
+          ? 'لوحة المسؤول الأعلى' + (window.KPI_USER_NAME && !sessionStorage.getItem('kpiDisplay') ? ' - ' + window.KPI_USER_NAME : '')
           : page === 'fin-settings'
           ? 'إعداد مؤشرات المالية'
           : page === 'strategy-settings'
