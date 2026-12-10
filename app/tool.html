@@ -22993,15 +22993,22 @@ tbody.append(tr);
             )
     );
 
-    // T84: زر ✕ لحذف البند من قائمة الإدخال بسلوك T63 (BD05): يُخفى المحفوظ ويبقى في السجل،
-    // ويُمنع إن كانت له قيم في الأشهر المعروضة، والجديد غير المحفوظ يُزال. الموارد البشرية: HR01 وHR02 («إضافة إدارة»).
+    // T84، T85: زر ✕ لحذف البند من قائمة الإدخال بسلوك T63 (BD05): يُخفى المحفوظ ويبقى في السجل،
+    // ويُمنع إن كانت له قيم في الشهر الحالي أو السابق، والجديد غير المحفوظ يُزال.
+    // والقوائم المستقلة لكل شهر (independentList) يُحذف السطر من شهره، إن كان الشهر قابلاً للتعديل.
+    const HIDE_ROWS = {
+      D01: ['HR01', 'HR02'], D02: ['AD06'], D03: ['PU04', 'PU08', 'PU09'], D04: ['FI07', 'FI11'],
+      D05: ['IT02', 'IT05', 'IT08'], D06: ['PM01'], D07: ['BD06', 'BD07'], D08: ['LG01', 'LG02', 'LG05', 'LG09'],
+      D10: ['WH01', 'WH03', 'WH05'], D12: ['RK01', 'RK02', 'RK05']
+    };
     const rowHideable =
-      group && !fixed && !linked &&
-      active.code === 'D01' && ['HR01', 'HR02'].includes(code);
+      !linked && (HIDE_ROWS[active.code] || []).includes(code) &&
+      ((group && !fixed) || independentList);
+    const hideNoun = active.code === 'D01' ? 'إدارة' : 'بند';
 
     if (rowHideable) {
       // الأشهر القابلة للتعديل فقط: قيم الشهر الأقدم (للمقارنة) لا تمنع الحذف، وتبقى في السجل.
-      const hasValues = () => rows.some((row, i) =>
+      const hasValues = () => !independentList && rows.some((row, i) =>
         editable(periods[i]) &&
         row && cfg.fields.some(f =>
           !['name', 'group'].includes(f.key) &&
@@ -23017,10 +23024,15 @@ tbody.append(tr);
       // تُعاد حالته مع كل تعديل في قيم الإدارة (تفريغها يتيح الحذف دون إعادة فتح النافذة).
       const refreshHide = () => {
         const has = hasValues();
-        hideButton.disabled = has;
-        hideButton.title = has
-          ? 'لا يمكن حذف إدارة لها قيم في الشهر الحالي أو السابق؛ فرّغ قيمها أولاً.'
-          : 'حذف الإدارة من قائمة الإدخال';
+        const locked = independentList && !editable(periods[0]);
+        hideButton.disabled = has || locked;
+        hideButton.title = locked
+          ? 'لا يمكن الحذف في شهر مغلق للتعديل.'
+          : has
+            ? (hideNoun === 'إدارة'
+              ? 'لا يمكن حذف إدارة لها قيم في الشهر الحالي أو السابق؛ فرّغ قيمها أولاً.'
+              : 'لا يمكن حذف بند له قيم في الشهر الحالي أو السابق؛ فرّغ قيمه أولاً.')
+            : (hideNoun === 'إدارة' ? 'حذف الإدارة من قائمة الإدخال' : 'حذف البند من قائمة الإدخال');
         hideButton.setAttribute('aria-label', hideButton.title);
       };
       refreshHide();
@@ -23029,7 +23041,14 @@ tbody.append(tr);
       );
 
       hideButton.onclick = () => {
-        if (entity.id.startsWith('n_')) {
+        if (independentList) {
+          // سطر الشهر نفسه: يُحذف من قائمة ذلك الشهر.
+          const p = periods[0];
+          const list = draft.monthDrafts[p][cfg.property] || [];
+          list.splice(index, 1);
+          draft.monthChanged[p] = true;
+          draft.data = draft.monthDrafts[draft.period];
+        } else if (entity.id.startsWith('n_')) {
           group.items.splice(group.items.indexOf(entity), 1);
 
           periods.forEach(p => {
