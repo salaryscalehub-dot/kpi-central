@@ -58,8 +58,12 @@
   function fnCall(body) { return request('/functions/v1/platform-admin', body); }
 
   // السجل: details نص JSON كما في ورقة AuditLog.
-  function org(o) {
+  // وشعار المنشأة (T79) من المخزن العام، إن رفعه أدمنها.
+  async function org(o) {
     (o.history || []).forEach(function (h) { if (typeof h.details !== 'string') h.details = JSON.stringify(h.details); });
+    var path = null;
+    try { path = await rpc('platform_org_logo', { p_org: o.id }); } catch (e) { path = null; }
+    o.logoUrl = path ? URL_ + '/storage/v1/object/public/org-logos/' + String(path).split('/').map(encodeURIComponent).join('/') : '';
     return o;
   }
   function wantsNotify(p) { return !(p && (p.notify === false || p.notify === 'false')); }
