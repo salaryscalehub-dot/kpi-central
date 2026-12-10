@@ -70,7 +70,14 @@
 
   // ===== دوال الخادم في اللوحة الحالية (legacy/platform-admin/Code.js) =====
   var API = {
-    getAdminOverview: function () { return rpc('platform_overview'); },
+    // الرئيسية: «طلبات دعم جديدة» (T77) تُضاف إلى «يحتاج انتباهك».
+    getAdminOverview: async function () {
+      var r = await Promise.all([rpc('platform_overview'), rpc('platform_support_summary')]);
+      r[0].attention = r[0].attention || {};
+      r[0].attention.support = r[1].recent || [];
+      r[0].supportNew = r[1].newCount || 0;
+      return r[0];
+    },
     getOrganizations: function () { return rpc('platform_orgs'); },
     getOrganization: function (id) { return rpc('platform_org', { p_org: id }).then(org); },
     getPayLink: function (id) { return rpc('platform_pay_link', { p_org: id }); },
@@ -111,6 +118,16 @@
       }
       return rpc('platform_contacts');
     },
+    // طلبات الدعم (T77)
+    getSupport: function () { return rpc('platform_support'); },
+    updateSupport: async function (row, status, notes, reply) {
+      await rpc('platform_update_support', { p_id: Number(row), p_status: status, p_admin_notes: notes || '' });
+      if (reply && String(reply).trim()) {
+        try { await fnCall({ action: 'supportReply', ticketId: Number(row), reply: String(reply).trim() }); }
+        catch (e) { throw new Error('حُفظت الحالة والملاحظات، لكن تعذر إرسال الرد: ' + (e && e.message || e)); }
+      }
+      return rpc('platform_support');
+    },
     getPlatformSettings: function () { return rpc('platform_settings').then(function (s) { s.resendConfigured = true; return s; }); },
     savePlatformSettings: function (data) {
       return rpc('platform_save_settings', { p: data }).then(function (s) { s.resendConfigured = true; return s; });
@@ -118,24 +135,28 @@
   };
 
   // الإيصالات في مخزن خاص (5د، T29): تُحفظ بمسارها (receipts/…)، وتُعرض برابط موقَّع صالح ساعة لمالك المنصة.
-  async function signReceipts(result) {
-    var found = [];
+  // وصور الدعم الفني (T77) في المخزن الخاص `support` بالطريقة نفسها (imageUrl: support/…).
+  async function signFiles(result, key, bucket) {
+    var found = [], prefix = bucket + '/';
     (function walk(x) {
       if (Array.isArray(x)) x.forEach(walk);
       else if (x && typeof x === 'object') Object.keys(x).forEach(function (k) {
-        if (k === 'receiptUrl' && typeof x[k] === 'string' && /^receipts\//.test(x[k])) found.push(x);
+        if (k === key && typeof x[k] === 'string' && x[k].indexOf(prefix) === 0) found.push(x);
         else walk(x[k]);
       });
     })(result);
     if (!found.length) return result;
-    var paths = found.map(function (o) { return o.receiptUrl.slice(9); });
+    var paths = found.map(function (o) { return o[key].slice(prefix.length); });
     var signed = [];
-    try { signed = await request('/storage/v1/object/sign/receipts', { expiresIn: 3600, paths: paths }); } catch (e) { signed = []; }
+    try { signed = await request('/storage/v1/object/sign/' + bucket, { expiresIn: 3600, paths: paths }); } catch (e) { signed = []; }
     found.forEach(function (o, i) {
       var s = (signed || [])[i];
-      o.receiptUrl = s && s.signedURL ? URL_ + '/storage/v1' + s.signedURL : '';
+      o[key] = s && s.signedURL ? URL_ + '/storage/v1' + s.signedURL : '';
     });
     return result;
+  }
+  async function signReceipts(result) {
+    return signFiles(await signFiles(result, 'receiptUrl', 'receipts'), 'imageUrl', 'support');
   }
 
   window.ADMIN = {

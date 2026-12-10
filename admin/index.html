@@ -178,6 +178,9 @@
     .kpi .value { font-size: 26px; }
     .dl { grid-template-columns: 1fr; gap: 2px; } .dl dd { margin-bottom: 8px; }
   }
+  .kpis.five { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+  @media (max-width: 1200px) { .kpis.five { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+  @media (max-width: 900px) { .kpis.five { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 </style>
 
 <style>
@@ -222,6 +225,7 @@
       <a data-page="users">المستخدمون</a>
       <a data-page="payments">المدفوعات</a>
       <a data-page="contacts">طلبات التواصل</a>
+      <a data-page="support">طلبات الدعم <span class="badge" id="supportBadge" hidden></span></a>
       <a data-page="settings">الإعدادات</a>
     </nav>
     <a class="logout" id="logout">تسجيل الخروج</a>
@@ -325,12 +329,12 @@
   function skKpi(label) { return '<div class="card kpi"><div class="label">' + label + '</div><div class="value">' + sk('56px', 30) + '</div><div class="hint">&nbsp;</div></div>'; }
   function skLines(n) { var h = ''; for (var i = 0; i < n; i++) h += '<div style="margin-bottom:12px">' + sk((60 + (i * 17) % 40) + '%') + '</div>'; return h; }
   function skCard(title, n) { return '<div class="card"><h2>' + title + '</h2>' + skLines(n) + '</div>'; }
-  var PAGE_TITLES = { orgs: 'المنشآت والاشتراكات', org: 'صفحة المنشأة', users: 'المستخدمون', payments: 'المدفوعات', contacts: 'طلبات التواصل', settings: 'الإعدادات' };
+  var PAGE_TITLES = { orgs: 'المنشآت والاشتراكات', org: 'صفحة المنشأة', users: 'المستخدمون', payments: 'المدفوعات', contacts: 'طلبات التواصل', support: 'طلبات الدعم', settings: 'الإعدادات' };
   var SKELETONS = {
     home: function () {
       return skTitle('الرئيسية') +
         '<div class="grid kpis">' + skKpi('إجمالي المنشآت') + skKpi('في الفترة التجريبية') + skKpi('اشتراك مدفوع نشط') + skKpi('منتهية أو موقوفة') + '</div>' +
-        '<div class="grid kpis att-row">' + ['تنتهي قريباً', 'تحويلات بانتظار المراجعة', 'أخطاء تجهيز أو بريد', 'دعوات تفعيل لم تُستخدم'].map(function (t) {
+        '<div class="grid kpis five att-row">' + ['تنتهي قريباً', 'تحويلات بانتظار المراجعة', 'أخطاء تجهيز أو بريد', 'دعوات تفعيل لم تُستخدم', 'طلبات دعم جديدة'].map(function (t) {
           return '<div class="card att-card" style="border-top-color:var(--line)"><h2>' + t + '</h2>' + skLines(4) + '</div>'; }).join('') + '</div>' +
         '<div class="grid row3">' + skCard('الإيراد', 5) + skCard('آخر طلبات الاشتراك', 4) + skCard('طلبات التواصل', 4) + '</div>';
     },
@@ -394,7 +398,8 @@
   PAGES.home = function (force) {
     api('getAdminOverview', force === true).then(function (d) {
       var c = d.counts, a = d.attention;
-      var attentionTotal = a.expiring.length + a.payments.length + a.errors.length + a.invites.length;
+      var attentionTotal = a.expiring.length + a.payments.length + a.errors.length + a.invites.length + (a.support || []).length;
+      setSupportBadge(d.supportNew || 0);
       var kpi = function (cls, label, value, hint) {
         return '<div class="card kpi ' + cls + '"><div class="label">' + label + '</div><div class="value">' + value +
           '</div><div class="hint">' + (hint || '&nbsp;') + '</div></div>';
@@ -423,7 +428,7 @@
           ';display:inline-block;margin-left:8px"></span>' + title + '</span><span class="att-count" style="color:' + color + '">' + items.length + '</span></h2>' +
           (items.length ? items.map(renderItem).join('') : '<div class="empty">' + (emptyText || 'لا يوجد') + '</div>') + '</div>';
       };
-      html += '<div class="grid kpis att-row">' +
+      html += '<div class="grid kpis five att-row">' +
         attCard('var(--amber)', 'تنتهي خلال ' + d.warnDays + (d.warnDays > 10 ? ' يوماً' : ' أيام'), a.expiring, function (o) {
           return orgItem(o, esc(STATUS[o.status]) + ' · ' + daysText(o.daysLeft));
         }, 'لا اشتراكات تنتهي قريباً') +
@@ -434,7 +439,11 @@
         attCard('var(--red)', 'أخطاء تجهيز أو بريد', a.errors, function (o) { return orgItem(o, esc(o.error)); }, 'لا أخطاء') +
         attCard('var(--muted)', 'دعوات تفعيل لم تُستخدم', a.invites, function (o) {
           return orgItem(o, o.inviteExpired ? 'انتهت صلاحية الرابط' : 'بانتظار التفعيل');
-        }, 'كل الدعوات مستخدمة') + '</div>';
+        }, 'كل الدعوات مستخدمة') +
+        attCard('var(--teal)', 'طلبات دعم جديدة', a.support || [], function (t) {
+          return '<div class="item link" onclick="go(\'support\')"><span>' + esc(t.orgName) + ' <span class="sub">· ' + esc(t.code) +
+            '</span></span><span class="sub">' + esc(SUPPORT_KIND[t.kind] || t.kind) + '</span></div>';
+        }, 'لا طلبات دعم جديدة') + '</div>';
 
       // الإيراد + آخر الطلبات + التواصل في سطر واحد
       var maxPlan = Math.max.apply(null, [1].concat(Object.keys(d.byPlan).map(function (k) { return d.byPlan[k]; })));
@@ -961,6 +970,81 @@
         { name: 'reply', label: 'رد على العميل (يُرسل إلى بريده عند الحفظ)', type: 'textarea', value: '' }
       ],
       onSubmit: function (v) { return api('updateContact', row, v.status, v.adminNotes, v.reply).then(function (d) { renderContacts(d); return v.reply && v.reply.trim() ? 'حُفظ وأُرسل الرد' : 'حُفظ'; }); } });
+  }
+
+  /* =================================================================== طلبات الدعم */
+  var SUPPORT_STATUS = { new: 'جديد', in_progress: 'قيد المعالجة', closed: 'مغلق' };
+  var SUPPORT_KIND = { bug: 'مشكلة تقنية', howto: 'سؤال عن الاستخدام', suggestion: 'اقتراح' };
+  var SUPPORT_ROLE = { admin: 'أدمن', manager: 'مدير مجال', senior: 'إدارة عليا' };
+  var supportState = { status: '', org: '', q: '' };
+  var supportList = [];
+  function setSupportBadge(n) {
+    var b = document.getElementById('supportBadge');
+    if (b) { b.textContent = n; b.hidden = !n; }
+  }
+  PAGES.support = function () {
+    api('getSupport').then(renderSupport).catch(showError);
+  };
+  function supportWhere(t) {
+    var c = t.context || {};
+    return [c.pageTitle || c.page, c.domainName || c.domain].filter(Boolean).join(' — ');
+  }
+  function renderSupport(d) {
+    supportList = d.tickets;
+    setSupportBadge(d.tickets.filter(function (t) { return t.status === 'new'; }).length);
+    var count = function (s) { return d.tickets.filter(function (t) { return t.status === s; }).length; };
+    var orgs = {};
+    d.tickets.forEach(function (t) { orgs[t.orgId] = t.orgName; });
+    var html = header('طلبات الدعم', d.tickets.length + ' طلب');
+    html += '<div class="tabs">' + [['', 'الكل (' + d.tickets.length + ')']].concat(Object.keys(SUPPORT_STATUS).map(function (s) {
+        return [s, SUPPORT_STATUS[s] + ' (' + count(s) + ')']; })).map(function (x) {
+        return '<button class="' + (supportState.status === x[0] ? 'on' : '') + '" onclick="supportState.status=\'' + x[0] + '\';renderSupport({tickets:supportList})">' + x[1] + '</button>';
+      }).join('') + '</div>';
+    html += '<div class="card"><div class="filters">' +
+      '<input type="search" id="s-q" placeholder="بحث بالرقم أو الوصف أو المستخدم أو البريد" value="' + esc(supportState.q) + '">' +
+      '<select id="s-org"><option value="">كل المنشآت</option>' + Object.keys(orgs).sort().map(function (id) {
+        return '<option value="' + esc(id) + '"' + (supportState.org === id ? ' selected' : '') + '>' + esc(orgs[id]) + ' (' + esc(id) + ')</option>';
+      }).join('') + '</select></div><div id="s-body"></div></div>';
+    main.innerHTML = html;
+    document.getElementById('s-q').oninput = function (e) { supportState.q = e.target.value; drawSupport(); };
+    document.getElementById('s-org').onchange = function (e) { supportState.org = e.target.value; drawSupport(); };
+    drawSupport();
+  }
+  function drawSupport() {
+    var q = supportState.q.trim().toLowerCase();
+    var list = supportList.filter(function (t) {
+      return (!supportState.status || t.status === supportState.status) && (!supportState.org || t.orgId === supportState.org) &&
+        (!q || [t.code, t.description, t.userName, t.email, t.orgName, t.orgId, t.adminNotes].join(' ').toLowerCase().indexOf(q) >= 0);
+    });
+    document.getElementById('s-body').innerHTML = list.length ? '<div class="table-wrap"><table><thead><tr><th>الرقم والوقت</th><th>المنشأة والمستخدم</th><th>النوع</th><th>الوصف</th><th>الشاشة والمتصفح</th><th>الحالة</th><th></th></tr></thead><tbody>' +
+      list.map(function (t) {
+        var c = t.context || {};
+        return '<tr><td class="num"><b>' + esc(t.code) + '</b><div class="small">' + fmtDateTime(t.at) + '</div></td>' +
+          '<td><a style="cursor:pointer" onclick="go(\'org\',\'' + esc(t.orgId) + '\')"><b>' + esc(t.orgName) + '</b></a> <span class="small">· ' + esc(t.orgId) + '</span>' +
+          '<div class="small">' + esc(t.userName) + ' · ' + esc(SUPPORT_ROLE[t.role] || t.role) + '</div><div class="small"><a href="mailto:' + esc(t.email) + '">' + esc(t.email) + '</a></div></td>' +
+          '<td>' + esc(SUPPORT_KIND[t.kind] || t.kind) + '</td>' +
+          '<td style="max-width:320px;white-space:pre-wrap">' + esc(t.description) +
+          (t.imageUrl ? '<div class="small" style="margin-top:4px"><a href="' + esc(t.imageUrl) + '" target="_blank" rel="noopener">🖼 صورة الشاشة</a></div>' : '') +
+          (t.adminNotes ? '<div class="small" style="margin-top:4px">📝 ' + esc(t.adminNotes) + '</div>' : '') +
+          (t.reply ? '<div class="small" style="margin-top:4px">✉ أُرسل رد ' + fmtDateTime(t.repliedAt) + ': ' + esc(t.reply) + '</div>' : '') + '</td>' +
+          '<td class="small" style="max-width:200px">' + (esc(supportWhere(t)) || '—') + (c.period ? '<div>الشهر: ' + esc(c.period) + '</div>' : '') +
+          '<div>' + esc([c.browser, c.device].filter(Boolean).join(' · ')) + '</div></td>' +
+          '<td>' + chip(t.status === 'in_progress' ? 'contacted' : t.status, SUPPORT_STATUS[t.status] || t.status) + '</td>' +
+          '<td><button class="btn sm" onclick="editSupport(' + t.row + ')">تحديث</button></td></tr>';
+      }).join('') + '</tbody></table></div>'
+      : '<div class="empty">' + (supportList.length ? 'لا توجد طلبات مطابقة' : 'لم يصل أي طلب دعم بعد. تظهر الطلبات هنا عند استخدام زر «الدعم الفني» داخل الأداة.') + '</div>';
+  }
+  function editSupport(row) {
+    var t = supportList.filter(function (x) { return x.row === row; })[0];
+    openForm({ title: 'طلب الدعم ' + t.code + ' — ' + t.orgName,
+      desc: '<b>' + esc(SUPPORT_KIND[t.kind] || t.kind) + '</b> · ' + esc(t.userName) + ' (' + esc(t.email) + ')<div style="white-space:pre-wrap;margin-top:6px">' + esc(t.description) + '</div>' +
+        (t.imageUrl ? '<div style="margin-top:6px"><a href="' + esc(t.imageUrl) + '" target="_blank" rel="noopener">🖼 صورة الشاشة</a></div>' : ''),
+      fields: [
+        { name: 'status', label: 'الحالة', type: 'select', value: t.status, options: Object.keys(SUPPORT_STATUS).map(function (s) { return [s, SUPPORT_STATUS[s]]; }) },
+        { name: 'adminNotes', label: 'ملاحظات داخلية (لا يراها العميل)', type: 'textarea', value: t.adminNotes },
+        { name: 'reply', label: 'رد على العميل (يُرسل إلى بريده عند الحفظ)', type: 'textarea', value: '' }
+      ],
+      onSubmit: function (v) { return api('updateSupport', row, v.status, v.adminNotes, v.reply).then(function (d) { renderSupport(d); return v.reply && v.reply.trim() ? 'حُفظ وأُرسل الرد' : 'حُفظ'; }); } });
   }
 
   /* =================================================================== الإعدادات */

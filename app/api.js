@@ -938,7 +938,9 @@
     var p = queue.then(function () { return invoke(name, args); });
     queue = p.catch(function () {});
     return p;
-  }, context: CTX, reload: loadBook };
+  }, context: CTX, reload: loadBook,
+  // للدعم الفني (support.js، T77): رمز الجلسة الحالي، وهل هذه شاشة عرض.
+  token: token, display: !!DISPLAY };
 
   // ===== google.script =====
   function domReady() {
