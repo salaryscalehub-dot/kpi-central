@@ -23071,7 +23071,8 @@ tbody.append(tr);
           list.splice(index, 1);
           draft.monthChanged[p] = true;
           draft.data = draft.monthDrafts[draft.period];
-        } else if (entity.id.startsWith('n_')) {
+        } else if (!((draft.catalogOriginal && draft.catalogOriginal.items) || []).some(item => item.id === entity.id)) {
+          // T89: «جديد غير محفوظ» = ليس في السجل المحفوظ (البنود المحفوظة معرّفاتها أيضاً n_…، فكان ✕ يحذفها بدل إخفائها).
           group.items.splice(group.items.indexOf(entity), 1);
 
           periods.forEach(p => {
