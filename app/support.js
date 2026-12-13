@@ -4,7 +4,8 @@
 (function () {
   'use strict';
   var API = window.KPI_API, CFG = window.KPI_CONFIG || {};
-  if (!API || API.display || !API.context || !API.token) return;
+  // لا في شاشة العرض ولا في معاينة مالك المنصة (T91).
+  if (!API || API.display || API.preview || !API.context || !API.token) return;
   var CTX = API.context;
   var MAX_DESC = 4000, MAX_IMG = 5 * 1024 * 1024;
   var MONTHS = 'يناير|فبراير|مارس|أبريل|ابريل|مايو|يونيو|يوليو|أغسطس|اغسطس|سبتمبر|أكتوبر|اكتوبر|نوفمبر|ديسمبر|January|February|March|April|May|June|July|August|September|October|November|December';

@@ -99,6 +99,8 @@
     },
     // حذف المنشأة نهائياً (T71): القاعدة تتحقق من المالك والتأكيد والحالة؛ والدالة الحافة تحذف الإيصالات من المخزن.
     deleteOrg: function (id, confirm) { return fnCall({ action: 'deleteOrg', orgId: id, confirm: confirm }); },
+    // «معاينة كما يراها العميل» (T91): رمز معاينة لساعة تفتحه صفحة app/preview.html.
+    previewOrg: function (id) { return rpc('platform_preview_link', { p_org: id }); },
     getUsers: function () { return rpc('platform_users'); },
     getPayments: function () { return rpc('platform_payments'); },
     recordPayment: async function (params) {

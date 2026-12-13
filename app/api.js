@@ -90,9 +90,11 @@
   function sharedSession() { return parse(localStorage.getItem(STORE)); }
   // شاشة العرض (T22): جلستها في هذا التبويب فقط، ولا تمس جلسة المستخدم المشتركة.
   var DISPLAY = sessionStorage.getItem('kpiDisplay') || '';
+  // «معاينة كما يراها العميل» (T91): شاشة الأدمن كاملة للعرض فقط، بجلسة هذا التبويب وحده (كشاشة العرض).
+  var PREVIEW = sessionStorage.getItem('kpiPreview') || '';
   function loadSession() {
     var own = parse(sessionStorage.getItem(STORE));
-    if (DISPLAY) return own;
+    if (DISPLAY || PREVIEW) return own;
     if (!own) {
       own = sharedSession();
       if (own) sessionStorage.setItem(STORE, JSON.stringify(own));
@@ -108,20 +110,22 @@
   }
   function saveSession(n) {
     sessionStorage.setItem(STORE, JSON.stringify(n));
-    if (DISPLAY) return;
+    if (DISPLAY || PREVIEW) return;
     var shared = sharedSession();
     if (!shared || shared.email === n.email) localStorage.setItem(STORE, JSON.stringify(n));
   }
   function dropSession() {
     var own = parse(sessionStorage.getItem(STORE)), shared = sharedSession();
     sessionStorage.removeItem(STORE);
-    if (DISPLAY) return;
+    if (DISPLAY || PREVIEW) return;
     if (shared && own && shared.email === own.email) localStorage.removeItem(STORE);
   }
   function toLogin(reason) {
     try { sessionStorage.clear(); } catch (e) { /* */ }
     // شاشة العرض تفتح جلسة جديدة بالرمز نفسه؛ وإن أُلغي الرابط تعرض صفحتها رسالة ذلك.
     if (DISPLAY) { location.replace('tv.html?' + encodeURIComponent(DISPLAY)); return; }
+    // المعاينة المنتهية أو الملغاة: صفحتها تعرض ذلك (لا رمز في العنوان).
+    if (PREVIEW) { location.replace('preview.html#ended'); return; }
     location.replace('./' + (reason ? '#' + reason : ''));
   }
   var CTX = (function () {
@@ -278,9 +282,12 @@
       get('entry_rosters?select=domain_code,roster_key,items,revision,updated_at&org_id=eq.' + o + '&deleted_at=is.null'),
       get('strategy_plans?select=settings,revision,updated_at&org_id=eq.' + o + '&deleted_at=is.null'),
       get('strategy_values?select=period,data,revision,updated_at&org_id=eq.' + o + '&card_code=eq.MONTH&deleted_at=is.null&order=period'),
-      DISPLAY ? Promise.resolve([]) : rpc('org_members', { p_org_id: CTX.orgId })
+      // المعاينة المنتهية تُرفض قائمة أعضائها؛ فلا تمنع التحقق التالي من انتهائها (المنشأة لا تُقرأ).
+      DISPLAY ? Promise.resolve([]) : PREVIEW ? rpc('org_members', { p_org_id: CTX.orgId }).catch(function () { return []; }) : rpc('org_members', { p_org_id: CTX.orgId })
     ]);
     if (DISPLAY && !res[0].length) { toLogin(); throw new Error('رابط شاشة العرض أُلغي. اطلب رابطاً جديداً من أدمن منشأتك.'); }
+    if (PREVIEW && !res[0].length) { toLogin(); throw new Error('انتهت المعاينة.'); }
+    if (PREVIEW) previewBanner(res[0][0] || {});
     var org = res[0][0] || {}, domains = res[1], members = res[2], prefs = (res[3][0] || {}).preferences || {};
     setOrgLogo(org.logo_path ? logoUrl(org.logo_path) : '');
     state.prefs = res[3][0] || null;
@@ -922,6 +929,7 @@
     if (allowed && allowed.indexOf(domainArg(name, args)) < 0) throw new Error('هذا المجال لم يُنقل بعد إلى النسخة الجديدة.');
     var writes = !/^get/.test(name);
     if (DISPLAY && writes) throw new Error('شاشة العرض للعرض فقط.');
+    if (PREVIEW && writes) throw new Error('وضع المعاينة للعرض فقط؛ لا تُحفظ أي تعديلات.');
     if (writes || Date.now() - state.loaded > 5000) await loadBook();
     if (OVERRIDES[name]) {
       if (window.KPI_REFERENCE_SHEETS && writes) throw new Error('وضع المرجع للقراءة فقط.');
@@ -944,6 +952,36 @@
   }
   // ===== تحسينات النسخة الجديدة على الصفحات (بطلب عبدالرحمن، 7 ديسمبر؛ tool.html مولَّد فلا يُعدَّل) =====
   var settingsChanged = false;
+  // شريط المعاينة (T91): ثابت أعلى الصفحة، باسم المنشأة ووقت انتهاء الجلسة، وزر إنهائها.
+  function previewBanner(org) {
+    var paint = function () {
+      var bar = document.getElementById('kpiPreviewBar');
+      if (!bar) {
+        var css = document.createElement('style');
+        css.textContent = '#kpiPreviewBar{position:fixed;top:0;left:0;right:0;z-index:30000;display:flex;align-items:center;justify-content:center;gap:16px;' +
+          'height:38px;background:#b45309;color:#fff;font:600 13px Tahoma,Arial,sans-serif;direction:rtl;box-shadow:0 2px 8px rgba(0,0,0,.2)}' +
+          '#kpiPreviewBar button{border:1px solid rgba(255,255,255,.6);background:transparent;color:#fff;border-radius:6px;padding:3px 12px;font:inherit;cursor:pointer}' +
+          'html.kpi-preview-session body{padding-top:38px!important}';
+        document.head.appendChild(css);
+        document.documentElement.classList.add('kpi-preview-session');
+        bar = document.createElement('div'); bar.id = 'kpiPreviewBar'; bar.setAttribute('role', 'status');
+        var text = document.createElement('span'); text.id = 'kpiPreviewText';
+        var end = document.createElement('button'); end.type = 'button'; end.textContent = 'إنهاء المعاينة';
+        end.onclick = function () { try { sessionStorage.clear(); } catch (e) { /* */ } window.close(); location.replace('preview.html#ended'); };
+        bar.append(text, end);
+        document.body.prepend(bar);
+      }
+      document.getElementById('kpiPreviewText').textContent = 'وضع المعاينة — ' + (org.name || '') + ' (' + (org.id || CTX.orgId) +
+        ') — شاشة الأدمن للعرض فقط، ولا تُحفظ أي تعديلات. تنتهي الجلسة بعد ساعة من فتحها.';
+    };
+    if (document.body) paint(); else document.addEventListener('DOMContentLoaded', paint, { once: true });
+  }
+  if (PREVIEW) {
+    // انتهاء الساعة أو الإلغاء يوقف المعاينة خلال دقيقة، ولو لم تطلب بيانات.
+    setInterval(function () {
+      get('organizations?select=id&id=eq.' + eq(CTX.orgId)).then(function (rows) { if (!rows.length) toLogin(); }, function () {});
+    }, 60000);
+  }
   if (DISPLAY) {
     // كما في الأداة الحالية (Index.html): مدة التقليب تُعرض ولا تُعدَّل في شاشة العرض.
     document.documentElement.classList.add('kpi-display-session');
@@ -1004,7 +1042,7 @@
     return p;
   }, context: CTX, reload: loadBook,
   // للدعم الفني (support.js، T77): رمز الجلسة الحالي، وهل هذه شاشة عرض.
-  token: token, display: !!DISPLAY };
+  token: token, display: !!DISPLAY, preview: !!PREVIEW };
 
   // ===== google.script =====
   function domReady() {

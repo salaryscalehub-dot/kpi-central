@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex, nofollow">
+  <meta name="referrer" content="no-referrer">
+  <title>KPI Central | معاينة المنشأة</title>
+  <link rel="icon" href="/assets/brand/kpi-central-logo-email.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <style>
+    html, body { margin: 0; min-height: 100%; background: #0c3354; color: #fff; font-family: "IBM Plex Sans Arabic", Tahoma, Arial, sans-serif; }
+    main { min-height: 100vh; display: grid; place-items: center; padding: 24px 16px; box-sizing: border-box; }
+    .box { width: min(560px, 100%); text-align: center; }
+    img { width: 220px; max-width: 70%; background: #fff; border-radius: 14px; padding: 10px 16px; }
+    h1 { font-size: 28px; font-weight: 600; margin: 22px 0 8px; }
+    p { font-size: 17px; color: #c9d6e6; margin: 0; line-height: 1.8; }
+    .msg { color: #ffb4b0; }
+  </style>
+</head>
+<body>
+  <!-- «معاينة كما يراها العميل» (T91): تفتحها لوحة إدارة المنصة برمز معاينة في الجزء بعد # (لا يصل إلى الخادم ولا السجلات)،
+       فتُفتح جلسة عرض لساعة (display-session) وتُعرض أداة المنشأة بشاشة أدمنها، للعرض فقط. الجلسة لهذا التبويب وحده. -->
+  <main>
+    <div class="box" aria-live="polite">
+      <img src="/assets/brand/kpi-central-logo.png" alt="KPI Central">
+      <h1>معاينة المنشأة</h1>
+      <p id="msg">جار فتح المعاينة...</p>
+    </div>
+  </main>
+  <script src="config.js"></script>
+  <script>
+  (function () {
+    'use strict';
+    var CFG = window.KPI_CONFIG || {};
+    var URL_ = String(CFG.supabaseUrl || '').replace(/\/+$/, ''), KEY = CFG.supabaseKey || '';
+    var msg = document.getElementById('msg');
+    function fail(text) { msg.textContent = text; msg.className = 'msg'; }
+    var code = decodeURIComponent(location.hash.replace(/^#/, '')).toUpperCase().replace(/[\s-]/g, '');
+    if (location.hash) history.replaceState(null, '', location.pathname);
+    if (code === 'ENDED') { fail('انتهت جلسة المعاينة. افتح معاينة جديدة من لوحة إدارة المنصة.'); return; }
+    if (!/^[A-Z0-9]{8,40}$/.test(code)) { fail('رابط المعاينة غير صالح. افتح المعاينة من لوحة إدارة المنصة.'); return; }
+    fetch(URL_ + '/functions/v1/display-session', { method: 'POST',
+      headers: { apikey: KEY, 'Content-Type': 'application/json' }, body: JSON.stringify({ code: code }) })
+      .then(function (r) { return r.json().catch(function () { return null; }).then(function (b) { return { ok: r.ok, b: b }; }); })
+      .then(function (x) {
+        var b = x.b;
+        if (!x.ok || !b || !b.access_token) { fail('انتهت صلاحية رابط المعاينة أو أُلغي. افتح معاينة جديدة من لوحة إدارة المنصة.'); return; }
+        // جلسة هذا التبويب فقط: لا تمس جلسة مالك المنصة ولا جلسات أخرى في المتصفح.
+        sessionStorage.clear();
+        sessionStorage.setItem('kpi.session', JSON.stringify({ access_token: b.access_token, refresh_token: b.refresh_token,
+          expires_at: b.expires_at, email: 'preview' }));
+        sessionStorage.setItem('kpiOrgId', b.org_id);
+        sessionStorage.setItem('kpiUserRole', 'admin');
+        sessionStorage.setItem('kpiDomainCode', '');
+        sessionStorage.setItem('kpiSessionToken', 'supabase');
+        sessionStorage.setItem('kpiPreview', code);
+        location.replace('tool.html');
+      }, function () { fail('تعذر الاتصال. تحقق من الإنترنت ثم حاول مجدداً.'); });
+  })();
+  </script>
+</body>
+</html>
