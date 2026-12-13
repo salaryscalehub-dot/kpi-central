@@ -547,6 +547,7 @@
     if (o.provisioning === 'invite_failed' || o.inviteActive) actions.push('<button class="btn" onclick="actResendInvite()">إعادة إرسال رابط التفعيل</button>');
     if (o.status === 'suspended' || o.status === 'cancelled') actions.push('<button class="btn" onclick="actReactivate()">إعادة التفعيل</button>');
     else actions.push('<button class="btn danger" onclick="actSuspend()">إيقاف المنشأة</button>');
+    if (o.status === 'trialing' || o.status === 'active') actions.push('<button class="btn" onclick="actPreview()">معاينة كما يراها العميل</button>');
     actions.push('<button class="btn" onclick="actPayLink()">رابط الدفع</button>');
     if (o.status !== 'trialing' && o.status !== 'active') actions.push('<button class="btn danger" onclick="actDeleteOrg()">حذف المنشأة نهائياً</button>');
     if (o.spreadsheetUrl) actions.push('<a class="btn" href="' + esc(o.spreadsheetUrl) + '" target="_blank">فتح ملف المنشأة</a>');
@@ -712,6 +713,17 @@
     openForm({ title: 'إعادة تفعيل المنشأة', desc: 'تعود المنشأة إلى حالتها قبل الإيقاف. إن كانت الصلاحية منتهية، مدّدها أيضاً.',
       fields: [], submit: 'إعادة التفعيل',
       onSubmit: function () { return runOrgAction('reactivate', {}, 'أُعيد تفعيل المنشأة'); } });
+  }
+  function actPreview() {
+    // التبويب يُفتح الآن (قبل الطلب) حتى لا يمنعه المتصفح، ثم يُوجَّه إلى المعاينة.
+    var w = window.open('about:blank', '_blank');
+    api('previewOrg', currentOrg.id).then(function (r) {
+      if (w) w.location.href = '../app/preview.html#' + encodeURIComponent(r.code);
+      else window.location.href = '../app/preview.html#' + encodeURIComponent(r.code);
+    }).catch(function (e) {
+      if (w) w.close();
+      window.alert(e && e.message ? e.message : 'تعذر فتح المعاينة.');
+    });
   }
   function actDeleteOrg() {
     var o = currentOrg;
