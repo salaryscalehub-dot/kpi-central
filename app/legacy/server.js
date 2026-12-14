@@ -387,7 +387,7 @@ function readSettings_(sheet) {
 
     if (seenCodes.has(code)) {
       throw new Error(
-        'كود المجال مكرر في الشيت: ' + code
+        'كود المجال مكرر في الشيت: «' + name + '» (' + code + ')'
       );
     }
 
@@ -563,13 +563,13 @@ function normalizeDomains_(incoming, current) {
 
     if (incomingByCode.has(code)) {
       throw new Error(
-        'كود المجال مكرر: ' + code
+        'كود المجال مكرر: «' + String(item.name || code) + '» (' + code + ')'
       );
     }
 
     if (typeof item.enabled !== 'boolean') {
       throw new Error(
-        'حالة تفعيل المجال غير صالحة: ' + code
+        'حالة تفعيل المجال غير صالحة: «' + String(item.name || code) + '» (' + code + ')'
       );
     }
 
@@ -585,7 +585,7 @@ function normalizeDomains_(incoming, current) {
   incomingByCode.forEach(function (item, code) {
     if (!knownCodes.has(code)) {
       throw new Error(
-        'كود مجال غير موجود في الشيت: ' + code
+        'كود مجال غير موجود في الشيت: «' + String(item.name || code) + '» (' + code + ')'
       );
     }
   });
@@ -649,7 +649,7 @@ function normalizeDomains_(incoming, current) {
         ? domain.name
         : requiredText_(
             item.name,
-            'اسم المجال ' + domain.code,
+            'اسم المجال «' + domain.name + '» (' + domain.code + ')',
             150
           ),
       order: domain.order,
