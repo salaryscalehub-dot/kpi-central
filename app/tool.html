@@ -22839,7 +22839,15 @@ tbody.append(tr);
           id: String(index),
           name: row.name
         }))
-      : group ? group.items.filter(item => !item.hidden) : [];
+      : group ? group.items.filter(item =>
+          // T92: البند المخفي يعود للظهور إن بقيت له قيم في الشهر الحالي أو السابق (أُدخلت باسمه البديل من شاشة أخرى مثلاً)،
+          // وإلا لا سبيل إلى تعديلها أو حذفها، والبطاقة تعرضها. يُفرَّغ ثم يُحذف بـ✕ كغيره.
+          !item.hidden || periods.some(p => editable(p) &&
+            ((draft.monthDrafts[p] || {})[cfg.property] || []).some(row =>
+              row && row._entityId === item.id && cfg.fields.some(f =>
+                !['name', 'group'].includes(f.key) &&
+                row[f.key] !== '' && row[f.key] !== null && row[f.key] !== undefined))))
+        : [];
 
   entities.forEach((entity, index) => {
     const tbody = node('tbody');
