@@ -1025,6 +1025,18 @@ function legalEntryListConfig_(code) {
 }
 
 
+// T93: اسم البطاقة كما يراه المستخدم («نسبة التوطين»)، لرسائل التحقق بين البطاقات المرتبطة؛ وإلا رمزها.
+function cardTitle_(domainCode, indicatorCode) {
+  try {
+    const item = (getIndicatorSettingsCore_(domainCode).indicators || []).find(function (i) {
+      return i.indicatorCode === indicatorCode;
+    });
+    return '«' + String(item && item.name || indicatorCode) + '»';
+  } catch (e) {
+    return '«' + indicatorCode + '»';
+  }
+}
+
 function getIndicatorSettingsCore_(domainCode) {
   if (domainCode === 'D10') return {domainCode:'D10',indicators:warehouseIndicatorSettings_()};
 
@@ -5369,13 +5381,13 @@ function saveUnifiedDomainIndicatorData(payload){
       total === null ||
       Number(existing.value) > total
     ) {
+      const card = cardTitle_('D01', definition[0]);
       throw new Error(
         'تعذر حفظ عدد الموظفين: ' +
-        definition[2] +
-        ' المسجل في البطاقة المرتبطة هو ' +
-        existing.value +
-        '. صحح البيانات المرتبطة أولاً، ' +
-        'وتأكد من اكتمال أعداد الإدارات.'
+        definition[2] + ' في بطاقة ' + card + ' هو ' + existing.value +
+        (total === null
+          ? '، ومجموع عدد الموظفين غير مكتمل لكل الإدارات. أكمل أعداد الإدارات، أو عدّل بطاقة ' + card + ' أولاً.'
+          : '، وهو أكبر من مجموع عدد الموظفين بعد التعديل (' + total + '). عدّل بطاقة ' + card + ' أولاً، ثم احفظ.')
       );
     }
   });
@@ -7861,7 +7873,7 @@ function saveITIndicatorData(payload) {
         )
       ) {
         throw new Error(
-          'تغيرت بيانات البطاقة المصدر. حدّث البيانات وأعد المحاولة.'
+          'تغيرت بيانات بطاقة ' + cardTitle_('D05', code) + ' المصدر. حدّث البيانات وأعد المحاولة.'
         );
       }
     });
@@ -9232,7 +9244,7 @@ function saveBDIndicatorData(payload) {
         )
       ) {
         throw Error(
-          'تغيرت بيانات البطاقة المصدر؛ حدّث البيانات.'
+          'تغيرت بيانات بطاقة ' + cardTitle_('D07', code) + ' المصدر؛ حدّث البيانات.'
         );
       }
     });
@@ -10499,8 +10511,8 @@ if (previousComplete) {
     ) {
       throw new Error(
         'أكمل ' + label +
-        ' لجميع الإدارات واحفظ البطاقة المصدر ' +
-        'لهذا الشهر أولاً.'
+        ' لجميع الإدارات في بطاقة ' + cardTitle_('D01', indicatorCode) +
+        ' واحفظها لهذا الشهر أولاً.'
       );
     }
 
@@ -10759,10 +10771,11 @@ function administrativeCheckedEntry_(
       onTime !== null &&
       (completed === null || onTime > completed)
     ) {
+      const linkedCard = cardTitle_('D02', linkedCode);
       throw new Error(
-        'المنجز ضمن المدة المسجل في المؤشر المرتبط ' +
-        'يتجاوز إجمالي المنجز الجديد. ' +
-        'صحح المؤشر المرتبط أولاً.'
+        'المنجز ضمن المدة المسجل في بطاقة ' + linkedCard +
+        ' (' + onTime + ') يتجاوز إجمالي المنجز الجديد' + (completed === null ? '' : ' (' + completed + ')') + '. ' +
+        'عدّل بطاقة ' + linkedCard + ' أولاً.'
       );
     }
 
