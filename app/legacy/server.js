@@ -1026,7 +1026,12 @@ function legalEntryListConfig_(code) {
 
 
 // T93: اسم البطاقة كما يراه المستخدم («نسبة التوطين»)، لرسائل التحقق بين البطاقات المرتبطة؛ وإلا رمزها.
+let cardTitleBusy_ = false;
+
 function cardTitle_(domainCode, indicatorCode) {
+  // يمنع التكرار إذا كانت قراءة الإعدادات نفسها هي مصدر الخطأ.
+  if (cardTitleBusy_) return '«' + indicatorCode + '»';
+  cardTitleBusy_ = true;
   try {
     const item = (getIndicatorSettingsCore_(domainCode).indicators || []).find(function (i) {
       return i.indicatorCode === indicatorCode;
@@ -1034,7 +1039,17 @@ function cardTitle_(domainCode, indicatorCode) {
     return '«' + String(item && item.name || indicatorCode) + '»';
   } catch (e) {
     return '«' + indicatorCode + '»';
+  } finally {
+    cardTitleBusy_ = false;
   }
+}
+
+// T95: اسم البطاقة مع رمزها للرسائل التقنية: «نسبة التوطين» (HR05).
+function cardLabel_(domainCode, indicatorCode) {
+  const title = cardTitle_(domainCode, indicatorCode);
+  return title === '«' + indicatorCode + '»'
+    ? indicatorCode
+    : title + ' (' + indicatorCode + ')';
 }
 
 function getIndicatorSettingsCore_(domainCode) {
@@ -2380,7 +2395,7 @@ function procurementParseJSON_(value, fallback, label) {
   try {
     return JSON.parse(value);
   } catch (error) {
-    throw new Error('تعذر قراءة: ' + label);
+    throw new Error('تعذر قراءة: ' + (typeof label === 'function' ? label() : label));
   }
 }
 
@@ -2726,7 +2741,9 @@ function procurementReadData_(book) {
     const data = procurementParseJSON_(
       row[2],
       {},
-      'بيانات ' + code + ' لشهر ' + period
+      function () {
+        return 'بيانات بطاقة ' + cardLabel_('D03', code) + ' لشهر ' + period;
+      }
     );
 
     if (
@@ -2918,7 +2935,7 @@ function procurementStoredCard_(rows, period, code) {
   });
 
   if (matches.length > 1) {
-    throw new Error('يوجد سجل مكرر للمؤشر ' + code + ' في الشهر.');
+    throw new Error('يوجد سجل مكرر لبطاقة ' + cardLabel_('D03', code) + ' في الشهر.');
   }
 
   return matches.length
@@ -3628,7 +3645,7 @@ function financeParse_(value, fallback, label) {
     return JSON.parse(value);
   } catch (error) {
     throw new Error(
-      'تعذر قراءة: ' + label
+      'تعذر قراءة: ' + (typeof label === 'function' ? label() : label)
     );
   }
 }
@@ -4568,7 +4585,9 @@ function getFinanceData() {
       const data = financeParse_(
         row[2],
         {},
-        'بيانات المؤشر ' + code + ' لشهر ' + period
+        function () {
+          return 'بيانات بطاقة ' + cardLabel_('D04', code) + ' لشهر ' + period;
+        }
       );
 
       if (
@@ -10158,7 +10177,7 @@ function entryCatalogRead_(book, domain, descriptors) {
         );
       } catch (e) {
         throw new Error(
-          'تعذر قراءة بيانات المؤشر ' + code + '.'
+          'تعذر قراءة بيانات بطاقة ' + cardLabel_(domain, code) + '.'
         );
       }
 
@@ -10949,7 +10968,7 @@ function getLegalData() {
       );
     } catch (error) {
       throw new Error(
-        'تعذر قراءة بيانات المؤشر القانوني ' + code + '.'
+        'تعذر قراءة بيانات بطاقة ' + cardLabel_('D08', code) + '.'
       );
     }
   });
@@ -13258,7 +13277,7 @@ function getRiskData() {
       try {
         months[period][code] = JSON.parse(String(row[2] || '{}'));
       } catch (e) {
-        throw new Error('تعذر قراءة بيانات مؤشر المخاطر ' + code + '.');
+        throw new Error('تعذر قراءة بيانات بطاقة ' + cardLabel_('D12', code) + '.');
       }
     });
   }
