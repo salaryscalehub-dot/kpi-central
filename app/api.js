@@ -189,15 +189,67 @@
   // حقول الإدخال ولا القيم)، بالكلمات المعرّفة والمضافة وحدها كي لا يُمس اسم كتبه المستخدم. القطاع الخاص كما هو.
   var NP_WORDS = [[/للمنشأة/g, 'للجمعية'], [/المنشأة/g, 'الجمعية'], [/منشأتك/g, 'جمعيتك'], [/منشأتكم/g, 'جمعيتكم'], [/المنشآت/g, 'الجمعيات'],
     [/الشركة/g, 'الجمعية'], [/للشركة/g, 'للجمعية'], [/شركتك/g, 'جمعيتك'], [/شركتكم/g, 'جمعيتكم']];
+  // مؤشرات الجمعيات (المرحلة 4، TN5؛ docs/NONPROFIT_INDICATORS.md): لكل مؤشر يُعدَّل للجمعية نصوصه وتسميات حقوله
+  // وتسميات بطاقته في اللوحة، أو حذفه. الرمز والبطاقة وقواعد التحقق كما هي؛ والنصوص نفسها في قالب القاعدة.
+  var NP_IND = {
+    PM01: { texts: { name: 'حالة البرامج والمشاريع', definition: 'متابعة حجم محفظة البرامج والمشاريع وحالات التأخر والتعثر.',
+      purpose: 'إظهار توزيع حالات البرامج والمشاريع القائمة.', formula: 'عدد البرامج والمشاريع في كل حالة ÷ إجماليها × 100.',
+      requiredData: 'اسم كل برنامج أو مشروع وحالته: وفق الخطة / متأخر / متعثر.', measurementBasis: 'حالة البرامج والمشاريع القائمة بنهاية شهر القياس.' } },
+    PM02: { texts: { name: 'تقدم تنفيذ البرامج والمشاريع', definition: 'مقارنة الإنجاز الفعلي بالمخطط لكل برنامج أو مشروع وإظهار فجوة التنفيذ.',
+      purpose: 'متابعة تقدم التنفيذ ومعدل الإنجاز الفعلي للبرامج والمشاريع.',
+      formula: 'الفجوة = الفعلي − المخطط بالنقاط المئوية. تقييم البطاقة = المتوسط الحسابي لنسب الإنجاز الفعلي لجميع البرامج والمشاريع.',
+      requiredData: 'اسم البرنامج أو المشروع، الإنجاز المخطط %، الإنجاز الفعلي %.', measurementBasis: 'نسب تراكمية بنهاية الشهر؛ متوسط حسابي متساوي الأوزان للبرامج والمشاريع.' } },
+    PM03: { texts: { name: 'موازنة البرنامج (المنحة) والمصروفات', definition: 'متابعة استهلاك المنحة المخصصة لكل برنامج.',
+      purpose: 'إظهار المنحة والمصروف منها والتنبيه عند تجاوز المنحة.',
+      formula: 'استهلاك المنحة = المصروف ÷ المنحة × 100. يُلوَّن كل برنامج وحده: أحمر عند تجاوز منحته وأخضر خلاف ذلك؛ وتصير البطاقة حمراء إن تجاوز أي برنامج.',
+      requiredData: 'اسم البرنامج، المنحة المخصصة للبرنامج، المصروف منها المتراكم.', measurementBasis: 'المنحة المخصصة والمصروف الفعلي المتراكم بنهاية الشهر.' },
+      labels: { budget: 'المنحة المخصصة للبرنامج / ريال', spent: 'المصروف منها المتراكم / ريال' },
+      card: [[/^الموازنة$/, 'المنحة'], [/^المصروف الفعلي$/, 'المصروف'], [/^المشروع$/, 'البرنامج']] },
+    PM04: { removed: true },
+    PM05: { texts: { name: 'دفعات المنح المستلمة مقابل المستحقة', definition: 'متابعة دفعات المنح المستحقة من المانحين والمستلم منها.',
+      purpose: 'قياس نسبة الدفعات المستلمة من المستحقة ومقارنتها بالمستهدف.',
+      formula: 'نسبة الاستلام = المستلمة المتراكمة ÷ المستحقة المتراكمة × 100؛ الأعلى أفضل.',
+      requiredData: 'الدفعات المستحقة المتراكمة، الدفعات المستلمة المتراكمة.', measurementBasis: 'قيم تراكمية بنهاية شهر القياس.' },
+      labels: { invoiced: 'الدفعات المستحقة المتراكمة / ريال', collected: 'الدفعات المستلمة المتراكمة / ريال' },
+      card: [[/نسبة التحصيل/g, 'نسبة الاستلام'], [/المفوترة/g, 'المستحقة'], [/المحصلة/g, 'المستلمة']] }
+  };
+  // تعريفات المؤشرات في الأداة (projectsSpecs_ وأمثالها): للجمعية تُحذف المحذوفة وتُعدَّل النصوص وتسميات الحقول.
+  window.__kpiNpSpecs = function (list) {
+    if (!NP.on || !Array.isArray(list)) return list;
+    return list.filter(function (x) { return !(NP_IND[x.indicatorCode] || {}).removed; }).map(function (x) {
+      var p = NP_IND[x.indicatorCode];
+      if (!p) return x;
+      var y = Object.assign({}, x, p.texts || {});
+      var relabel = function (f) {
+        if (Array.isArray(f)) return p.labels && p.labels[f[0]] ? [f[0], p.labels[f[0]]].concat(f.slice(2)) : f;
+        if (f && typeof f === 'object') { var k = f.key || f.property; return p.labels && p.labels[k] ? Object.assign({}, f, { label: p.labels[k] }) : f; }
+        return f;
+      };
+      if (Array.isArray(y.fields)) y.fields = y.fields.map(relabel);
+      if (y.listConfig && Array.isArray(y.listConfig.fields)) y.listConfig = Object.assign({}, y.listConfig, { fields: y.listConfig.fields.map(relabel) });
+      return y;
+    });
+  };
+  function npCardWord(node, t) {
+    var card = node.parentElement && node.parentElement.closest && node.parentElement.closest('[data-code]');
+    var p = card && NP_IND[card.dataset.code];
+    if (!p || !p.card) return t;
+    var trimmed = t.trim();
+    p.card.forEach(function (w) {
+      if (w[0].global) t = t.replace(w[0], w[1]);
+      else if (w[0].test(trimmed)) t = t.replace(trimmed, w[1]);
+    });
+    return t;
+  }
   var npWordsOn = false;
-  function npWord(t) { NP_WORDS.forEach(function (w) { t = t.replace(w[0], w[1]); }); return t; }
+  function npWord(t, node) { NP_WORDS.forEach(function (w) { t = t.replace(w[0], w[1]); }); return node ? npCardWord(node, t) : t; }
   function npWordsIn(root) {
     if (!root) return;
     var walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT), n;
     while ((n = walker.nextNode())) {
       var tag = n.parentElement && n.parentElement.tagName;
       if (tag === 'SCRIPT' || tag === 'STYLE' || tag === 'TEXTAREA') continue;
-      if (/شرك|منشأ|منشآ/.test(n.nodeValue)) { var v = npWord(n.nodeValue); if (v !== n.nodeValue) n.nodeValue = v; }
+      var v = npWord(n.nodeValue, n); if (v !== n.nodeValue) n.nodeValue = v;
     }
     if (root.querySelectorAll) root.querySelectorAll('[placeholder]').forEach(function (e) {
       if (/شرك|منشأ/.test(e.placeholder)) e.placeholder = npWord(e.placeholder);
@@ -210,8 +262,8 @@
       npWordsIn(document.body);
       new MutationObserver(function (list) {
         list.forEach(function (m) {
-          if (m.type === 'characterData') { if (/شرك|منشأ|منشآ/.test(m.target.nodeValue)) { var v = npWord(m.target.nodeValue); if (v !== m.target.nodeValue) m.target.nodeValue = v; } }
-          else m.addedNodes.forEach(function (a) { if (a.nodeType === 1) npWordsIn(a); else if (a.nodeType === 3 && /شرك|منشأ|منشآ/.test(a.nodeValue)) a.nodeValue = npWord(a.nodeValue); });
+          if (m.type === 'characterData') { var v = npWord(m.target.nodeValue, m.target); if (v !== m.target.nodeValue) m.target.nodeValue = v; }
+          else m.addedNodes.forEach(function (a) { if (a.nodeType === 1) npWordsIn(a); else if (a.nodeType === 3) { var w = npWord(a.nodeValue, a); if (w !== a.nodeValue) a.nodeValue = w; } });
         });
       }).observe(document.body, { childList: true, subtree: true, characterData: true });
     };
@@ -884,6 +936,8 @@
     '};' +
     '})();');
 
+  // TN5: تعريفات مؤشرات الجمعيات (__kpiNpSpecs لا يغيّر شيئاً لغير الجمعية).
+  L('(function () { var o = projectsSpecs_; projectsSpecs_ = function () { return window.__kpiNpSpecs(o.apply(this, arguments)); }; })();');
   // TN3: للجمعية فقط، يقبل التحقق عدد مجالاتها الأساسية بدل الـ11 (القطاع الخاص كما هو: __kpiNpDomainCount = 0).
   L('(function () { var v = validatePayload_; validatePayload_ = function (p) {' +
     '  var n = window.__kpiNpDomainCount;' +
