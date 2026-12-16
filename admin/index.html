@@ -63,6 +63,7 @@
 
   .row2 { grid-template-columns: 1.6fr 1fr; margin-bottom: 16px; }
   .row3 { grid-template-columns: 1fr 1.3fr 1fr; margin-bottom: 16px; }
+  .row3.with-np { grid-template-columns: 1fr 1.2fr 1fr 1fr; }
   .att-row { align-items: stretch; }
   .att-card { border-top: 4px solid; min-height: 300px; display: flex; flex-direction: column; }
   .att-card h2 { font-size: 15px; }
@@ -164,7 +165,7 @@
 
   @media (max-width: 1000px) {
     .kpis, .kpis.three { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-    .row2, .row2.even, .row3 { grid-template-columns: 1fr; }
+    .row2, .row2.even, .row3, .row3.with-np { grid-template-columns: 1fr; }
     .att-card { min-height: 0; }
   }
   @media (max-width: 720px) {
@@ -460,7 +461,7 @@
 
       // الإيراد + آخر الطلبات + التواصل في سطر واحد
       var maxPlan = Math.max.apply(null, [1].concat(Object.keys(d.byPlan).map(function (k) { return d.byPlan[k]; })));
-      html += '<div class="grid row3"><div class="card"><h2>الإيراد</h2><div class="money">' +
+      html += '<div class="grid row3' + (sv.nonprofit ? ' with-np' : '') + '"><div class="card"><h2>الإيراد</h2><div class="money">' +
         '<div><div class="v">' + fmtMoney(d.mrr) + ' <small>ريال</small></div><div class="l">الإيراد الشهري الحالي</div></div>' +
         '<div><div class="v" style="color:var(--teal)">' + fmtMoney(d.trialPotential) + ' <small>ريال</small></div><div class="l">المتوقع لو اشتركت التجارب الحالية</div></div>' +
         '</div><div class="plans"><div class="muted" style="margin-bottom:10px">توزيع المنشآت على الباقات</div>' +
@@ -488,10 +489,9 @@
               '</span></span><span>' + chip(c.status, CONTACT_STATUS[c.status] || c.status) + '</span></div>';
           }).join('') : '<div class="empty">' + emptyText + '</div>') + '</div>';
       };
-      html += contactsCard('طلبات التواصل', sv.private ? sv.private.contacts : d.contacts, sv.private ? 'private' : '', 'لم يصل أي طلب تواصل بعد') + '</div>';
-      // مربع مستقل لطلبات التواصل من موقع الجمعيات ngo.kpi-central.com (قرار عبدالرحمن، TW4)
-      if (sv.nonprofit) html += '<div class="grid row3">' + contactsCard('طلبات تواصل الجمعيات', sv.nonprofit.contacts, 'nonprofit',
-        'لم يصل أي طلب من موقع الجمعيات بعد', 'np-contacts') + '</div>';
+      html += contactsCard('طلبات التواصل', sv.private ? sv.private.contacts : d.contacts, sv.private ? 'private' : '', 'لم يصل أي طلب تواصل بعد') +
+        // مربع مستقل لطلبات التواصل من موقع الجمعيات ngo.kpi-central.com، بجانب طلبات التواصل (قرار عبدالرحمن، TW4)
+        (sv.nonprofit ? contactsCard('طلبات تواصل الجمعيات', sv.nonprofit.contacts, 'nonprofit', 'لم يصل أي طلب من موقع الجمعيات بعد', 'np-contacts') : '') + '</div>';
 
       main.innerHTML = html;
     }).catch(showError);
