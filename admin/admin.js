@@ -76,7 +76,9 @@
   var API = {
     // الرئيسية: «طلبات دعم جديدة» (T77) تُضاف إلى «يحتاج انتباهك».
     getAdminOverview: async function () {
-      var r = await Promise.all([rpc('platform_overview'), rpc('platform_support_summary')]);
+      // والقطاعان (TW4): الأرقام وتوزيع الباقات وطلبات التواصل لكل قطاع.
+      var r = await Promise.all([rpc('platform_overview'), rpc('platform_support_summary'), rpc('platform_sector_overview')]);
+      r[0].sectors = r[2] || {};
       r[0].attention = r[0].attention || {};
       r[0].attention.support = r[1].recent || [];
       r[0].supportNew = r[1].newCount || 0;

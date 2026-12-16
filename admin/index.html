@@ -110,6 +110,7 @@
 
   .chip { display: inline-block; font-size: 12px; font-weight: 700; padding: 3px 10px; border-radius: 20px; white-space: nowrap; }
   .chip.trialing, .chip.contacted, .chip.pending, .chip.senior { background: var(--blue-soft); color: var(--blue); }
+  .chip.np { background: #e3f1ef; color: #0e4a45; }
   .chip.active, .chip.approved, .chip.converted, .chip.paid, .chip.admin { background: var(--green-soft); color: var(--green); }
   .chip.expired, .chip.trial_expired, .chip.rejected, .chip.over { background: var(--red-soft); color: var(--red); }
   .chip.new, .chip.warn { background: var(--amber-soft); color: var(--amber); }
@@ -393,6 +394,9 @@
 
 <script>
   var PAGES = {};
+  // القطاع (TW4): القطاع الخاص أو الجمعيات (نسخة الجمعيات، المرحلة 3)
+  var SECTOR = { private: 'القطاع الخاص', nonprofit: 'جمعية' };
+  var sectorChip = function (s) { return s === 'nonprofit' ? chip('np', 'جمعية') : '<span class="small">القطاع الخاص</span>'; };
 
   /* =================================================================== الرئيسية */
   PAGES.home = function (force) {
@@ -421,6 +425,15 @@
         kpi('teal', 'في الفترة التجريبية', c.trialing) +
         kpi('green', 'اشتراك مدفوع نشط', c.active) +
         kpi('red', 'منتهية أو موقوفة', c.ended + c.suspended, c.suspended ? (c.suspended + ' موقوفة') : '') + '</div>';
+      var sv = d.sectors || {};
+      if (sv.private && sv.nonprofit) {
+        var secLine = function (k, label) {
+          var x = sv[k].counts;
+          return '<span><b>' + label + ':</b> ' + x.total + ' منشأة · ' + x.trialing + ' تجربة · ' + x.active + ' مدفوع · الإيراد ' + fmtMoney(sv[k].mrr) + ' ريال</span>';
+        };
+        html += '<div class="card sector-line" style="margin-bottom:16px;display:flex;flex-wrap:wrap;gap:8px 28px">' +
+          secLine('private', 'القطاع الخاص') + secLine('nonprofit', 'الجمعيات') + '</div>';
+      }
 
       // يحتاج انتباهك: أربع بطاقات متجاورة
       var attCard = function (color, title, items, renderItem, emptyText) {
@@ -451,10 +464,16 @@
         '<div><div class="v">' + fmtMoney(d.mrr) + ' <small>ريال</small></div><div class="l">الإيراد الشهري الحالي</div></div>' +
         '<div><div class="v" style="color:var(--teal)">' + fmtMoney(d.trialPotential) + ' <small>ريال</small></div><div class="l">المتوقع لو اشتركت التجارب الحالية</div></div>' +
         '</div><div class="plans"><div class="muted" style="margin-bottom:10px">توزيع المنشآت على الباقات</div>' +
-        Object.keys(d.byPlan).map(function (k) {
+        (sv.private && sv.nonprofit ? ['private', 'nonprofit'].map(function (k) {
+          return '<div class="small" style="margin:8px 0 4px;font-weight:700">' + (k === 'private' ? 'القطاع الخاص' : 'الجمعيات') + '</div>' +
+            sv[k].byPlan.map(function (x) {
+              return '<div class="plan-row"><span class="n">' + esc(x.name) + '</span><span class="bar"><i style="width:' +
+                (x.count / maxPlan * 100) + '%"></i></span><span class="c">' + x.count + '</span></div>';
+            }).join('');
+        }).join('') : Object.keys(d.byPlan).map(function (k) {
           return '<div class="plan-row"><span class="n">' + esc(k) + '</span><span class="bar"><i style="width:' +
             (d.byPlan[k] / maxPlan * 100) + '%"></i></span><span class="c">' + d.byPlan[k] + '</span></div>';
-        }).join('') + '</div><div class="note">الاشتراك السنوي يُحسب بقيمته الشهرية (السعر ÷ 12). باقة الأعمال المتخصصة تُحسب بالسعر المتفق عليه في صفحة المنشأة.</div></div>';
+        }).join('')) + '</div><div class="note">الاشتراك السنوي يُحسب بقيمته الشهرية (السعر ÷ 12). باقة الأعمال المتخصصة تُحسب بالسعر المتفق عليه في صفحة المنشأة.</div></div>';
 
       html += '<div class="card"><h2>آخر طلبات الاشتراك <span class="count" style="cursor:pointer" onclick="go(\'orgs\')">عرض الكل ←</span></h2>' +
         (d.recentRequests.length ? d.recentRequests.map(function (o) {
@@ -462,11 +481,17 @@
             esc(o.plan) + ' · ' + fmtDate(o.requestedAt) + '</span></span>' + statusChip(o.status) + '</div>';
         }).join('') : '<div class="empty">لا توجد طلبات بعد</div>') + '</div>';
 
-      html += '<div class="card"><h2>طلبات التواصل <span class="count">' + d.contacts.newCount + ' جديد · ' + d.contacts.total + ' إجمالاً</span></h2>' +
-        (d.contacts.recent.length ? d.contacts.recent.map(function (c) {
-          return '<div class="item link" onclick="go(\'contacts\')"><span><b>' + esc(c.company) + '</b> <span class="sub">· ' + esc(c.name) +
-            '</span></span><span>' + chip(c.status, CONTACT_STATUS[c.status] || c.status) + '</span></div>';
-        }).join('') : '<div class="empty">لم يصل أي طلب تواصل بعد</div>') + '</div></div>';
+      var contactsCard = function (title, ct, sector, emptyText, id) {
+        return '<div class="card"' + (id ? ' id="' + id + '"' : '') + '><h2>' + title + ' <span class="count">' + ct.newCount + ' جديد · ' + ct.total + ' إجمالاً</span></h2>' +
+          (ct.recent.length ? ct.recent.map(function (c) {
+            return '<div class="item link" onclick="contactSector=\'' + sector + '\';go(\'contacts\')"><span><b>' + esc(c.company) + '</b> <span class="sub">· ' + esc(c.name) +
+              '</span></span><span>' + chip(c.status, CONTACT_STATUS[c.status] || c.status) + '</span></div>';
+          }).join('') : '<div class="empty">' + emptyText + '</div>') + '</div>';
+      };
+      html += contactsCard('طلبات التواصل', sv.private ? sv.private.contacts : d.contacts, sv.private ? 'private' : '', 'لم يصل أي طلب تواصل بعد') + '</div>';
+      // مربع مستقل لطلبات التواصل من موقع الجمعيات ngo.kpi-central.com (قرار عبدالرحمن، TW4)
+      if (sv.nonprofit) html += '<div class="grid row3">' + contactsCard('طلبات تواصل الجمعيات', sv.nonprofit.contacts, 'nonprofit',
+        'لم يصل أي طلب من موقع الجمعيات بعد', 'np-contacts') + '</div>';
 
       main.innerHTML = html;
     }).catch(showError);
@@ -474,11 +499,11 @@
 
   function orgTable(list, compact) {
     if (!list.length) return '<div class="empty">لا توجد منشآت</div>';
-    return '<div class="table-wrap"><table><thead><tr><th>الرمز</th><th>المنشأة</th><th>الباقة</th><th>الحالة</th>' +
+    return '<div class="table-wrap"><table><thead><tr><th>الرمز</th><th>المنشأة</th><th>القطاع</th><th>الباقة</th><th>الحالة</th>' +
       (compact ? '' : '<th>الدفع</th>') + '<th>تاريخ الطلب</th><th>ينتهي في</th></tr></thead><tbody>' +
       list.map(function (o) {
         return '<tr class="link" onclick="go(\'org\',\'' + esc(o.id) + '\')"><td class="code">' + esc(o.id) + '</td><td><b>' + esc(o.name) +
-          '</b><div class="small">' + esc(o.owner) + (compact ? '' : ' · ' + esc(o.email)) + '</div></td><td>' + esc(o.plan) +
+          '</b><div class="small">' + esc(o.owner) + (compact ? '' : ' · ' + esc(o.email)) + '</div></td><td>' + sectorChip(o.sector) + '</td><td>' + esc(o.plan) +
           ' <span class="small">· ' + esc(o.interval) + '</span></td><td>' + statusChip(o.status) + '</td>' +
           (compact ? '' : '<td>' + esc(PAY_FIELD[o.paymentStatus] || o.paymentStatus || '—') + '</td>') +
           '<td class="num">' + fmtDate(o.requestedAt) + '</td><td class="num">' + fmtDate(o.accessUntil) +
@@ -487,7 +512,7 @@
   }
 
   /* =================================================================== المنشآت */
-  var orgFilter = { q: '', status: '', plan: '' };
+  var orgFilter = { q: '', status: '', plan: '', sector: '' };
   PAGES.orgs = function () {
     api('getOrganizations').then(function (d) {
       var statuses = ['trialing', 'active', 'trial_expired', 'expired', 'suspended', 'cancelled'];
@@ -498,7 +523,11 @@
         '<select id="f-status"><option value="">كل الحالات</option>' + statuses.map(function (s) {
           return '<option value="' + s + '"' + (orgFilter.status === s ? ' selected' : '') + '>' + STATUS[s] + ' (' + count(s) + ')</option>';
         }).join('') + '</select>' +
-        '<select id="f-plan"><option value="">كل الباقات</option>' + d.plans.map(function (p) {
+        '<select id="f-sector"><option value="">كل القطاعات</option>' + ['private', 'nonprofit'].map(function (k) {
+          var n = d.organizations.filter(function (o) { return o.sector === k; }).length;
+          return '<option value="' + k + '"' + (orgFilter.sector === k ? ' selected' : '') + '>' + (k === 'private' ? 'القطاع الخاص' : 'الجمعيات') + ' (' + n + ')</option>';
+        }).join('') + '</select>' +
+        '<select id="f-plan"><option value="">كل الباقات</option>' + d.plans.filter(function (p) { return !orgFilter.sector || p.sector === orgFilter.sector; }).map(function (p) {
           return '<option value="' + esc(p.code) + '"' + (orgFilter.plan === p.code ? ' selected' : '') + '>' + esc(p.name) + '</option>';
         }).join('') + '</select></div><div id="org-list"></div></div>';
       main.innerHTML = html;
@@ -507,6 +536,7 @@
         var q = orgFilter.q.toLowerCase();
         var list = d.organizations.filter(function (o) {
           return (!orgFilter.status || o.status === orgFilter.status) && (!orgFilter.plan || o.planCode === orgFilter.plan) &&
+            (!orgFilter.sector || o.sector === orgFilter.sector) &&
             (!q || [o.id, o.name, o.owner, o.email, o.phone].join(' ').toLowerCase().indexOf(q) >= 0);
         });
         document.getElementById('org-list').innerHTML = orgTable(list, false);
@@ -514,6 +544,7 @@
       document.getElementById('f-q').oninput = function (e) { orgFilter.q = e.target.value; draw(); };
       document.getElementById('f-status').onchange = function (e) { orgFilter.status = e.target.value; draw(); };
       document.getElementById('f-plan').onchange = function (e) { orgFilter.plan = e.target.value; draw(); };
+      document.getElementById('f-sector').onchange = function (e) { orgFilter.sector = e.target.value; orgFilter.plan = ''; PAGES.orgs(); };
       draw();
     }).catch(showError);
   };
@@ -557,6 +588,7 @@
     var u = o.usage;
     html += '<div class="grid row2 even">';
     html += '<div class="card"><h2>الاشتراك</h2><dl class="dl">' +
+      '<dt>القطاع</dt><dd>' + esc(SECTOR[o.sector] || o.sector || '—') + '</dd>' +
       '<dt>الباقة</dt><dd>' + esc(o.plan) + ' · ' + esc(o.interval) + '</dd>' +
       '<dt>الحالة</dt><dd>' + statusChip(o.status) + '</dd>' +
       '<dt>الصلاحية حتى</dt><dd>' + fmtDate(o.accessUntil) + (o.daysLeft != null ? ' <span class="sub">(' + daysText(o.daysLeft) + ')</span>' : '') + '</dd>' +
@@ -692,7 +724,7 @@
     var o = currentOrg;
     openForm({ title: 'تغيير الباقة', desc: 'يتغير حد الاستخدام فوراً. تاريخ الانتهاء لا يتغير.',
       fields: [
-        { name: 'planCode', label: 'الباقة', type: 'select', value: o.planCode, options: o.plans.map(function (p) { return [p.code, p.name]; }) },
+        { name: 'planCode', label: 'الباقة', type: 'select', value: o.planCode, options: o.plans.filter(function (p) { return !o.sector || p.sector === o.sector; }).map(function (p) { return [p.code, p.name]; }) },
         { name: 'interval', label: 'الفترة', type: 'select', value: o.intervalCode || 'monthly', options: [['monthly', 'شهري'], ['annual', 'سنوي']] },
         { name: 'agreedMonthlyPrice', label: 'سعر شهري متفق عليه (اختياري)', type: 'number', value: o.agreedMonthlyPrice == null ? '' : o.agreedMonthlyPrice, min: 0, step: 'any',
           hint: 'يُستخدم لباقة الأعمال المتخصصة أو لأي خصم. اتركه فارغاً لاعتماد سعر الباقة.' }
@@ -891,6 +923,11 @@
     main.innerHTML = html;
   }
   var NOTIFY_FIELD = { name: 'notify', label: 'إرسال بريد تأكيد للعميل', type: 'select', value: 'true', options: [['true', 'نعم'], ['false', 'لا']] };
+  // باقات قطاع المنشأة فقط (TW4)
+  function sectorPlans(plans, orgId) {
+    var o = (paymentsData.organizations || []).filter(function (x) { return x.id === orgId; })[0];
+    return (plans || []).filter(function (p) { return !o || !o.sector || p.sector === o.sector; });
+  }
   function payFields(interval, amount, reference, plans, planCode) {
     return (plans ? [{ name: 'planCode', label: 'الباقة', type: 'select', value: planCode || '', options: plans.map(function (p) { return [p.code, p.name]; }) }] : []).concat([
       { name: 'interval', label: 'الفترة', type: 'select', value: interval || 'monthly', options: [['monthly', 'شهري'], ['annual', 'سنوي']] },
@@ -907,7 +944,7 @@
     if (!orgs.length) { toast('لا توجد منشآت', true); return; }
     openForm({ title: 'تسجيل دفعة مستلمة', desc: 'يُفعَّل الاشتراك المدفوع أو يُجدَّد فوراً حسب الفترة المختارة.',
       fields: [{ name: 'orgId', label: 'المنشأة', type: 'select', value: orgs[0].id, options: orgs.map(function (o) { return [o.id, o.name + ' (' + o.id + ')']; }) }]
-        .concat(payFields(orgs[0].interval, null, '', paymentsData.plans, orgs[0].planCode)),
+        .concat(payFields(orgs[0].interval, null, '', sectorPlans(paymentsData.plans, orgs[0].id), orgs[0].planCode)),
       submit: 'تسجيل وتفعيل',
       onReady: function (form) {
         var set = function () {
@@ -919,7 +956,12 @@
         form.elements.amount.addEventListener('input', function () { form.elements.amount.dataset.touched = '1'; });
         form.elements.orgId.addEventListener('change', function () {
           var o = orgs.filter(function (x) { return x.id === form.elements.orgId.value; })[0];
-          if (o) { form.elements.interval.value = o.interval || 'monthly'; form.elements.planCode.value = o.planCode; }
+          if (o) {
+            form.elements.planCode.innerHTML = sectorPlans(paymentsData.plans, o.id).map(function (p) {
+              return '<option value="' + esc(p.code) + '">' + esc(p.name) + '</option>';
+            }).join('');
+            form.elements.interval.value = o.interval || 'monthly'; form.elements.planCode.value = o.planCode;
+          }
           set();
         });
         form.elements.interval.addEventListener('change', set);
@@ -930,7 +972,7 @@
   function payApprove(i) {
     var p = paymentsData.pending[i];
     openForm({ title: 'اعتماد دفعة — ' + p.orgName, desc: 'يُفعَّل الاشتراك المدفوع أو يُجدَّد فوراً.',
-      fields: payFields(p.interval, p.amount != null ? p.amount : p.expectedAmount, p.reference, paymentsData.plans, p.planCode || (paymentsData.organizations.filter(function (o) { return o.id === p.orgId; })[0] || {}).planCode), submit: 'اعتماد',
+      fields: payFields(p.interval, p.amount != null ? p.amount : p.expectedAmount, p.reference, sectorPlans(paymentsData.plans, p.orgId), p.planCode || (paymentsData.organizations.filter(function (o) { return o.id === p.orgId; })[0] || {}).planCode), submit: 'اعتماد',
       onSubmit: function (v) {
         v.decision = 'approve'; v.orgId = p.orgId; v.paymentId = p.id || '';
         return api('reviewPayment', v).then(function (d) { renderPayments(d); return 'اعتُمدت الدفعة'; });
@@ -949,22 +991,29 @@
 
   /* =================================================================== طلبات التواصل */
   var contactFilter = '';
+  var contactSector = '';
   var contactsList = [];
   PAGES.contacts = function () {
     api('getContacts').then(renderContacts).catch(showError);
   };
   function renderContacts(d) {
     contactsList = d.contacts;
-    var count = function (s) { return d.contacts.filter(function (c) { return c.status === s; }).length; };
+    var inSector = function (c) { return !contactSector || (c.sector || 'private') === contactSector; };
+    var count = function (s) { return d.contacts.filter(function (c) { return c.status === s && inSector(c); }).length; };
     var html = header('طلبات التواصل', d.contacts.length + ' طلب');
-    html += '<div class="tabs"><button class="' + (contactFilter === '' ? 'on' : '') + '" onclick="contactFilter=\'\';renderContacts({contacts:contactsList})">الكل (' + d.contacts.length + ')</button>' +
+    // المصدر (TW4): موقع القطاع الخاص أو موقع الجمعيات ngo.kpi-central.com
+    html += '<div class="tabs sector-tabs">' + [['', 'كل المواقع'], ['private', 'القطاع الخاص'], ['nonprofit', 'الجمعيات']].map(function (t) {
+      var n = d.contacts.filter(function (c) { return !t[0] || (c.sector || 'private') === t[0]; }).length;
+      return '<button class="' + (contactSector === t[0] ? 'on' : '') + '" onclick="contactSector=\'' + t[0] + '\';renderContacts({contacts:contactsList})">' + t[1] + ' (' + n + ')</button>';
+    }).join('') + '</div>';
+    html += '<div class="tabs"><button class="' + (contactFilter === '' ? 'on' : '') + '" onclick="contactFilter=\'\';renderContacts({contacts:contactsList})">الكل (' + d.contacts.filter(inSector).length + ')</button>' +
       Object.keys(CONTACT_STATUS).map(function (s) {
         return '<button class="' + (contactFilter === s ? 'on' : '') + '" onclick="contactFilter=\'' + s + '\';renderContacts({contacts:contactsList})">' + CONTACT_STATUS[s] + ' (' + count(s) + ')</button>';
       }).join('') + '</div>';
-    var list = d.contacts.filter(function (c) { return !contactFilter || c.status === contactFilter; });
+    var list = d.contacts.filter(function (c) { return (!contactFilter || c.status === contactFilter) && inSector(c); });
     html += '<div class="card">' + (list.length ? '<div class="table-wrap"><table><thead><tr><th>التاريخ</th><th>المنشأة</th><th>التواصل</th><th>الرسالة</th><th>الحالة</th><th></th></tr></thead><tbody>' +
       list.map(function (c) {
-        return '<tr><td class="num">' + fmtDateTime(c.at) + '</td><td><b>' + esc(c.company) + '</b><div class="small">' + esc(c.name) + '</div></td>' +
+        return '<tr><td class="num">' + fmtDateTime(c.at) + '</td><td><b>' + esc(c.company) + '</b>' + (c.sector === 'nonprofit' ? ' ' + chip('np', 'جمعية') : '') + '<div class="small">' + esc(c.name) + '</div></td>' +
           '<td><a href="mailto:' + esc(c.email) + '">' + esc(c.email) + '</a><div class="small num">' + esc(c.phone) + '</div></td>' +
           '<td style="max-width:280px">' + (esc(c.notes) || '—') + (c.adminNotes ? '<div class="small" style="margin-top:4px">📝 ' + esc(c.adminNotes) + '</div>' : '') +
           (c.reply ? '<div class="small" style="margin-top:4px">✉ أُرسل رد ' + fmtDateTime(c.repliedAt) + ': ' + esc(c.reply) + '</div>' : '') + '</td>' +
@@ -1071,8 +1120,12 @@
     var html = header('الإعدادات', '', '<button class="btn primary" onclick="saveSettings()">حفظ التغييرات</button>');
     html += '<div class="card" style="margin-bottom:16px"><h2>الباقات</h2><div class="table-wrap"><table class="settings-table"><thead><tr>' +
       '<th>الباقة</th><th>السعر الشهري</th><th>السعر السنوي</th><th>حد مدخلي البيانات</th><th>حد المجالات الجديدة</th><th>ملاحظات</th></tr></thead><tbody>' +
-      d.plans.map(function (p) {
-        return '<tr>' + cell(p, 'name', 'text') + cell(p, 'monthly') + cell(p, 'annual') + cell(p, 'dataEntryLimit') + cell(p, 'customDomainLimit') + cell(p, 'notes', 'text') + '</tr>';
+      // مجمّعة حسب القطاع (TW4)؛ باقات الجمعيات np_* تُعدَّل هنا كذلك
+      [['private', 'القطاع الخاص'], ['nonprofit', 'الجمعيات']].map(function (g) {
+        var rows = d.plans.filter(function (p) { return (p.sector || 'private') === g[0]; });
+        return rows.length ? '<tr class="sector-head"><th colspan="6" style="text-align:right;background:#f6f4ef">' + g[1] + '</th></tr>' + rows.map(function (p) {
+          return '<tr>' + cell(p, 'name', 'text') + cell(p, 'monthly') + cell(p, 'annual') + cell(p, 'dataEntryLimit') + cell(p, 'customDomainLimit') + cell(p, 'notes', 'text') + '</tr>';
+        }).join('') : '';
       }).join('') + '</tbody></table></div>' +
       '<div class="note">الحقل الفارغ يعني: سعر مخصص، أو حد مفتوح. الأسعار تُستخدم في حساب الإيراد واقتراح مبلغ الدفعة. الحدود تُستخدم في عرض الاستخدام فقط، ولا تمنع العميل من تجاوزها حالياً. تعديل الأسعار هنا لا يغيّر الأسعار المعروضة في الموقع.</div></div>';
     var bank = d.bank || {};
