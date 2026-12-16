@@ -131,7 +131,8 @@
   var CTX = (function () {
     var org = sessionStorage.getItem('kpiOrgId');
     if (!loadSession() || !org) { toLogin(); return null; }
-    return { orgId: org, role: sessionStorage.getItem('kpiUserRole') || '', domainCode: sessionStorage.getItem('kpiDomainCode') || '',
+    return { orgId: org, role: sessionStorage.getItem('kpiUserRole') || '',
+             domainCode: sessionStorage.getItem('kpiDomainCodeDb') || sessionStorage.getItem('kpiDomainCode') || '',
              email: (loadSession() || {}).email || '' };
   })();
 
@@ -168,6 +169,69 @@
   var get = function (path) { return req('GET', '/rest/v1/' + path); };
   var rpc = function (name, body) { return req('POST', '/rest/v1/rpc/' + name, body); };
   var eq = encodeURIComponent;
+
+  // ===== نسخة الجمعيات (TN3) =====
+  // منشأة الجمعية: مجالاتها N تُعرض بشاشات مجالها الأب (domains.family، TN1). فيرى كود الأداة رمز الأب (N04 ← D04)
+  // عند التحميل، ويعود رمز N عند كل حفظ. ومجال N بلا أب (المستفيدون، التطوع) لا يُعرض حتى تُبنى شاشاته (المرحلة 4).
+  // القطاع الخاص لا يمر بهذه الطبقة: السلوك هو نفسه حرفياً.
+  var NP = { on: false, toL: {}, fromL: {}, hidden: {} };
+  function npSetup(org, domains) {
+    NP = { on: org.sector === 'nonprofit', toL: {}, fromL: {}, hidden: {} };
+    window.KPI_SECTOR = NP.on ? 'nonprofit' : 'private';
+    if (!NP.on) return;
+    npWordsStart();
+    domains.forEach(function (d) {
+      if (!/^N/.test(d.code)) return;
+      if (d.family) { NP.toL[d.code] = d.family; NP.fromL[d.family] = d.code; } else NP.hidden[d.code] = true;
+    });
+  }
+  // المصطلحات (TN4): للجمعية «الجمعية» بدل «الشركة/المنشأة» في نصوص الواجهة الظاهرة والعناوين الإرشادية فقط (لا في
+  // حقول الإدخال ولا القيم)، بالكلمات المعرّفة والمضافة وحدها كي لا يُمس اسم كتبه المستخدم. القطاع الخاص كما هو.
+  var NP_WORDS = [[/للمنشأة/g, 'للجمعية'], [/المنشأة/g, 'الجمعية'], [/منشأتك/g, 'جمعيتك'], [/منشأتكم/g, 'جمعيتكم'], [/المنشآت/g, 'الجمعيات'],
+    [/الشركة/g, 'الجمعية'], [/للشركة/g, 'للجمعية'], [/شركتك/g, 'جمعيتك'], [/شركتكم/g, 'جمعيتكم']];
+  var npWordsOn = false;
+  function npWord(t) { NP_WORDS.forEach(function (w) { t = t.replace(w[0], w[1]); }); return t; }
+  function npWordsIn(root) {
+    if (!root) return;
+    var walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT), n;
+    while ((n = walker.nextNode())) {
+      var tag = n.parentElement && n.parentElement.tagName;
+      if (tag === 'SCRIPT' || tag === 'STYLE' || tag === 'TEXTAREA') continue;
+      if (/شرك|منشأ|منشآ/.test(n.nodeValue)) { var v = npWord(n.nodeValue); if (v !== n.nodeValue) n.nodeValue = v; }
+    }
+    if (root.querySelectorAll) root.querySelectorAll('[placeholder]').forEach(function (e) {
+      if (/شرك|منشأ/.test(e.placeholder)) e.placeholder = npWord(e.placeholder);
+    });
+  }
+  function npWordsStart() {
+    if (npWordsOn) return;
+    npWordsOn = true;
+    var go = function () {
+      npWordsIn(document.body);
+      new MutationObserver(function (list) {
+        list.forEach(function (m) {
+          if (m.type === 'characterData') { if (/شرك|منشأ|منشآ/.test(m.target.nodeValue)) { var v = npWord(m.target.nodeValue); if (v !== m.target.nodeValue) m.target.nodeValue = v; } }
+          else m.addedNodes.forEach(function (a) { if (a.nodeType === 1) npWordsIn(a); else if (a.nodeType === 3 && /شرك|منشأ|منشآ/.test(a.nodeValue)) a.nodeValue = npWord(a.nodeValue); });
+        });
+      }).observe(document.body, { childList: true, subtree: true, characterData: true });
+    };
+    if (document.body) go(); else document.addEventListener('DOMContentLoaded', go, { once: true });
+  }
+  // رمز المجال كما تراه الأداة، ورمزه في القاعدة.
+  function npLc(code) { return NP.on && NP.toL[code] || code; }
+  function npRc(code) { return NP.on && NP.fromL[code] || code; }
+  // المؤشر المخصص يحمل رمز مجاله (N04_C… ← D04_C…)؛ وبقية المؤشرات برموزها نفسها.
+  function npLi(domain, ind) { var l = npLc(domain); return l !== domain && String(ind).indexOf(domain + '_') === 0 ? l + String(ind).slice(domain.length) : ind; }
+  function npRi(legacyDomain, ind) { var r = npRc(legacyDomain); return r !== legacyDomain && String(ind).indexOf(legacyDomain + '_') === 0 ? r + String(ind).slice(legacyDomain.length) : ind; }
+  function npHidden(code) { return NP.on && !!NP.hidden[code]; }
+  // صف عضوية أو عضو بالرموز كما تراها الأداة (المجال، ومجالات المسؤول الأعلى).
+  function lMember(m) {
+    if (!NP.on || !m) return m;
+    var x = Object.assign({}, m);
+    if (x.domain_code) x.domain_code = npLc(x.domain_code);
+    if (Array.isArray(x.domain_codes)) x.domain_codes = x.domain_codes.filter(function (c) { return !npHidden(c); }).map(npLc);
+    return x;
+  }
 
   // ===== الكتاب الافتراضي =====
   // كل ورقة: مصفوفة صفوف (الأول عناوين) بواجهة Sheet المستخدمة في Code.js.
@@ -273,8 +337,8 @@
     }
     var o = eq(CTX.orgId);
     var res = await Promise.all([
-      get('organizations?select=id,name,logo_path&id=eq.' + o),
-      get('domains?select=code,name,enabled,responsible_email,access_state,display_order,description,created_at,updated_at&org_id=eq.' + o + '&deleted_at=is.null&order=display_order,code'),
+      get('organizations?select=id,name,logo_path,sector&id=eq.' + o),
+      get('domains?select=code,name,enabled,responsible_email,access_state,display_order,description,created_at,updated_at,family&org_id=eq.' + o + '&deleted_at=is.null&order=display_order,code'),
       get('memberships?select=role,domain_code,name&org_id=eq.' + o + '&deleted_at=is.null'),
       get('org_preferences?select=preferences,rotation_seconds&org_id=eq.' + o),
       get('indicators?select=domain_code,indicator_code,name,enabled,sort_order,target,unit,display_shape,settings,updated_at&org_id=eq.' + o + '&deleted_at=is.null&order=domain_code,sort_order,indicator_code'),
@@ -289,6 +353,19 @@
     if (PREVIEW && !res[0].length) { toLogin(); throw new Error('انتهت المعاينة.'); }
     if (PREVIEW) previewBanner(res[0][0] || {});
     var org = res[0][0] || {}, domains = res[1], members = res[2], prefs = (res[3][0] || {}).preferences || {};
+    npSetup(org, domains);
+    var rawEmails = res[9] || [];
+    if (NP.on) {
+      // TN3: رموز الأداة، وبلا المجالات التي لم تُبنَ شاشاتها بعد.
+      domains = domains.filter(function (d) { return !npHidden(d.code); }).map(function (d) { return Object.assign({}, d, { code: npLc(d.code) }); });
+      members = members.filter(function (m) { return !npHidden(m.domain_code); }).map(lMember);
+      res[9] = (res[9] || []).filter(function (m) { return !npHidden(m.domain_code); }).map(lMember);
+      res[4] = res[4].filter(function (i) { return !npHidden(i.domain_code); })
+        .map(function (i) { return Object.assign({}, i, { domain_code: npLc(i.domain_code), indicator_code: npLi(i.domain_code, i.indicator_code) }); });
+      res[5] = res[5].filter(function (v) { return !npHidden(v.domain_code); })
+        .map(function (v) { return Object.assign({}, v, { domain_code: npLc(v.domain_code), indicator_code: npLi(v.domain_code, v.indicator_code) }); });
+      res[6] = res[6].filter(function (r) { return !npHidden(r.domain_code); }).map(function (r) { return Object.assign({}, r, { domain_code: npLc(r.domain_code) }); });
+    }
     setOrgLogo(org.logo_path ? logoUrl(org.logo_path) : '');
     state.prefs = res[3][0] || null;
     // هامش السماح الافتراضي (إعدادات النظام) يسري على كل مؤشر لم يُحدَّد له هامش خاص.
@@ -297,6 +374,7 @@
     // org_members: الأدمن يرى كل الأعضاء ببريدهم وجوالهم، وغيره نفسه فقط؛ فأسماء البقية من memberships.
     var emails = res[9] || [];
     state.members = emails;
+    state.rawMembers = rawEmails;
     // اسم المستخدم في عنوان «لوحة المسؤول الأعلى - الاسم» (T88).
     var meRow = emails.filter(function (m) { return String(m.email || '').toLowerCase() === String(CTX.email || '').toLowerCase(); })[0];
     window.KPI_USER_NAME = meRow && meRow.name ? String(meRow.name) : '';
@@ -320,6 +398,8 @@
       'كود المجال', 'المجال', 'التفعيل', 'اسم المسؤول', 'البريد الإلكتروني', 'رقم الجوال']];
     var core = domains.filter(function (d) { return d.code.length === 3; });
     var custom = domains.filter(function (d) { return d.code.length === 4; });
+    // TN3: حفظ إعدادات الشركة يشترط المجالات الأساسية الـ11؛ وللجمعية عدد مجالاتها المعروضة (validatePayload_ أدناه).
+    window.__kpiNpDomainCount = NP.on ? core.length : 0;
     var emailOf = function (role, d) { return (emails.filter(function (m) { return m.role === role && (!d || m.domain_code === d); })[0] || {}).email || ''; };
     var admin = byRole('admin'), senior = byRole('senior');
     // الاسم الفارغ يُعرض بالبريد: نموذج الإعدادات المخفي في الأداة الحالية يشترط الاسم (T20).
@@ -449,12 +529,12 @@
       var keys = periods[p];
       if (keys.length === 1) {
         var code = keys[0].split('|')[1], cur = state.values[domain + '|' + keys[0]];
-        if (now[keys[0]] !== undefined) await rpc('save_indicator_value', { p_indicator_code: code, p_period: p, p_data: wrap(now[keys[0]]),
+        if (now[keys[0]] !== undefined) await rpc('save_indicator_value', { p_indicator_code: npRi(domain, code), p_period: p, p_data: wrap(now[keys[0]]),
           p_expected_revision: cur ? cur.revision : null, p_org_id: CTX.orgId });
-        else if (cur) await rpc('delete_indicator_value', { p_indicator_code: code, p_period: p, p_expected_revision: cur.revision, p_org_id: CTX.orgId });
+        else if (cur) await rpc('delete_indicator_value', { p_indicator_code: npRi(domain, code), p_period: p, p_expected_revision: cur.revision, p_org_id: CTX.orgId });
       } else {
         var all = {};
-        Object.keys(now).forEach(function (k) { if (k.split('|')[0] === p) all[k.split('|')[1]] = wrap(now[k]); });
+        Object.keys(now).forEach(function (k) { if (k.split('|')[0] === p) all[npRi(domain, k.split('|')[1])] = wrap(now[k]); });
         await rpc('save_domain_period', { p_period: p, p_values: all, p_org_id: CTX.orgId });
       }
     }
@@ -475,7 +555,7 @@
     var codes = Object.keys(changes);
     for (var i = 0; i < codes.length; i++) {
       var c = changes[codes[i]];
-      if (!c.email && (c.oldEmail || memberOf('manager', codes[i]))) await orgMember({ action: 'remove', role: 'manager', domain_code: codes[i] });
+      if (!c.email && (c.oldEmail || memberOf('manager', codes[i]))) await orgMember({ action: 'remove', role: 'manager', domain_code: npRc(codes[i]) });
     }
     for (var j = 0; j < codes.length; j++) {
       var x = changes[codes[j]];
@@ -483,8 +563,13 @@
       var cur = memberOf('manager', codes[j]);
       // الاسم المعروض بالبريد (لأن الاسم فارغ) لا يُحفظ اسماً.
       var name = x.name === x.email && cur && String(cur.email || '').toLowerCase() === x.email ? (cur.name || x.name) : x.name;
-      await orgMember({ action: 'assign', role: 'manager', domain_code: codes[j], email: x.email, name: name, phone: x.phone || null });
+      await orgMember({ action: 'assign', role: 'manager', domain_code: npRc(codes[j]), email: x.email, name: name, phone: x.phone || null });
     }
+  }
+  // مجالات المسؤول الأعلى التي لا تعرضها الأداة بعد (TN3) تبقى في صلاحيته كما هي.
+  function seniorHidden(cur) {
+    var raw = cur && (state.rawMembers || []).filter(function (m) { return m.id === cur.id; })[0];
+    return raw && Array.isArray(raw.domain_codes) ? raw.domain_codes.filter(npHidden) : [];
   }
   async function saveSeniors(list) {
     var seen = {}, wanted = [];
@@ -505,7 +590,8 @@
       var w = wanted[j], cur = memberOf('senior', null, w.email);
       var curCodes = cur && cur.domain_codes ? cur.domain_codes.slice().sort().join(',') : null;
       if (cur && cell(cur.name) === w.name && cell(cur.title) === w.title && curCodes === (w.domains ? w.domains.join(',') : null)) continue;
-      await orgMember({ action: 'assign', role: 'senior', email: w.email, name: w.name, title: w.title || null, domain_codes: w.domains });
+      await orgMember({ action: 'assign', role: 'senior', email: w.email, name: w.name, title: w.title || null,
+        domain_codes: w.domains && NP.on ? w.domains.map(npRc).concat(seniorHidden(cur)) : w.domains });
     }
   }
   // CustomDomains: مجال جديد (createCustomDomainLocal)، وحالته وترتيبه، ومديره.
@@ -585,7 +671,7 @@
         await req('PATCH', '/rest/v1/memberships?id=eq.' + eq(me.id), { name: adminName === String(me.email) ? me.name : adminName }, { Prefer: 'return=minimal' });
       }
       for (var dcode in domPatch) {
-        await req('PATCH', '/rest/v1/domains?org_id=eq.' + eq(CTX.orgId) + '&code=eq.' + eq(dcode), domPatch[dcode], { Prefer: 'return=minimal' });
+        await req('PATCH', '/rest/v1/domains?org_id=eq.' + eq(CTX.orgId) + '&code=eq.' + eq(npRc(dcode)), domPatch[dcode], { Prefer: 'return=minimal' });
       }
       await saveManagers(mgrChanged);
       if (seniorList || seniorTop) {
@@ -680,13 +766,13 @@
           sort_order: Number(r.order) || (state.indicators[key] || {}).sort_order || 0, settings: settingsObj };
         if (CTX.role === 'manager') {
           // «مدير المجال يحدد المستهدفات» (targetOwner): المستهدف وهامش السماح فقط، عبر دالة القاعدة (T26).
-          await rpc('save_indicator_targets', { p_org_id: CTX.orgId, p_domain: r.domainCode, p_indicator: r.indicatorCode,
+          await rpc('save_indicator_targets', { p_org_id: CTX.orgId, p_domain: npRc(r.domainCode), p_indicator: npRi(r.domainCode, r.indicatorCode),
             p_target: row.target, p_settings: settingsObj });
         } else if (state.indicators[key]) {
-          await req('PATCH', '/rest/v1/indicators?org_id=eq.' + eq(CTX.orgId) + '&domain_code=eq.' + eq(r.domainCode) +
-            '&indicator_code=eq.' + eq(r.indicatorCode), row, { Prefer: 'return=minimal' });
+          await req('PATCH', '/rest/v1/indicators?org_id=eq.' + eq(CTX.orgId) + '&domain_code=eq.' + eq(npRc(r.domainCode)) +
+            '&indicator_code=eq.' + eq(npRi(r.domainCode, r.indicatorCode)), row, { Prefer: 'return=minimal' });
         } else {
-          await req('POST', '/rest/v1/indicators', Object.assign({ org_id: CTX.orgId, domain_code: r.domainCode, indicator_code: r.indicatorCode }, row),
+          await req('POST', '/rest/v1/indicators', Object.assign({ org_id: CTX.orgId, domain_code: npRc(r.domainCode), indicator_code: npRi(r.domainCode, r.indicatorCode) }, row),
             { Prefer: 'return=minimal' });
         }
       }
@@ -698,7 +784,7 @@
       var rs = objects(book._s.EntryRosters).filter(function (r) { return was[r.domainCode + '|' + r.groupCode] !== r.itemsJSON; });
       for (var j = 0; j < rs.length; j++) {
         await req('POST', '/rest/v1/entry_rosters?on_conflict=org_id,domain_code,roster_key',
-          { org_id: CTX.orgId, domain_code: rs[j].domainCode, roster_key: rs[j].groupCode, items: JSON.parse(rs[j].itemsJSON || '[]') },
+          { org_id: CTX.orgId, domain_code: npRc(rs[j].domainCode), roster_key: rs[j].groupCode, items: JSON.parse(rs[j].itemsJSON || '[]') },
           { Prefer: 'resolution=merge-duplicates,return=minimal' });
       }
     }
@@ -773,7 +859,7 @@
     .map(function (n) { return services[n] || unsupported(n); }));
   // الجلسة من Supabase بدل جلسة Apps Script؛ وتبقى طبقة الصلاحيات في Code.js (authAuthorize_) تعمل كما هي.
   window.__kpiSession = function () {
-    return { role: CTX.role, domainCode: CTX.domainCode, tenantId: CTX.orgId, email: CTX.email };
+    return { role: CTX.role, domainCode: npLc(CTX.domainCode), tenantId: CTX.orgId, email: CTX.email };
   };
   L('authSession_ = function () { return window.__kpiSession(); };');
   L('getDashboardSpreadsheetId_ = function () { return "SUPABASE"; };');
@@ -797,6 +883,14 @@
     '  return r;' +
     '};' +
     '})();');
+
+  // TN3: للجمعية فقط، يقبل التحقق عدد مجالاتها الأساسية بدل الـ11 (القطاع الخاص كما هو: __kpiNpDomainCount = 0).
+  L('(function () { var v = validatePayload_; validatePayload_ = function (p) {' +
+    '  var n = window.__kpiNpDomainCount;' +
+    '  if (n && p && Array.isArray(p.domains) && p.domains.length === n && n < APP_CONFIG.DOMAIN_COUNT)' +
+    '    return v(Object.assign({}, p, { domains: p.domains.concat(new Array(APP_CONFIG.DOMAIN_COUNT - n).fill({})) }));' +
+    '  return v(p);' +
+    '}; })();');
 
   // ===== تنفيذ دالة =====
   var queue = Promise.resolve();
@@ -908,7 +1002,7 @@
       return displayState(null);
     },
     sendDomainReminder: async function (code, period) {
-      return req('POST', '/functions/v1/reminder-send', { org_id: CTX.orgId, domain_code: String(code || ''), period: String(period || '') });
+      return req('POST', '/functions/v1/reminder-send', { org_id: CTX.orgId, domain_code: npRc(String(code || '')), period: String(period || '') });
     },
     // حدود الباقة من القاعدة (T27)؛ والمنع نفسه في القاعدة لكل طلب.
     getPlanUsage: async function () {

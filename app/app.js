@@ -119,6 +119,14 @@
     box.textContent = '';
     $('home-email').textContent = s.email || '';
     var rows = Array.isArray(r.body) ? r.body : [];
+    // نسخة الجمعيات (TN3): مدير مجال N يفتح شاشة مجاله الأب (domains.family)؛ والمجال بلا أب لم تُبنَ شاشته بعد.
+    var family = {};
+    var npRows = rows.filter(function (m) { return m.role === 'manager' && /^N/.test(m.domain_code || ''); });
+    for (var ni = 0; ni < npRows.length; ni++) {
+      var fr = await call('/rest/v1/domains?select=family&org_id=eq.' + encodeURIComponent(npRows[ni].org_id) +
+        '&code=eq.' + encodeURIComponent(npRows[ni].domain_code), { token: s.access_token, method: 'GET' });
+      family[npRows[ni].org_id + '|' + npRows[ni].domain_code] = Array.isArray(fr.body) && fr.body[0] ? fr.body[0].family || '' : '';
+    }
     if (!rows.length) {
       var p = document.createElement('p');
       p.className = 'msg';
@@ -146,17 +154,21 @@
       var TOOL = { D01: 'hr-preview', D02: 'ad-entry', D03: 'proc-entry', D04: 'fin-entry', D05: 'it-entry', D06: 'pm-entry',
         D07: 'bd-entry', D08: 'legal-entry', D09: 'strategy-entry', D10: 'warehouse-entry', D12: 'risk-entry' };
       if (/^D\d{3}$/.test(m.domain_code || '')) TOOL[m.domain_code] = 'custom-entry';
+      var fam = family[m.org_id + '|' + m.domain_code];
+      if (fam && TOOL[fam]) TOOL[m.domain_code] = TOOL[fam];
       if (!m.locked && (m.role === 'admin' || m.role === 'senior' || (m.role === 'manager' && TOOL[m.domain_code]))) {
         var open = document.createElement('a');
         open.className = 'open-tool';
         open.href = m.role !== 'manager' ? 'tool.html'
-          : 'tool.html?page=' + TOOL[m.domain_code] + '&domain=' + m.domain_code;
+          : 'tool.html?page=' + TOOL[m.domain_code] + '&domain=' + (fam || m.domain_code);
         open.textContent = m.role === 'admin' ? 'فتح الأداة' : m.role === 'senior' ? 'فتح لوحة الأداء' : 'فتح شاشة المجال';
         open.addEventListener('click', function () {
           sessionStorage.clear();
           sessionStorage.setItem('kpiOrgId', m.org_id);
           sessionStorage.setItem('kpiUserRole', m.role);
-          sessionStorage.setItem('kpiDomainCode', m.domain_code || '');
+          // الصفحة تقارن رمز المجال برمز شاشتها، فترى رمز المجال الأب؛ ورمزه في القاعدة لطبقة البيانات (TN3).
+          sessionStorage.setItem('kpiDomainCode', fam || m.domain_code || '');
+          if (fam) sessionStorage.setItem('kpiDomainCodeDb', m.domain_code);
           // يُمرَّر آخر معامل في كل استدعاء كما في Apps Script؛ الجلسة الفعلية من Supabase.
           sessionStorage.setItem('kpiSessionToken', 'supabase');
         });
@@ -165,7 +177,8 @@
       } else if (!m.locked) {
         var soon = document.createElement('div');
         soon.className = 'hint';
-        soon.textContent = 'شاشات هذه الصلاحية تُتاح في مرحلة لاحقة من النقل.';
+        soon.textContent = m.role === 'manager' && /^N/.test(m.domain_code || '') ? 'شاشة هذا المجال قيد الإعداد، وتُتاح قريباً.'
+          : 'شاشات هذه الصلاحية تُتاح في مرحلة لاحقة من النقل.';
         d.appendChild(soon);
       }
       box.appendChild(d);
