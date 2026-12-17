@@ -12,14 +12,15 @@
   var MONTH_RE = new RegExp('(' + MONTHS + ')\\s*\\d{4}|\\b\\d{4}-\\d{2}\\b', 'i');
 
   var CSS =
-    // زر عائم ثابت أسفل يمين الشاشة (كأزرار التواصل المباشر)، بالأيقونة والتسمية معاً دائماً (T87).
+    // زر عائم أسفل يمين الشاشة: دائرة بأيقونة موظف دعم بسماعة، والتسمية تظهر عند المرور أو التركيز فقط لئلا يغطي المحتوى (TP2).
     '.sup-fab{position:fixed;right:24px;bottom:24px;z-index:15000;display:flex;align-items:center;gap:0;height:56px;min-width:56px;padding:0;' +
     'border:0;border-radius:28px;background:linear-gradient(135deg,#13a8ab,#1f4f7c);color:#fff;font:inherit;font-size:14px;font-weight:700;' +
     'cursor:pointer;box-shadow:0 8px 22px rgba(16,36,58,.32);direction:rtl;overflow:hidden;transition:box-shadow .2s,transform .2s}' +
     '.sup-fab:hover,.sup-fab:focus-visible{box-shadow:0 10px 28px rgba(16,36,58,.42);transform:translateY(-2px)}' +
     '.sup-fab:focus-visible{outline:3px solid #91d9da;outline-offset:2px}' +
-    '.sup-fab svg{flex:none;width:56px;height:28px}' +
-    '.sup-fab span{white-space:nowrap;direction:rtl;padding-left:20px}' +
+    '.sup-fab svg{flex:none;width:56px;height:56px}' +
+    '.sup-fab span{white-space:nowrap;direction:rtl;max-width:0;opacity:0;padding-left:0;transition:max-width .25s,opacity .2s,padding .25s}' +
+    '.sup-fab:hover span,.sup-fab:focus-visible span{max-width:160px;opacity:1;padding-left:20px}' +
     'body.exec-present .sup-fab{display:none}@media print{.sup-fab{display:none}}' +
     '.sup-overlay{position:fixed;inset:0;z-index:20000;display:grid;place-items:center;background:rgba(19,39,63,.45);backdrop-filter:blur(3px);padding:18px}' +
     '.sup-overlay[hidden]{display:none}' +
@@ -217,9 +218,14 @@
     if (!document.querySelector('.app-header') || document.getElementById('supportButton')) return;
     build();
     var icon = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
-    icon.setAttribute('viewBox', '0 0 24 24'); icon.setAttribute('aria-hidden', 'true');
-    icon.innerHTML = '<path fill="currentColor" d="M12 3C6.5 3 2 6.6 2 11c0 2.4 1.3 4.5 3.4 6L4.6 21l4.3-2.3c1 .2 2 .3 3.1.3 5.5 0 10-3.6 10-8s-4.5-8-10-8z" opacity=".95"/>' +
-      '<text x="12" y="15" text-anchor="middle" font-size="10" font-weight="700" font-family="Arial,sans-serif" fill="#1f4f7c">?</text>';
+    icon.setAttribute('viewBox', '0 0 56 56'); icon.setAttribute('aria-hidden', 'true');
+    // موظف دعم بسماعة رأس ولاقط صوت.
+    icon.innerHTML = '<circle cx="28" cy="24" r="8.5" fill="#fff"/>' +
+      '<path d="M14 44c0-7.7 6.3-12.5 14-12.5S42 36.3 42 44z" fill="#fff"/>' +
+      '<path d="M17.5 25v-2a10.5 10.5 0 0 1 21 0v2" fill="none" stroke="#ffc94a" stroke-width="2.6" stroke-linecap="round"/>' +
+      '<rect x="15" y="21.5" width="5" height="8" rx="2.4" fill="#ffc94a"/><rect x="36" y="21.5" width="5" height="8" rx="2.4" fill="#ffc94a"/>' +
+      '<path d="M38.5 29.5c0 3.6-3 5.4-7.5 5.4" fill="none" stroke="#ffc94a" stroke-width="2" stroke-linecap="round"/>' +
+      '<circle cx="30.6" cy="34.9" r="1.9" fill="#ffc94a"/>';
     var btn = el('button', { type: 'button', class: 'sup-fab', id: 'supportButton', 'aria-label': 'الدعم الفني',
       title: 'الدعم الفني: أرسل مشكلة أو سؤالاً أو اقتراحاً إلى فريق KPI Central' }, [el('span', { text: 'الدعم الفني' })]);
     btn.insertBefore(icon, btn.firstChild);
