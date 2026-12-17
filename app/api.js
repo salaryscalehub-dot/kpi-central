@@ -452,6 +452,8 @@
     var custom = domains.filter(function (d) { return d.code.length === 4; });
     // TN3: حفظ إعدادات الشركة يشترط المجالات الأساسية الـ11؛ وللجمعية عدد مجالاتها المعروضة (validatePayload_ أدناه).
     window.__kpiNpDomainCount = NP.on ? core.length : 0;
+    // وصفحة إعدادات النظام تشترط العدد نفسه (CompanySettings.html: window.KPI_DOMAIN_COUNT || 11).
+    if (NP.on) window.KPI_DOMAIN_COUNT = core.length;
     var emailOf = function (role, d) { return (emails.filter(function (m) { return m.role === role && (!d || m.domain_code === d); })[0] || {}).email || ''; };
     var admin = byRole('admin'), senior = byRole('senior');
     // الاسم الفارغ يُعرض بالبريد: نموذج الإعدادات المخفي في الأداة الحالية يشترط الاسم (T20).

@@ -6,7 +6,7 @@
 <meta name="robots" content="noindex, nofollow">
 <script src="config.js"></script>
 <script src="legacy/server.js?v=8ecf8470f1"></script>
-<script src="api.js?v=f63a6031ad"></script>
+<script src="api.js?v=2e5f480851"></script>
 <script src="support.js?v=3bd9f0a0bf" defer></script>
   <base target="_top">
 <script>
@@ -6904,7 +6904,7 @@ body.exec-present .dashboard-surface .hrd-footer{display:flex!important;margin-t
         !data ||
         !data.company ||
         !Array.isArray(data.domains) ||
-        data.domains.length !== 11 ||
+        data.domains.length !== (window.KPI_DOMAIN_COUNT || 11) ||
         typeof data.revision !== 'string' ||
         !data.revision
       ) {
@@ -7214,10 +7214,10 @@ body.exec-present .dashboard-surface .hrd-footer{display:flex!important;margin-t
  function save(){if(saving)return;const state=uiState();if(!state.companyName){status('أدخل اسم الشركة قبل الحفظ.','error');$('asCompanyName').focus();return;}if(!Number.isFinite(state.defaultTolerance)||state.defaultTolerance<0||state.defaultTolerance>100){status('هامش السماح يجب أن يكون بين 0 و100.','error');return;}for(let i=0;i<rows.length;i++){if(!rows[i].subject||!rows[i].body){status('أكمل موضوع الرسالة ونصها في جميع التذكيرات.','error');return;}}saving=true;$('asSave').disabled=true;$('asCancel').disabled=true;if(window.App)window.App.state.saving=true;status('جار حفظ الإعدادات...');const payload = copy(companyData);
 
 payload.domains = Array.isArray(payload.domains)
-  ? payload.domains.slice(0, 11)
+  ? payload.domains.slice(0, window.KPI_DOMAIN_COUNT || 11)
   : [];
 
-if (payload.domains.length !== 11) {
+if (payload.domains.length !== (window.KPI_DOMAIN_COUNT || 11)) {
   saving = false;
   $('asSave').disabled = false;
   $('asCancel').disabled = false;
