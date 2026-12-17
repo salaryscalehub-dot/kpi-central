@@ -5639,6 +5639,99 @@ function projectsSpecs_() {
         ['invoiced', 'المبالغ المفوترة المتراكمة / ريال'],
         ['collected', 'المبالغ المحصلة المتراكمة / ريال']
       ]
+    },
+
+    // مخاطر المشاريع (بطلب عبدالرحمن، 17 ديسمبر): لكل خطر مشروعه من بطاقة حالة المشاريع، واسمه، ومستوى خطورته.
+    // قائمة مستقلة لكل شهر، وتُنقل مخاطر الشهر السابق إلى الشهر الجديد عند فتح الإدخال.
+    {
+      indicatorCode: 'PM06',
+      name: 'مخاطر المشاريع',
+      type: 'إحصائية',
+
+      definition:
+        'المخاطر القائمة في كل مشروع ومستوى خطورتها.',
+
+      purpose:
+        'رصد المخاطر التي قد تؤثر في تنفيذ المشاريع ومتابعتها شهرياً.',
+
+      requiredData:
+        'المشروع (من بطاقة حالة المشاريع)، اسم الخطر، مستوى الخطورة: منخفض / متوسط / عالٍ.',
+
+      formula:
+        'قائمة مدخلة مباشرة؛ تُنقل مخاطر الشهر السابق إلى الشهر الجديد لتُعدَّل.',
+
+      unit: 'خطر',
+
+      measurementBasis:
+        'المخاطر القائمة بنهاية شهر القياس.',
+
+      performanceDirection: 'none',
+
+      displayShape: 'table',
+      shapes: ['table'],
+      fields: [],
+
+      listConfig: {
+        property: 'risks',
+        maxRows: 100,
+
+        fields: [
+          {
+            key: 'projectId',
+            label: 'المشروع',
+            type: 'select',
+            projectSelect: true,
+            options: [['', 'اختر المشروع']]
+          },
+          {
+            key: 'name',
+            label: 'اسم الخطر',
+            type: 'text'
+          },
+          {
+            key: 'severity',
+            label: 'مستوى الخطورة',
+            type: 'select',
+            options: [
+              ['', 'اختر المستوى'],
+              ['low', 'منخفض'],
+              ['medium', 'متوسط'],
+              ['high', 'عالٍ']
+            ]
+          }
+        ]
+      }
+    },
+
+    // المشاريع المتعثرة (بطلب عبدالرحمن، 17 ديسمبر): تُقرأ من بطاقة حالة المشاريع (الحالة «متعثر»)، بلا إدخال.
+    {
+      indicatorCode: 'PM07',
+      name: 'المشاريع المتعثرة',
+      type: 'إحصائية',
+
+      definition:
+        'المشاريع التي حالتها «متعثر» في بطاقة حالة المشاريع.',
+
+      purpose:
+        'إبراز المشاريع المتعثرة لمتابعتها.',
+
+      requiredData:
+        'تُقرأ من بطاقة حالة المشاريع، دون إدخال.',
+
+      formula:
+        'المشاريع التي حالتها «متعثر» في الشهر نفسه.',
+
+      unit: 'مشروع',
+
+      measurementBasis:
+        'حالة المشاريع بنهاية شهر القياس.',
+
+      performanceDirection: 'none',
+
+      displayShape: 'table',
+      shapes: ['table'],
+      fields: [],
+      derived: true
     }
   ];
 
@@ -6122,7 +6215,7 @@ function projectsReadData_(book) {
 
     if (
       !period ||
-      !/^(PM0[1-5]|D06_C[A-Za-z0-9]+)$/.test(code)
+      !/^(PM0[1-7]|D06_C[A-Za-z0-9]+)$/.test(code)
     ) {
       throw new Error('سجل مشاريع غير صالح.');
     }
@@ -6221,6 +6314,54 @@ function projectsNormalizeData_(item, source) {
   }
 
   const output = {};
+
+  // PM06: كل خطر بمشروعه واسمه ومستواه؛ ويتكرر الاسم في مشاريع مختلفة (التحقق من المشروع في projectsPrepareRosterData_).
+  if (item.indicatorCode === 'PM06') {
+    const risks = source.risks === undefined ? [] : source.risks;
+    const seen = new Set();
+
+    if (!Array.isArray(risks) || risks.length > 100) {
+      throw new Error('القائمة لا تتجاوز 100 خطر.');
+    }
+
+    output.risks = risks.map(function (row) {
+      if (!row || typeof row !== 'object' || Array.isArray(row)) {
+        throw new Error('بيانات خطر غير صالحة.');
+      }
+
+      const projectId = String(row.projectId || '');
+      const name = String(row.name || '').trim();
+      const severity = String(row.severity || '');
+
+      if (!projectId || projectId.length > 2000) {
+        throw new Error('اختر مشروع الخطر.');
+      }
+
+      if (!name || name.length > 180) {
+        throw new Error('أكمل اسم الخطر بما لا يتجاوز 180 حرفاً.');
+      }
+
+      if (!['low', 'medium', 'high'].includes(severity)) {
+        throw new Error('اختر مستوى خطورة: ' + name);
+      }
+
+      const key = projectId + '|' + name.normalize('NFC').replace(/\s+/g, ' ').toLowerCase();
+
+      if (seen.has(key)) {
+        throw new Error('خطر مكرر في المشروع نفسه: ' + name);
+      }
+
+      seen.add(key);
+
+      return {
+        projectId: projectId,
+        name: name,
+        severity: severity
+      };
+    });
+
+    return output;
+  }
 
   if (item.listConfig) {
     const config = item.listConfig;
@@ -6375,6 +6516,12 @@ function saveProjectsIndicatorData(payload) {
     if (!item || !item.enabled) {
       throw new Error(
         'المؤشر غير معروف أو معطل.'
+      );
+    }
+
+    if (item.derived) {
+      throw new Error(
+        'هذا المؤشر يُحتسب تلقائياً ولا يقبل إدخال بيانات مستقلة.'
       );
     }
 
@@ -6559,6 +6706,23 @@ function projectsPrepareRosterData_(
     item,
     source
   );
+
+  if (code === 'PM06') {
+    const masterRows = Array.isArray((month.PM01 || {}).projects)
+      ? month.PM01.projects
+      : [];
+    const known = new Set(masterRows.map(projectId));
+
+    normalized.risks.forEach(function (risk) {
+      if (!known.has(risk.projectId)) {
+        throw new Error(
+          'مشروع الخطر «' + risk.name + '» غير موجود في بطاقة حالة المشاريع لهذا الشهر.'
+        );
+      }
+    });
+
+    return normalized;
+  }
 
   if (['PM01', 'PM02', 'PM03'].includes(code)) {
     const sourceRows = Array.isArray(source.projects)
@@ -9542,7 +9706,7 @@ function indicatorSourceDisableGuard_(payload) {
     D03: {PU01: ['PU07'], PU04: ['PU02', 'PU03']},
     D04: {FI01: ['FI04'], FI02: ['FI03', 'FI04']},
     D05: {IT02: ['IT01']},
-    D06: {PM01: ['PM02', 'PM03']},
+    D06: {PM01: ['PM02', 'PM03', 'PM06', 'PM07']},
     D07: {BD01: ['BD04', 'BD05', 'BD09']},
     D12: {RK05: ['RK03']}
   };
