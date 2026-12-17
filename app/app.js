@@ -120,12 +120,15 @@
     $('home-email').textContent = s.email || '';
     var rows = Array.isArray(r.body) ? r.body : [];
     // نسخة الجمعيات (TN3): مدير مجال N يفتح شاشة مجاله الأب (domains.family)؛ والمجال بلا أب لم تُبنَ شاشته بعد.
-    var family = {};
-    var npRows = rows.filter(function (m) { return m.role === 'manager' && /^N/.test(m.domain_code || ''); });
+    // واسم المجال يُعرض قبل رمزه «الاسم (الرمز)» (TW6).
+    var family = {}, domainName = {};
+    var npRows = rows.filter(function (m) { return m.domain_code; });
     for (var ni = 0; ni < npRows.length; ni++) {
-      var fr = await call('/rest/v1/domains?select=family&org_id=eq.' + encodeURIComponent(npRows[ni].org_id) +
+      var fr = await call('/rest/v1/domains?select=family,name&org_id=eq.' + encodeURIComponent(npRows[ni].org_id) +
         '&code=eq.' + encodeURIComponent(npRows[ni].domain_code), { token: s.access_token, method: 'GET' });
-      family[npRows[ni].org_id + '|' + npRows[ni].domain_code] = Array.isArray(fr.body) && fr.body[0] ? fr.body[0].family || '' : '';
+      var dr = Array.isArray(fr.body) && fr.body[0] ? fr.body[0] : {};
+      if (/^N/.test(npRows[ni].domain_code)) family[npRows[ni].org_id + '|' + npRows[ni].domain_code] = dr.family || '';
+      domainName[npRows[ni].org_id + '|' + npRows[ni].domain_code] = dr.name || '';
     }
     if (!rows.length) {
       var p = document.createElement('p');
@@ -147,7 +150,10 @@
       };
       add('المنشأة', (m.org_name || '') + ' (' + m.org_id + ')');
       add('الصلاحية', ROLE[m.role] || m.role);
-      if (m.domain_code) add('المجال', m.domain_code);
+      if (m.domain_code) {
+        var dn = domainName[m.org_id + '|' + m.domain_code];
+        add('المجال', dn ? dn + ' (' + m.domain_code + ')' : m.domain_code);
+      }
       add('الحالة', m.locked ? (m.lock_message || 'مقفلة') : 'نشطة', m.locked ? 'locked' : '');
       // المرحلتان 2–3: الأداة للأدمن، ولمدير كل مجال صفحة مجاله كما في الأداة الحالية (المخصصة: custom-entry).
       // والمسؤول الأعلى: الأداة نفسها، وتفتح له معاينة الداشبورد الكلي كما في الأداة الحالية (المرحلة 4).
