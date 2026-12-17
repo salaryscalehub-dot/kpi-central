@@ -3534,6 +3534,178 @@ function financeSpecs_() {
 }
 
 
+/*
+ * مؤشرات «الاستدامة المالية» الخاصة بالجمعيات (TN10). لا تدخل في financeSpecs_،
+ * فلا تصل إلى القطاع الخاص؛ تضيفها طبقة الجمعيات (web/app/api.js) إلى financeSpecs_ عند منشأة جمعية.
+ */
+function financeNonprofitSpecs_() {
+  /*
+   * override: true يعني تعديلاً على مؤشر قائم بالرمز نفسه (تُدمج خصائصه فوق تعريف القطاع الخاص للجمعية وحدها)،
+   * والباقي مؤشرات خاصة بالجمعيات (TN10، الدفعة الثانية).
+   */
+  const overrides = [
+    {
+      indicatorCode: 'FI01',
+      override: true,
+      name: 'الإيرادات حسب المصدر',
+      definition: 'الإيرادات المحققة خلال الشهر موزعة على مصادرها.',
+      purpose: 'متابعة مصادر الإيرادات؛ المصدر أهم من الرقم الإجمالي في الجمعيات.',
+      requiredData: 'الإيرادات من كل مصدر: أفراد، شركات، دعم حكومي، أوقاف واستثمار، رسوم خدمات.',
+      formula: 'الإجمالي = مجموع المصادر.',
+      fields: [
+        ['individuals', 'تبرعات الأفراد / ريال'],
+        ['companies', 'تبرعات الشركات / ريال'],
+        ['government', 'الدعم الحكومي / ريال'],
+        ['endowments', 'عوائد الأوقاف والاستثمار / ريال'],
+        ['services', 'رسوم الخدمات / ريال']
+      ]
+    },
+
+    {
+      indicatorCode: 'FI02',
+      override: true,
+      name: 'المصروفات حسب تصنيف القطاع',
+      definition: 'المصروفات موزعة على تصنيف القطاع غير الربحي.',
+      purpose: 'متابعة المصروفات بالتصنيف الذي يطلبه المانحون ومعيار السلامة المالية.',
+      requiredData: 'البرامج والأنشطة، الإدارية والعمومية، جمع الأموال؛ ويضيف المدير فئات أخرى عند الحاجة.',
+      formula: 'الإجمالي = مجموع الفئات.',
+      displayShape: 'numbers',
+      shapes: ['numbers'],
+      fields: [],
+      monthlyList: true,
+      listConfig: {
+        property: 'items',
+        maxRows: 30,
+        addLabel: 'فئة',
+        fixedRows: ['البرامج والأنشطة', 'الإدارية والعمومية', 'جمع الأموال'],
+        fields: [
+          { key: 'name', label: 'الفئة', type: 'text' },
+          { key: 'amount', label: 'المبلغ / ريال', type: 'number' }
+        ]
+      }
+    },
+
+    {
+      indicatorCode: 'FI03',
+      override: true,
+      requiredData: 'الموازنة الإجمالية فقط. الفعلي يُقرأ تلقائياً من مجموع فئات المصروفات في FI02.',
+      actualFromList: true
+    },
+
+    {
+      indicatorCode: 'FI04',
+      override: true,
+      name: 'نسبة المصروفات الإدارية والعمومية إلى إجمالي المصروفات',
+      definition: 'حصة المصروفات الإدارية والعمومية من إجمالي المصروفات.',
+      purpose: 'متابعة عبء المصروفات الإدارية؛ في الجمعيات تُقاس إلى المصروفات لا إلى الإيرادات.',
+      requiredData: 'تُقرأ من فئات المصروفات في FI02.',
+      formula: 'الإدارية والعمومية ÷ إجمالي المصروفات × 100.',
+      expenseBase: true
+    }
+  ];
+
+  const definitions = [
+    {
+      indicatorCode: 'FI21',
+      name: 'أشهر التشغيل المغطاة بالسيولة',
+      type: 'مؤشر أداء',
+      definition: 'عدد أشهر التشغيل التي تغطيها السيولة المتاحة للجمعية.',
+      purpose: 'متابعة قدرة الجمعية على الاستمرار في التشغيل بالسيولة المتاحة.',
+      requiredData: 'عدد أشهر التشغيل المغطاة، يدخله مدير المجال.',
+      formula: 'قيمة مدخلة مباشرة.',
+      unit: 'شهر',
+      measurementBasis: 'بنهاية شهر القياس.',
+      performanceDirection: 'higher',
+      displayShape: 'number',
+      shapes: ['number'],
+      calculationConfig: { type: 'direct', numerator: 'months' },
+      fields: [
+        ['months', 'عدد أشهر التشغيل المغطاة بالسيولة']
+      ],
+      order: 13
+    },
+
+    {
+      indicatorCode: 'FI22',
+      name: 'الاحتياطي النظامي',
+      type: 'إحصائية',
+      definition: 'الاحتياطي النظامي المطلوب والمحقق فعلياً.',
+      purpose: 'متابعة تكوين الاحتياطي النظامي للجمعية.',
+      requiredData: 'الاحتياطي المطلوب نظاماً (اختياري)، والاحتياطي المحقق.',
+      formula: 'قيمتان مدخلتان مباشرة، تُعرضان رقمين.',
+      unit: 'ريال',
+      measurementBasis: 'الرصيد بنهاية شهر القياس.',
+      performanceDirection: 'none',
+      displayShape: 'number',
+      shapes: ['number'],
+      calculationConfig: { type: 'direct', numerator: 'achieved' },
+      fields: [
+        ['required', 'الاحتياطي المطلوب نظاماً / ريال (اختياري)'],
+        ['achieved', 'الاحتياطي المحقق / ريال']
+      ],
+      order: 14
+    },
+
+    {
+      indicatorCode: 'FI23',
+      name: 'التبرعات العينية',
+      type: 'إحصائية',
+      definition: 'التبرعات العينية المستلمة خلال الشهر بأصنافها وأعدادها وقيمها.',
+      purpose: 'إظهار حجم التبرعات العينية وقيمتها.',
+      requiredData: 'الصنف، والعدد، والقيمة لكل صنف.',
+      formula: 'قائمة مدخلة؛ الإجمالي مجموع القيم.',
+      unit: 'ريال',
+      measurementBasis: 'ما استُلم خلال شهر القياس.',
+      performanceDirection: 'none',
+      displayShape: 'table',
+      shapes: ['table'],
+      fields: [],
+      monthlyList: true,
+      listConfig: {
+        property: 'items',
+        maxRows: 100,
+        addLabel: 'صنف',
+        fields: [
+          { key: 'name', label: 'الصنف', type: 'text' },
+          { key: 'quantity', label: 'العدد', type: 'number' },
+          { key: 'value', label: 'القيمة / ريال', type: 'number' }
+        ]
+      },
+      order: 15
+    },
+
+    {
+      indicatorCode: 'FI24',
+      name: 'نسبة الصرف على البرامج',
+      type: 'مؤشر أداء',
+      definition: 'حصة مصروفات البرامج والأنشطة من إجمالي المصروفات.',
+      purpose: 'أول ما ينظر إليه المانحون.',
+      requiredData: 'تُقرأ من فئات المصروفات في FI02.',
+      formula: 'البرامج والأنشطة ÷ إجمالي المصروفات × 100.',
+      unit: '%',
+      measurementBasis: 'خلال الشهر نفسه، دون تكرار الإدخال.',
+      performanceDirection: 'higher',
+      displayShape: 'number',
+      shapes: ['number'],
+      fields: [],
+      derived: true,
+      order: 16
+    }
+  ];
+
+  return overrides.concat(definitions.map(function (item) {
+    return Object.assign({
+      domainCode: 'D04',
+      enabled: true,
+      displayUnits: 1,
+      displayOrientation: 'horizontal',
+      target: '',
+      tolerancePercent: '',
+      isCustom: false
+    }, item);
+  }));
+}
+
 /* =========================================================
    أدوات مساعدة خاصة بالمالية
 ========================================================= */
@@ -4953,6 +5125,15 @@ function financeNormalizeEntry_(item, source, period) {
         return result;
       }
     );
+
+    // فئات ثابتة لا تُحذف ولا تُعدَّل أسماؤها (FI02 للجمعيات، TN10).
+    (config.fixedRows || []).forEach(function (fixed) {
+      if (!output[config.property].some(function (row) {
+        return row.name === fixed;
+      })) {
+        throw new Error('الفئة «' + fixed + '» ثابتة ولا تُحذف.');
+      }
+    });
 
     return output;
   }
@@ -7098,13 +7279,19 @@ function financeInputSchema_(item) {
         readOnly: true,
         allowNegative: true,
 
-        source: {
-          indicatorCode: 'FI02',
-          fields: [
-            'administrative',
-            'operating'
-          ]
-        }
+        source: item.actualFromList
+          ? {
+              indicatorCode: 'FI02',
+              listProperty: 'items',
+              field: 'amount'
+            }
+          : {
+              indicatorCode: 'FI02',
+              fields: [
+                'administrative',
+                'operating'
+              ]
+            }
       },
       {
         key: 'budget',

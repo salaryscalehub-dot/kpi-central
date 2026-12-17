@@ -206,6 +206,15 @@
       labels: { budget: 'المنحة المخصصة للبرنامج / ريال', spent: 'المصروف منها المتراكم / ريال' },
       card: [[/^الموازنة$/, 'المنحة'], [/^المصروف الفعلي$/, 'المصروف'], [/^المشروع$/, 'البرنامج']] },
     PM04: { removed: true },
+    // الاستدامة المالية، الدفعة الأولى (TN10).
+    FI08: { texts: { name: 'تحصيل المنح والتبرعات', definition: 'تحصيل المنح والتبرعات الموعود بها (المخطط لها) خلال الشهر.',
+      purpose: 'متابعة نسبة ما حُصّل فعلياً من المنح والتبرعات الموعود بها.',
+      requiredData: 'المنح والتبرعات الموعود بها (المخطط لها)، والمحصّل منها فعلياً.',
+      formula: 'المحصّل فعلياً ÷ الموعود به × 100.', measurementBasis: 'الموعود به المستحق خلال الشهر وما حُصّل منه.' },
+      labels: { due: 'المنح والتبرعات الموعود بها (المخطط لها) / ريال', collected: 'المحصّل منها فعلياً / ريال' },
+      card: [[/المستحق:/g, 'الموعود به:'], [/المحصل:/g, 'المحصّل:']] },
+    FI09: { removed: true },
+    FI11: { removed: true },
     PM05: { texts: { name: 'دفعات المنح المستلمة مقابل المستحقة', definition: 'متابعة دفعات المنح المستحقة من المانحين والمستلم منها.',
       purpose: 'قياس نسبة الدفعات المستلمة من المستحقة ومقارنتها بالمستهدف.',
       formula: 'نسبة الاستلام = المستلمة المتراكمة ÷ المستحقة المتراكمة × 100؛ الأعلى أفضل.',
@@ -223,8 +232,20 @@
       card: [[/^المشروع$/, 'البرنامج أو المشروع'], [/^لا توجد مشاريع متعثرة$/, 'لا توجد برامج أو مشاريع متعثرة']] }
   };
   // تعريفات المؤشرات في الأداة (projectsSpecs_ وأمثالها): للجمعية تُحذف المحذوفة وتُعدَّل النصوص وتسميات الحقول.
-  window.__kpiNpSpecs = function (list) {
+  // extra: دالة تعريفات خاصة بالجمعيات تُضاف للجمعية وحدها (مثل financeNonprofitSpecs_، TN10).
+  window.__kpiNpSpecs = function (list, extra) {
     if (!NP.on || !Array.isArray(list)) return list;
+    if (typeof extra === 'function') {
+      // override: true يُدمج فوق المؤشر القائم بالرمز نفسه؛ والباقي يُضاف.
+      var more = extra();
+      list = list.map(function (x) {
+        var o = more.filter(function (m) { return m.override && m.indicatorCode === x.indicatorCode; })[0];
+        if (!o) return x;
+        var y = Object.assign({}, x, o);
+        delete y.override;
+        return y;
+      }).concat(more.filter(function (m) { return !m.override; }));
+    }
     return list.filter(function (x) { return !(NP_IND[x.indicatorCode] || {}).removed; }).map(function (x) {
       var p = NP_IND[x.indicatorCode];
       if (!p) return x;
@@ -949,6 +970,7 @@
 
   // TN5: تعريفات مؤشرات الجمعيات (__kpiNpSpecs لا يغيّر شيئاً لغير الجمعية).
   L('(function () { var o = projectsSpecs_; projectsSpecs_ = function () { return window.__kpiNpSpecs(o.apply(this, arguments)); }; })();');
+  L('(function () { var o = financeSpecs_; financeSpecs_ = function () { return window.__kpiNpSpecs(o.apply(this, arguments), financeNonprofitSpecs_); }; })();');
   // TN3: للجمعية فقط، يقبل التحقق عدد مجالاتها الأساسية بدل الـ11 (القطاع الخاص كما هو: __kpiNpDomainCount = 0).
   L('(function () { var v = validatePayload_; validatePayload_ = function (p) {' +
     '  var n = window.__kpiNpDomainCount;' +
