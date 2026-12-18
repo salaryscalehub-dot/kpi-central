@@ -5,7 +5,7 @@
 <!-- مولَّد آلياً بواسطة tools/port/build.mjs من legacy/dashboard — لا تعدّله يدوياً. -->
 <meta name="robots" content="noindex, nofollow">
 <script src="config.js"></script>
-<script src="legacy/server.js?v=c2c1d520a4"></script>
+<script src="legacy/server.js?v=8d29db8492"></script>
 <script src="api.js?v=d1d3be7d83"></script>
 <script src="support.js?v=4ccea334aa" defer></script>
   <base target="_top">
@@ -17868,7 +17868,9 @@ window.NpDomainBoard = function (prefix, title, mountId) {
         headers: cfg.fields.map(f => clean(f.label)),
         formattedColumns: cfg.fields.map((f, i) => f.type === 'number' ? -1 : i).filter(i => i > 0),
         rows: rows.map(r => cfg.fields.map(f => cell(f, r))),
-        totals: cfg.totalKey ? [[val, cfg.totalLabel || 'الإجمالي']] : []
+        totals: Array.isArray(cfg.totals)
+          ? cfg.totals.map(t => [sum(rows, t[0]), t[1]])
+          : cfg.totalKey ? [[val, cfg.totalLabel || 'الإجمالي']] : []
       });
       return;
     }

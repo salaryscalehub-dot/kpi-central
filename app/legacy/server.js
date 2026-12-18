@@ -13806,11 +13806,12 @@ function sharedSpecs_() {
   }, extra);
   return [
     base('SS01', 'أعداد الموظفين وإجمالي الرواتب', 'إحصائية', 'موظف / ريال', {
-      definition: 'عدد الموظفين القائمين وإجمالي رواتبهم الشهرية.', purpose: 'إظهار حجم القوى العاملة والرواتب.',
-      requiredData: 'عدد الموظفين، وإجمالي الرواتب.', formula: 'قيمتان مدخلتان مباشرة.',
-      displayShape: 'numbers', shapes: ['numbers'],
-      inputFields: [int('headcount', 'عدد الموظفين'), num('grossPayroll', 'إجمالي الرواتب / ريال')],
-      calculationConfig: { type: 'direct', numerator: 'headcount' } }),
+      definition: 'عدد الموظفين القائمين وإجمالي رواتبهم الشهرية، لكل وحدة تنظيمية.', purpose: 'إظهار حجم القوى العاملة والرواتب وتوزيعهما.',
+      requiredData: 'لكل وحدة تنظيمية: عدد الموظفين، وإجمالي الرواتب.', formula: 'جمع أعداد الموظفين وجمع الرواتب لكل الوحدات.',
+      displayShape: 'table', shapes: ['table'], displayUnits: 2, monthlyList: true, inputFields: [],
+      listConfig: { property: 'units', maxRows: 100, addLabel: 'وحدة تنظيمية', carry: 'names', totalKey: 'headcount',
+        totals: [['headcount', 'موظف'], ['grossPayroll', 'ريال']],
+        fields: [{ key: 'name', label: 'الوحدة التنظيمية', type: 'text' }, int('headcount', 'عدد الموظفين'), num('grossPayroll', 'إجمالي الرواتب / ريال')] } }),
     base('SS02', 'التعيينات مقابل المغادرين', 'إحصائية', 'موظف', {
       definition: 'أعداد المنضمين والمغادرين خلال الشهر.', purpose: 'متابعة حركة القوى العاملة.',
       requiredData: 'عدد التعيينات، وعدد المغادرين.', formula: 'قيمتان مدخلتان مباشرة.',
