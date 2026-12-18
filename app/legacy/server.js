@@ -1210,6 +1210,7 @@ function getIndicatorSettingsCore_(domainCode) {
           result.derived = false;
           result.shapes = result.indicatorCode === 'RK01' ? ['table','pie3dMulti','pieFlat'] : result.indicatorCode === 'RK03' || result.indicatorCode === 'RK06' ? ['columns','table'] : result.indicatorCode === 'RK07' ? ['number'] : ['table'];
           if (result.indicatorCode === 'RK06') result.dependencies = ['RK05'];
+          riskNonprofitApply_(result);
         }
 
         return result;
@@ -13906,6 +13907,144 @@ function saveBeneficiaryIndicatorData(payload) {
 }
 
 
+/*
+ * «الحوكمة والامتثال» للجمعيات (TN14): لا تدخل في riskSpecs_، فلا تصل إلى القطاع الخاص؛ تضيفها طبقة الجمعيات
+ * (web/app/api.js) إلى riskSpecs_ عند منشأة جمعية، وتحذف منها RK01 وRK03 وRK05 وRK06. np: بنية المؤشر من هنا.
+ */
+function riskNonprofitSpecs_() {
+  const count = (key, label) => ({ key: key, label: label, type: 'number', integer: true });
+  const standard = (code, name, order) => ({
+    indicatorCode: code, name: name, type: 'مؤشر أداء', unit: '%',
+    definition: 'نسبة البنود المستوفاة من بنود ' + name.replace('نسبة استيفاء ', '') + '.',
+    purpose: 'مرتبط مباشرة بتقييم المركز الوطني لتنمية القطاع غير الربحي.',
+    requiredData: 'عدد بنود المعيار، والمستوفى منها.',
+    formula: 'البنود المستوفاة ÷ بنود المعيار × 100.',
+    measurementBasis: 'حالة الاستيفاء بنهاية شهر القياس.',
+    performanceDirection: 'higher', displayShape: 'number', shapes: ['number', 'battery', 'pie'],
+    inputFields: [count('total', 'عدد بنود المعيار'), count('met', 'البنود المستوفاة')],
+    calculationConfig: { type: 'ratio', numerator: 'met', denominator: 'total', multiplier: 100 },
+    pairs: [['met', 'total']], order: order
+  });
+  return [
+    { indicatorCode: 'RK21', name: 'ملاحظات المراجعة ومعالجتها', type: 'مؤشر أداء', unit: 'ملاحظة / %', evaluationUnit: '%',
+      definition: 'ملاحظات المراجعة الداخلية والمراجع الخارجي والجهة المشرفة، والمفتوح منها، ونسبة إغلاقها.',
+      purpose: 'متابعة معالجة الملاحظات من مصادرها الثلاثة.',
+      requiredData: 'لكل مصدر: إجمالي الملاحظات، والمفتوح منها.',
+      formula: 'نسبة الإغلاق = (الإجمالي − المفتوح) ÷ الإجمالي × 100، لكل مصدر وإجمالاً.',
+      measurementBasis: 'الملاحظات القائمة بنهاية شهر القياس.',
+      performanceDirection: 'higher', displayShape: 'table', shapes: ['table'], displayUnits: 2, displayWidth: 2, displayHeight: 2, monthlyList: true,
+      listConfig: { property: 'sources', maxRows: 3, fixedRows: ['المراجعة الداخلية', 'المراجع الخارجي', 'الجهة المشرفة'],
+        fields: [{ key: 'name', label: 'مصدر الملاحظات', type: 'text' }, count('total', 'إجمالي الملاحظات'), count('open', 'الملاحظات المفتوحة')] },
+      order: 3 },
+    standard('RK22', 'نسبة استيفاء معيار الامتثال والالتزام', 4),
+    standard('RK23', 'نسبة استيفاء معيار الشفافية والإفصاح', 5),
+    standard('RK24', 'نسبة استيفاء معيار السلامة المالية', 6),
+    { indicatorCode: 'RK25', name: 'الدرجة التقديرية للحوكمة', type: 'مؤشر أداء', unit: '%',
+      definition: 'متوسط نسب استيفاء معايير الامتثال والالتزام والشفافية والإفصاح والسلامة المالية.',
+      purpose: 'مدخل البيع الأساسي: صورة واحدة لجاهزية الجمعية.',
+      requiredData: 'تُحسب تلقائياً من المعايير الثلاثة.', formula: 'متوسط نسب المعايير الثلاثة.',
+      measurementBasis: 'الشهر نفسه، دون تكرار الإدخال.', performanceDirection: 'higher',
+      displayShape: 'number', shapes: ['number', 'battery', 'pie'], inputFields: [], derived: true,
+      dependencies: ['RK22', 'RK23', 'RK24'], order: 7 },
+    { indicatorCode: 'RK26', name: 'نسبة اكتمال الشواهد المرفوعة', type: 'مؤشر أداء', unit: '%',
+      definition: 'نسبة الشواهد المرفوعة من الشواهد المطلوبة.', purpose: 'الجاهزية قبل نافذة التقييم.',
+      requiredData: 'الشواهد المطلوبة، والمرفوع منها.', formula: 'المرفوعة ÷ المطلوبة × 100.',
+      measurementBasis: 'بنهاية شهر القياس.', performanceDirection: 'higher',
+      displayShape: 'number', shapes: ['number', 'battery', 'pie'],
+      inputFields: [count('required', 'الشواهد المطلوبة'), count('uploaded', 'الشواهد المرفوعة')],
+      calculationConfig: { type: 'ratio', numerator: 'uploaded', denominator: 'required', multiplier: 100 },
+      pairs: [['uploaded', 'required']], order: 8 },
+    { indicatorCode: 'RK27', name: 'أعضاء الجمعية العمومية مقابل العدد المستهدف', type: 'مؤشر أداء', unit: 'عضو', evaluationUnit: 'عضو',
+      definition: 'عدد أعضاء الجمعية العمومية مقارنة بالمستهدف.', purpose: 'يمنح درجة إضافية في التقييم.',
+      requiredData: 'عدد أعضاء الجمعية العمومية؛ والمستهدف يضعه الأدمن.', formula: 'العدد مقارنة بالمستهدف.',
+      measurementBasis: 'بنهاية شهر القياس.', performanceDirection: 'higher', displayShape: 'number', shapes: ['number'],
+      inputFields: [count('members', 'عدد أعضاء الجمعية العمومية')],
+      calculationConfig: { type: 'direct', numerator: 'members' }, order: 9 },
+    { indicatorCode: 'RK28', name: 'نشر القوائم المالية والتقرير السنوي على الموقع', type: 'إحصائية', unit: 'نعم / لا',
+      definition: 'هل نُشرت القوائم المالية والتقرير السنوي على موقع الجمعية؟', purpose: 'جزء من معيار الشفافية والإفصاح.',
+      requiredData: 'نعم أو لا لكل منهما.', formula: 'قيمتان: نعم أو لا.', measurementBasis: 'بنهاية شهر القياس.',
+      performanceDirection: 'none', displayShape: 'number', shapes: ['number'],
+      inputFields: [
+        { key: 'statements', label: 'هل نُشرت القوائم المالية على الموقع؟', type: 'boolean' },
+        { key: 'annualReport', label: 'هل نُشر التقرير السنوي على الموقع؟', type: 'boolean' }
+      ], order: 10 },
+    { indicatorCode: 'RK29', name: 'نسبة تحديث السياسات واللوائح الإلزامية', type: 'مؤشر أداء', unit: '%',
+      definition: 'نسبة السياسات واللوائح الإلزامية المحدّثة.', purpose: 'متابعة جاهزية السياسات المطلوبة نظاماً.',
+      requiredData: 'السياسات واللوائح الإلزامية، والمحدّث منها.', formula: 'المحدّثة ÷ الإلزامية × 100.',
+      measurementBasis: 'بنهاية شهر القياس.', performanceDirection: 'higher',
+      displayShape: 'number', shapes: ['number', 'battery', 'pie'],
+      inputFields: [count('mandatory', 'السياسات واللوائح الإلزامية'), count('updated', 'المحدّث منها')],
+      calculationConfig: { type: 'ratio', numerator: 'updated', denominator: 'mandatory', multiplier: 100 },
+      pairs: [['updated', 'mandatory']], order: 11 }
+  ].map(item => Object.assign({
+    domainCode: 'D12', enabled: true, isCustom: false, displayUnits: 1, displayOrientation: 'horizontal',
+    target: '', tolerancePercent: 0, customFields: '[]', np: true
+  }, item));
+}
+
+// بنية مؤشر الجمعيات من تعريفه فوق إعداداته المحفوظة (TN14).
+function riskNonprofitApply_(result) {
+  const spec = riskSpecs_().find(x => x.indicatorCode === result.indicatorCode);
+  if (!spec || !spec.np) return result;
+  ['inputFields', 'listConfig', 'calculationConfig', 'shapes', 'monthlyList', 'dependencies', 'pairs', 'evaluationUnit', 'requiredData', 'formula', 'derived']
+    .forEach(key => { if (spec[key] !== undefined) result[key] = JSON.parse(JSON.stringify(spec[key])); else delete result[key]; });
+  result.type = spec.type;
+  result.unit = spec.unit;
+  result.np = true;
+  if (spec.type === 'إحصائية') result.performanceDirection = 'none';
+  if (!spec.shapes.includes(result.displayShape)) result.displayShape = spec.displayShape;
+  return result;
+}
+
+// قواعد حفظ مؤشرات الجمعيات (TN14).
+function riskNonprofitClean_(item, src) {
+  if (item.derived) throw new Error('هذا المؤشر يُحتسب تلقائياً ولا يقبل إدخال بيانات مستقلة.');
+  const number = (value, field) => {
+    if (value === '' || value === null || value === undefined) return null;
+    const n = Number(value);
+    if ((typeof value !== 'number' && typeof value !== 'string') || !Number.isFinite(n) || n < 0 || (field.integer && !Number.isInteger(n))) {
+      throw new Error('أدخل عدداً صحيحاً غير سالب في: ' + field.label);
+    }
+    return n;
+  };
+  const clean = {};
+  if (item.listConfig) {
+    const cfg = item.listConfig;
+    const rows = Array.isArray(src[cfg.property]) ? src[cfg.property] : [];
+    if (rows.length > (cfg.maxRows || 100)) throw new Error('القائمة غير صالحة.');
+    clean[cfg.property] = rows.map(row => {
+      const name = String((row && row.name) || '').trim();
+      if ((cfg.fixedRows || []).length && !cfg.fixedRows.includes(name)) throw new Error('مصدر غير معروف: ' + name);
+      const out = { name: name };
+      cfg.fields.filter(f => f.type === 'number').forEach(f => {
+        out[f.key] = number(row[f.key], f);
+        if (out[f.key] === null) throw new Error('أكمل ' + f.label + ' — ' + name + '.');
+      });
+      if (out.open !== undefined && out.total !== undefined && out.open > out.total) throw new Error('الملاحظات المفتوحة لا تتجاوز إجمالي الملاحظات — ' + name + '.');
+      return out;
+    });
+    (cfg.fixedRows || []).forEach(fixed => {
+      if (!clean[cfg.property].some(r => r.name === fixed)) throw new Error('أكمل بيانات: ' + fixed + '.');
+    });
+    return clean;
+  }
+  (item.inputFields || []).filter(f => !f.readOnly).forEach(f => {
+    if (f.type === 'boolean') {
+      const v = src[f.key];
+      clean[f.key] = v === true || v === 'true' ? true : v === false || v === 'false' ? false : null;
+    } else {
+      clean[f.key] = number(src[f.key], f);
+    }
+  });
+  (item.pairs || []).forEach(pair => {
+    if (clean[pair[0]] !== null && clean[pair[1]] !== null && clean[pair[0]] > clean[pair[1]]) {
+      const labels = (item.inputFields || []).reduce((m, f) => { m[f.key] = f.label; return m; }, {});
+      throw new Error('«' + labels[pair[0]] + '» لا يتجاوز «' + labels[pair[1]] + '».');
+    }
+  });
+  return clean;
+}
+
 function riskSpecs_() {
   const name = { key: 'name', label: 'اسم الخطر', type: 'text' };
   const department = { key: 'name', label: 'اسم الإدارة', type: 'text' };
@@ -14000,6 +14139,8 @@ function riskNormalizeSettings_(result) {
   const source = result.indicators.find(item => item.indicatorCode === 'RK05');
   const linked = result.indicators.find(item => item.indicatorCode === 'RK03');
   if (source && linked) linked.order = Number(source.order || 0) + 0.1;
+
+  result.indicators.forEach(riskNonprofitApply_);
 
   return result;
 }
@@ -14110,6 +14251,8 @@ function saveRiskIndicatorData(payload) {
     }));
   } else if(code==='RK07'){
     if(!Array.isArray(src.answers)||src.answers.length!==1||!['yes','no'].includes(src.answers[0].value))throw new Error('اختر «نعم» أو «لا» فقط.');clean.answers=[{value:src.answers[0].value}];
+  } else if (spec.np) {
+    clean = riskNonprofitClean_(item, src);
   } else throw new Error('رمز مؤشر المخاطر غير صالح.');
   const lock=tenantLock_('data-D12');lock.waitLock(30000);
   try{

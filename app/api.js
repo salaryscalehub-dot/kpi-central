@@ -225,6 +225,11 @@
     BD07: { card: [[/^الفرصة$/, 'الجهة أو الحملة'], [/^الاحتمال$/, 'احتمال التحقق'], [/^الإغلاق$/, 'الشهر المتوقع']] },
     BD08: { card: [[/عميل جديد/g, 'جهة جديدة'], [/قيمة التعاقد/g, 'قيمة الالتزامات'], [/عميل/g, 'جهة']] },
     BD09: { removed: true },
+    // الحوكمة والامتثال (TN14): الجديدة في riskNonprofitSpecs_؛ وحُذف سجل المخاطر وملاحظات المراجعة القديمة.
+    RK01: { removed: true },
+    RK03: { removed: true },
+    RK05: { removed: true },
+    RK06: { removed: true },
     PM05: { texts: { name: 'دفعات المنح المستلمة مقابل المستحقة', definition: 'متابعة دفعات المنح المستحقة من المانحين والمستلم منها.',
       purpose: 'قياس نسبة الدفعات المستلمة من المستحقة ومقارنتها بالمستهدف.',
       formula: 'نسبة الاستلام = المستلمة المتراكمة ÷ المستحقة المتراكمة × 100؛ الأعلى أفضل.',
@@ -982,6 +987,7 @@
   L('(function () { var o = projectsSpecs_; projectsSpecs_ = function () { return window.__kpiNpSpecs(o.apply(this, arguments)); }; })();');
   L('(function () { var o = financeSpecs_; financeSpecs_ = function () { return window.__kpiNpSpecs(o.apply(this, arguments), financeNonprofitSpecs_); }; })();');
   L('(function () { var o = bdSpecs_; bdSpecs_ = function () { return window.__kpiNpSpecs(o.apply(this, arguments), bdNonprofitSpecs_); }; })();');
+  L('(function () { var o = riskSpecs_; riskSpecs_ = function () { return window.__kpiNpSpecs(o.apply(this, arguments), riskNonprofitSpecs_); }; })();');
   // TN3: للجمعية فقط، يقبل التحقق عدد مجالاتها الأساسية بدل الـ11 (القطاع الخاص كما هو: __kpiNpDomainCount = 0).
   L('(function () { var v = validatePayload_; validatePayload_ = function (p) {' +
     '  var n = window.__kpiNpDomainCount;' +
