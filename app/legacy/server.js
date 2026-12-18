@@ -150,7 +150,9 @@ function include(fileName) {
     'Legal',
     'Strategy',
     'Risk',
+    'NpDomain',
     'Beneficiaries',
+    'SharedServices',
     'Warehouse',
     'Billing'
   ];
@@ -1204,6 +1206,7 @@ function getIndicatorSettingsCore_(domainCode) {
         }
 
         if (domainCode === 'D13') beneficiaryApplySpec_(result);
+        if (domainCode === 'D11') sharedApplySpec_(result);
 
         if (domainCode === 'D12') {
           result.listConfig = riskEntryListConfig_(result.indicatorCode);
@@ -5466,6 +5469,9 @@ function saveUnifiedDomainIndicatorData(payload){
   if (payload && payload.domainCode === 'D13') {
     return saveBeneficiaryIndicatorData(payload);
   }
+  if (payload && payload.domainCode === 'D11') {
+    return saveSharedServicesIndicatorData(payload);
+  }
   if (payload && payload.domainCode === 'D12') {
     return saveRiskIndicatorData(payload);
   }
@@ -6998,7 +7004,7 @@ function dashboardLayoutSettings_(item, source) {
 
 function saveDashboardOrder(payload) {
 const supported = [
-  'D01', 'D02', 'D03', 'D04', 'D05', 'D06', 'D07', 'D08', 'D09', 'D10', 'D12', 'D13'
+  'D01', 'D02', 'D03', 'D04', 'D05', 'D06', 'D07', 'D08', 'D09', 'D10', 'D11', 'D12', 'D13'
 ];
 
   if (
@@ -10227,6 +10233,7 @@ function saveIndicatorTargets(payload) {
       'D07',
       'D08',
       'D10',
+      'D11',
       'D12',
       'D13'
     ].includes(payload.domainCode) ||
@@ -10693,6 +10700,7 @@ function entryCatalogRead_(book, domain, descriptors) {
   D06: 'ProjectsData',
   D07: 'BDData',
   D08: 'LegalData',
+  D11: 'SharedServicesData',
   D12: 'RiskData',
   D13: 'BeneficiaryData'
 };
@@ -10756,7 +10764,7 @@ function entryCatalogRead_(book, domain, descriptors) {
 function getEntryCatalog(domainCode) {
   const domain = String(domainCode || '');
 
-  if (!/^(?:D0[1-8]|D10|D12|D13|D\d{3})$/.test(domain)) {
+  if (!/^(?:D0[1-8]|D1[0-3]|D\d{3})$/.test(domain)) {
     throw new Error('مجال غير صالح.');
   }
 
@@ -10780,7 +10788,7 @@ function saveEntryCatalog(payload) {
     payload && payload.domainCode || ''
   );
 
-  if (!/^(?:D0[1-8]|D10|D12|D13)$/.test(domain)) {
+  if (!/^(?:D0[1-8]|D1[0-3])$/.test(domain)) {
   throw new Error('مجال غير صالح.');
 }
 
@@ -13221,6 +13229,7 @@ function domainEntryPage_(code) {
     D08: 'legal-entry',
     D09: 'strategy-entry',
     D10: 'warehouse-entry',
+    D11: 'ss-entry',
     D12: 'risk-entry',
     D13: 'ben-entry'
   };
@@ -13570,7 +13579,7 @@ function loginIndexAdd_(email, tenantId) {
 }
 function authSession_(token){
 if(!token)throw new Error('انتهت الجلسة. سجّل الدخول مجدداً.');var value=CacheService.getScriptCache().get('AUTH_SESSION_'+authHash_(token,'session'));if(!value)throw new Error('انتهت الجلسة. سجّل الدخول مجدداً.');var session=JSON.parse(value);if(!session||!/^C\d{4,}$/.test(String(session.tenantId||'')))throw new Error('انتهت الجلسة. سجّل الدخول مجدداً.');if(session.display&&!displaySessionValid_(session))throw new Error('رابط شاشة العرض أُلغي. اطلب رابطاً جديداً من أدمن منشأتك.');authAssertTenantActive_(session.tenantId);return session;}
-function authDomainForMethod_(name){var m={getWarehouseData:'D10',saveWarehouseIndicatorData:'D10',getRiskData:'D12',saveRiskIndicatorData:'D12',getBeneficiaryData:'D13',saveBeneficiaryIndicatorData:'D13',getHRData:'D01',saveHRData:'D01',getAdministrativeSettings:'D02',getAdministrativeData:'D02',saveAdministrativeData:'D02',getProcurementSettings:'D03',getProcurementData:'D03',saveProcurementData:'D03',getFinanceSettings:'D04',getFinanceData:'D04',saveFinanceIndicatorData:'D04',getProjectsSettings:'D06',getProjectsData:'D06',saveProjectsIndicatorData:'D06',getITSettings:'D05',getITData:'D05',saveITIndicatorData:'D05',getBDSettings:'D07',getBDData:'D07',saveBDIndicatorData:'D07',getLegalData:'D08',saveLegalIndicatorData:'D08',getStrategySettings:'D09',getStrategyData:'D09',saveStrategyMonthlyData:'D09'};return m[name]||'';}
+function authDomainForMethod_(name){var m={getWarehouseData:'D10',saveWarehouseIndicatorData:'D10',getRiskData:'D12',saveRiskIndicatorData:'D12',getBeneficiaryData:'D13',saveBeneficiaryIndicatorData:'D13',getSharedServicesData:'D11',saveSharedServicesIndicatorData:'D11',getHRData:'D01',saveHRData:'D01',getAdministrativeSettings:'D02',getAdministrativeData:'D02',saveAdministrativeData:'D02',getProcurementSettings:'D03',getProcurementData:'D03',saveProcurementData:'D03',getFinanceSettings:'D04',getFinanceData:'D04',saveFinanceIndicatorData:'D04',getProjectsSettings:'D06',getProjectsData:'D06',saveProjectsIndicatorData:'D06',getITSettings:'D05',getITData:'D05',saveITIndicatorData:'D05',getBDSettings:'D07',getBDData:'D07',saveBDIndicatorData:'D07',getLegalData:'D08',saveLegalIndicatorData:'D08',getStrategySettings:'D09',getStrategyData:'D09',saveStrategyMonthlyData:'D09'};return m[name]||'';}
 function authAuthorize_(name, args, session) {
   if (session.role === 'admin') return;
 
@@ -13632,7 +13641,7 @@ function authAuthorize_(name, args, session) {
 }
 function authInstall_(onlyNames){
  var names=['getCustomDomainRuntime',
-'saveCustomDomainIndicatorValue','getCompanySettings','saveCompanySettings','getHRData','saveHRData','getAdministrativeSettings','saveAdministrativeSettings','getAdministrativeData','saveAdministrativeData','getProcurementSettings','saveProcurementSettings','getProcurementData','saveProcurementData','getFinanceSettings','saveFinanceSettings','getFinanceData','saveFinanceIndicatorData','saveUnifiedDomainIndicatorData','getProjectsSettings','saveProjectsSettings','getProjectsData','saveProjectsIndicatorData','saveDashboardOrder','getITSettings','saveITSettings','getITData','saveITIndicatorData','getBDSettings','saveBDSettings','getBDData','saveBDIndicatorData','getIndicatorSettings','saveIndicatorSettings','saveIndicatorTargets','getEntryCatalog','saveEntryCatalog','setupAdministrativeServiceIndicator','getLegalData','saveLegalIndicatorData','getRiskData','getWarehouseData','getStrategySettings','saveStrategyCardSettings','saveStrategyCustomCard','saveStrategySettings','getStrategyData','saveStrategyMonthlyData','getAdminHomeIndicatorCount','getAdminSystemSettings','saveAdminSystemSettings','getAdminUsersSettings','saveAdminUsersSettings','sendManagerSetupLink','sendDomainReminder','getDomainReminderPreview','saveRiskIndicatorData','saveWarehouseIndicatorData','getBeneficiaryData','saveBeneficiaryIndicatorData'];
+'saveCustomDomainIndicatorValue','getCompanySettings','saveCompanySettings','getHRData','saveHRData','getAdministrativeSettings','saveAdministrativeSettings','getAdministrativeData','saveAdministrativeData','getProcurementSettings','saveProcurementSettings','getProcurementData','saveProcurementData','getFinanceSettings','saveFinanceSettings','getFinanceData','saveFinanceIndicatorData','saveUnifiedDomainIndicatorData','getProjectsSettings','saveProjectsSettings','getProjectsData','saveProjectsIndicatorData','saveDashboardOrder','getITSettings','saveITSettings','getITData','saveITIndicatorData','getBDSettings','saveBDSettings','getBDData','saveBDIndicatorData','getIndicatorSettings','saveIndicatorSettings','saveIndicatorTargets','getEntryCatalog','saveEntryCatalog','setupAdministrativeServiceIndicator','getLegalData','saveLegalIndicatorData','getRiskData','getWarehouseData','getStrategySettings','saveStrategyCardSettings','saveStrategyCustomCard','saveStrategySettings','getStrategyData','saveStrategyMonthlyData','getAdminHomeIndicatorCount','getAdminSystemSettings','saveAdminSystemSettings','getAdminUsersSettings','saveAdminUsersSettings','sendManagerSetupLink','sendDomainReminder','getDomainReminderPreview','saveRiskIndicatorData','saveWarehouseIndicatorData','getBeneficiaryData','saveBeneficiaryIndicatorData','getSharedServicesData','saveSharedServicesIndicatorData'];
  (onlyNames||names).forEach(function(name){var original=globalThis[name];if(typeof original!=='function'||original.__authWrapped)return;var wrapped=function(){var args=Array.prototype.slice.call(arguments),root=!AUTH_CONTEXT_;try{
   
   if(root){
@@ -13730,7 +13739,7 @@ function beneficiarySpecs_() {
       requiredData: 'الفئة، والمنطقة، وعدد المستفيدين لكل منهما (نص حر).', formula: 'قائمة مدخلة؛ الإجمالي مجموع الأعداد.',
       performanceDirection: 'none', displayShape: 'table', shapes: ['table'], displayUnits: 2,
       monthlyList: true, inputFields: [],
-      listConfig: { property: 'items', maxRows: 200, addLabel: 'فئة ومنطقة', fields: [
+      listConfig: { property: 'items', maxRows: 200, addLabel: 'فئة ومنطقة', totalKey: 'count', totalLabel: 'إجمالي المستفيدين', emptyText: 'لا توجد بيانات توزيع مسجلة', fields: [
         { key: 'name', label: 'الفئة', type: 'text' },
         { key: 'region', label: 'المنطقة', type: 'text' },
         num('count', 'عدد المستفيدين')] } },
@@ -13751,6 +13760,7 @@ function beneficiarySpecs_() {
       requiredData: 'قيمة ساعة التطوع / ريال؛ والساعات تُقرأ من مؤشر المتطوعين النشطين وساعات التطوع.',
       formula: 'ساعات التطوع × قيمة ساعة التطوع.', performanceDirection: 'none', displayShape: 'number', shapes: ['number'],
       dependencies: ['BN07'],
+      productOf: { indicator: 'BN07', field: 'hours', factor: 'hourValue', caption: 'الساعات × قيمة الساعة' },
       inputFields: [
         { key: 'hours', label: 'ساعات التطوع — من مؤشر المتطوعين النشطين', type: 'number', readOnly: true, source: { indicatorCode: 'BN07', fields: ['hours'] } },
         { key: 'hourValue', label: 'قيمة ساعة التطوع / ريال', type: 'number' }] },
@@ -13780,11 +13790,132 @@ function beneficiarySpecs_() {
   }, item));
 }
 
+/*
+ * «الموارد والخدمات المشتركة» للجمعيات (TN15): مجال واحد يدمج N01 وN02 وN03 وN05، تراه الأداة برمز D11
+ * (لا يوجد إلا عند الجمعيات). مؤشراته SS01–SS14 مبنية على مؤشرات الموارد البشرية والشؤون الإدارية
+ * والمشتريات وتقنية المعلومات، مبسطة لحجم الجمعيات.
+ */
+function sharedSpecs_() {
+  const num = (key, label, extra) => Object.assign({ key: key, label: label, type: 'number' }, extra || {});
+  const int = (key, label) => num(key, label, { integer: true });
+  const ratio = (top, bottom) => ({ type: 'ratio', numerator: top, denominator: bottom, multiplier: 100 });
+  const base = (code, name, type, unit, extra) => Object.assign({
+    indicatorCode: code, name: name, type: type, unit: unit,
+    performanceDirection: type === 'إحصائية' ? 'none' : 'higher',
+    displayShape: 'number', shapes: ['number']
+  }, extra);
+  return [
+    base('SS01', 'أعداد الموظفين وإجمالي الرواتب', 'إحصائية', 'موظف / ريال', {
+      definition: 'عدد الموظفين القائمين وإجمالي رواتبهم الشهرية.', purpose: 'إظهار حجم القوى العاملة والرواتب.',
+      requiredData: 'عدد الموظفين، وإجمالي الرواتب.', formula: 'قيمتان مدخلتان مباشرة.',
+      displayShape: 'numbers', shapes: ['numbers'],
+      inputFields: [int('headcount', 'عدد الموظفين'), num('grossPayroll', 'إجمالي الرواتب / ريال')],
+      calculationConfig: { type: 'direct', numerator: 'headcount' } }),
+    base('SS02', 'التعيينات مقابل المغادرين', 'إحصائية', 'موظف', {
+      definition: 'أعداد المنضمين والمغادرين خلال الشهر.', purpose: 'متابعة حركة القوى العاملة.',
+      requiredData: 'عدد التعيينات، وعدد المغادرين.', formula: 'قيمتان مدخلتان مباشرة.',
+      displayShape: 'numbers', shapes: ['numbers'],
+      inputFields: [int('hires', 'عدد التعيينات'), int('leavers', 'عدد المغادرين')],
+      calculationConfig: { type: 'direct', numerator: 'hires' } }),
+    base('SS03', 'زيادات الرواتب', 'إحصائية', 'موظف / ريال شهرياً', {
+      definition: 'عدد المستفيدين من زيادات الرواتب ومجموع الزيادة الشهرية.', purpose: 'متابعة أثر الزيادات على تكلفة الرواتب.',
+      requiredData: 'عدد المستفيدين، ومجموع الزيادة الشهرية.', formula: 'قيمتان مدخلتان مباشرة.',
+      displayShape: 'numbers', shapes: ['numbers'],
+      inputFields: [int('beneficiaries', 'عدد المستفيدين'), num('increaseAmount', 'مجموع الزيادة الشهرية / ريال')],
+      calculationConfig: { type: 'direct', numerator: 'increaseAmount' } }),
+    base('SS04', 'التحول إلى الخدمات الإلكترونية', 'مؤشر أداء', '%', {
+      definition: 'نسبة إجراءات الموارد البشرية المحولة إلى خدمات إلكترونية.', purpose: 'متابعة أتمتة الخدمات.',
+      requiredData: 'الإجراءات القابلة للأتمتة، والمكتمل تحويلها.', formula: 'المكتمل تحويلها ÷ القابلة للأتمتة × 100.',
+      shapes: ['number', 'battery', 'pie'],
+      inputFields: [int('eligibleProcedures', 'الإجراءات القابلة للأتمتة'), int('digitizedProcedures', 'الإجراءات المكتمل تحويلها')],
+      calculationConfig: ratio('digitizedProcedures', 'eligibleProcedures'), pairs: [['digitizedProcedures', 'eligibleProcedures']] }),
+    base('SS05', 'تكلفة العمل الإضافي', 'مؤشر أداء', 'ريال', {
+      definition: 'عدد المستفيدين من العمل الإضافي وتكلفته خلال الشهر.', purpose: 'ضبط تكلفة العمل الإضافي.',
+      requiredData: 'عدد المستفيدين، وتكلفة العمل الإضافي.', formula: 'التقييم حسب التكلفة؛ الأقل أفضل.',
+      performanceDirection: 'lower', displayShape: 'numbers', shapes: ['numbers'],
+      inputFields: [int('beneficiaries', 'عدد المستفيدين'), num('overtimeAmount', 'تكلفة العمل الإضافي / ريال')],
+      calculationConfig: { type: 'direct', numerator: 'overtimeAmount' } }),
+    base('SS06', 'تكلفة الصيانة', 'مؤشر أداء', 'ريال', {
+      definition: 'إجمالي تكلفة الصيانة خلال الشهر.', purpose: 'ضبط تكلفة صيانة المقرات والمرافق.',
+      requiredData: 'إجمالي تكلفة الصيانة.', formula: 'قيمة مدخلة مباشرة؛ الأقل أفضل.',
+      performanceDirection: 'lower', inputFields: [num('cost', 'إجمالي تكلفة الصيانة / ريال')],
+      calculationConfig: { type: 'direct', numerator: 'cost' } }),
+    base('SS07', 'العقود والاتفاقيات التي تنتهي خلال الشهرين القادمين', 'إحصائية', 'عقد', {
+      definition: 'العقود والاتفاقيات (إيجار، منح، شراكات) التي تنتهي خلال الشهرين التاليين لشهر القياس.',
+      purpose: 'التنبيه المبكر لتجديد العقود والاتفاقيات.', requiredData: 'اسم العقد أو الاتفاقية، ونوعه، وتاريخ انتهائه.',
+      formula: 'عرض القائمة وعدد العقود.', displayShape: 'table', shapes: ['table'], displayUnits: 2, monthlyList: true, inputFields: [],
+      listConfig: { property: 'contracts', maxRows: 100, addLabel: 'عقد', dateWithinMonths: 2, emptyText: 'لا توجد عقود تنتهي خلال الشهرين القادمين',
+        fields: [
+          { key: 'name', label: 'العقد أو الاتفاقية', type: 'text' },
+          { key: 'kind', label: 'النوع', type: 'select', options: [['', 'اختر النوع'], ['lease', 'إيجار'], ['grant', 'منحة'], ['partnership', 'شراكة'], ['other', 'أخرى']] },
+          { key: 'endDate', label: 'تاريخ الانتهاء', type: 'date' }] } }),
+    base('SS08', 'حالة التراخيص والوثائق', 'إحصائية', 'وثيقة', {
+      definition: 'حالة شهادة تسجيل الجمعية وتراخيص جمع التبرعات ووثائق المقر.',
+      purpose: 'أهم مؤشر في المجال للجمعيات؛ انتهاء ترخيص جمع التبرعات يُعد مخالفة.',
+      requiredData: 'عدد الوثائق السارية لأكثر من 30 يوماً، والتي تنتهي خلال 30 يوماً، والمنتهية فعلياً.',
+      formula: 'عرض الأعداد والإجمالي.', displayShape: 'numbers', shapes: ['numbers'],
+      inputFields: [int('valid', 'سارية لأكثر من 30 يوماً'), int('expiring', 'تنتهي خلال 30 يوماً'), int('expired', 'منتهية فعلياً')],
+      calculationConfig: { type: 'direct', numerator: 'expired' } }),
+    base('SS09', 'المخالفات والغرامات الجديدة', 'إحصائية', 'مخالفة / ريال', {
+      definition: 'المخالفات الجديدة خلال الشهر وإجمالي غراماتها.', purpose: 'يرتبط بمعيار الامتثال والالتزام.',
+      requiredData: 'عدد المخالفات، وإجمالي الغرامات.', formula: 'قيمتان مدخلتان مباشرة.',
+      displayShape: 'numbers', shapes: ['numbers'],
+      inputFields: [int('count', 'عدد المخالفات'), num('amount', 'إجمالي الغرامات / ريال')],
+      calculationConfig: { type: 'direct', numerator: 'count' } }),
+    base('SS10', 'قيمة المشتريات', 'إحصائية', 'ريال', {
+      definition: 'قيمة أوامر الشراء خلال الشهر مقارنة بموازنة المشتريات.', purpose: 'متابعة حجم المشتريات واستهلاك موازنتها.',
+      requiredData: 'قيمة أوامر الشراء، وموازنة المشتريات.', formula: 'القيمة، ونسبتها من الموازنة.',
+      displayShape: 'numbers', shapes: ['numbers'],
+      inputFields: [num('amount', 'قيمة أوامر الشراء / ريال'), num('budget', 'موازنة المشتريات / ريال')],
+      pairPercent: { numerator: 'amount', denominator: 'budget', label: 'من الموازنة' },
+      calculationConfig: { type: 'direct', numerator: 'amount' } }),
+    base('SS11', 'الالتزام بالحصول على عروض أسعار', 'مؤشر أداء', '%', {
+      definition: 'نسبة أوامر الشراء الخاضعة لشرط عروض الأسعار المستوفية لعدد العروض المطلوب.',
+      purpose: 'دليل على سلامة الصرف أمام المانحين والجهة المشرفة.',
+      requiredData: 'الأوامر الخاضعة لشرط عروض الأسعار، والمستوفي منها.', formula: 'المستوفي ÷ الخاضعة × 100.',
+      shapes: ['number', 'battery', 'pie'],
+      inputFields: [int('eligibleOrders', 'الأوامر الخاضعة لشرط عروض الأسعار'), int('compliantOrders', 'المستوفي منها لعدد العروض المطلوب')],
+      calculationConfig: ratio('compliantOrders', 'eligibleOrders'), pairs: [['compliantOrders', 'eligibleOrders']] }),
+    base('SS12', 'أكبر خمسة أصناف مشتراة', 'إحصائية', 'ريال', {
+      definition: 'أكبر خمسة أصناف من حيث قيمة الشراء خلال الشهر.', purpose: 'معرفة أين تذهب قيمة المشتريات.',
+      requiredData: 'الصنف، وقيمة شرائه.', formula: 'قائمة مدخلة؛ الإجمالي مجموع القيم.',
+      displayShape: 'table', shapes: ['table'], displayUnits: 2, monthlyList: true, inputFields: [],
+      listConfig: { property: 'items', maxRows: 5, addLabel: 'صنف', carry: 'names', totalKey: 'value', totalLabel: 'ريال',
+        fields: [{ key: 'name', label: 'الصنف', type: 'text' }, num('value', 'قيمة شراء الصنف / ريال')] } }),
+    base('SS13', 'مستحقات الموردين ومدفوعاتهم', 'مؤشر أداء', '%', {
+      definition: 'نسبة ما سُدّد من مستحقات الموردين.', purpose: 'متابعة الالتزام بالسداد للموردين.',
+      requiredData: 'إجمالي مستحقات الموردين، والمسدد منها.', formula: 'المسدد ÷ المستحقات × 100.',
+      shapes: ['number', 'battery', 'pie'],
+      inputFields: [num('dueTotal', 'إجمالي مستحقات الموردين / ريال'), num('paidAgainstDue', 'المسدد من المستحقات / ريال')],
+      calculationConfig: ratio('paidAgainstDue', 'dueTotal'), pairs: [['paidAgainstDue', 'dueTotal']] }),
+    base('SS14', 'نجاح النسخ الاحتياطي', 'مؤشر أداء', '%', {
+      definition: 'نسبة عمليات النسخ الاحتياطي الناجحة من المجدولة.', purpose: 'مهم لحماية بيانات المستفيدين والمتبرعين.',
+      requiredData: 'العمليات المجدولة، والناجحة منها.', formula: 'الناجحة ÷ المجدولة × 100.',
+      shapes: ['number', 'battery', 'pie'],
+      inputFields: [int('scheduled', 'العمليات المجدولة'), int('successful', 'الناجحة منها')],
+      calculationConfig: ratio('successful', 'scheduled'), pairs: [['successful', 'scheduled']] })
+  ].map((item, index) => Object.assign({
+    domainCode: 'D11', enabled: true, isCustom: false, displayUnits: 1, displayOrientation: 'horizontal',
+    target: '', tolerancePercent: '', order: index + 1, measurementBasis: 'خلال شهر القياس.'
+  }, item));
+}
+
+// مجالات الجمعيات بالمحرك العام (TN12، TN15): التعريفات وورقة البيانات لكل رمز في الأداة.
+function npDomain_(toolCode) {
+  const domains = {
+    D13: { specs: beneficiarySpecs_, sheet: 'BeneficiaryData' },
+    D11: { specs: sharedSpecs_, sheet: 'SharedServicesData' }
+  };
+  const d = domains[toolCode];
+  if (!d) throw new Error('مجال غير صالح.');
+  return d;
+}
+
 // بنية المؤشر من التعريف فوق إعداداته المحفوظة (الاسم والنصوص والمستهدف والشكل يضبطها الأدمن).
-function beneficiaryApplySpec_(result) {
-  const spec = beneficiarySpecs_().find(x => x.indicatorCode === result.indicatorCode);
+function npDomainApplySpec_(toolCode, result) {
+  const spec = npDomain_(toolCode).specs().find(x => x.indicatorCode === result.indicatorCode);
   if (!spec) return result;
-  ['inputFields', 'listConfig', 'calculationConfig', 'shapes', 'monthlyList', 'dependencies', 'pairs', 'requiredData', 'formula']
+  ['inputFields', 'listConfig', 'calculationConfig', 'shapes', 'monthlyList', 'dependencies', 'pairs', 'pairPercent', 'productOf', 'requiredData', 'formula']
     .forEach(key => { if (spec[key] !== undefined) result[key] = JSON.parse(JSON.stringify(spec[key])); });
   ['definition', 'purpose', 'measurementBasis'].forEach(key => { if (!result[key]) result[key] = spec[key]; });
   result.type = spec.type;
@@ -13795,9 +13926,9 @@ function beneficiaryApplySpec_(result) {
   return result;
 }
 
-function getBeneficiaryData() {
+function npDomainData_(toolCode) {
   const book = SpreadsheetApp.openById(APP_CONFIG.SPREADSHEET_ID);
-  const sheet = book.getSheetByName('BeneficiaryData');
+  const sheet = book.getSheetByName(npDomain_(toolCode).sheet);
   const months = {};
   if (sheet && sheet.getLastRow() >= 2) {
     sheet.getRange(2, 1, sheet.getLastRow() - 1, 4).getValues().forEach(row => {
@@ -13817,12 +13948,12 @@ function getBeneficiaryData() {
   return { months: months };
 }
 
-function saveBeneficiaryIndicatorData(payload) {
-  if (!payload || payload.domainCode !== 'D13') throw new Error('طلب حفظ غير صالح.');
+function npDomainSave_(toolCode, payload) {
+  if (!payload || payload.domainCode !== toolCode) throw new Error('طلب حفظ غير صالح.');
   const period = String(payload.period || '');
   if (!financeEntryPeriods_().includes(period)) throw new Error('الإدخال متاح للشهر الحالي والسابق فقط.');
   const code = String(payload.indicatorCode || '');
-  const item = getIndicatorSettings('D13').indicators.find(x => x.indicatorCode === code);
+  const item = getIndicatorSettings(toolCode).indicators.find(x => x.indicatorCode === code);
   if (!item || !(item.enabled === true || String(item.enabled).toLowerCase() === 'true')) throw new Error('المؤشر غير معروف أو معطل.');
   const src = payload.data;
   if (!src || typeof src !== 'object' || Array.isArray(src)) throw new Error('بيانات المؤشر غير صالحة.');
@@ -13851,14 +13982,33 @@ function saveBeneficiaryIndicatorData(payload) {
     const rows = src[config.property] === undefined ? [] : src[config.property];
     if (!Array.isArray(rows) || rows.length > (config.maxRows || 200)) throw new Error('القائمة غير صالحة.');
     const seen = new Set();
+    const lastMonth = (() => {
+      const d = new Date(period + '-01T12:00:00Z');
+      d.setUTCMonth(d.getUTCMonth() + Number(config.dateWithinMonths || 0));
+      return d.toISOString().slice(0, 7);
+    })();
     clean[config.property] = rows.map((row, index) => {
       if (!row || typeof row !== 'object' || Array.isArray(row)) throw new Error('بيانات البند ' + (index + 1) + ' غير صالحة.');
       const out = {};
       config.fields.forEach(field => {
-        out[field.key] = field.type === 'number' ? number(row[field.key], field, true) : text(row[field.key], field);
+        if (field.type === 'number') {
+          out[field.key] = number(row[field.key], field, true);
+        } else if (field.type === 'select') {
+          if (!(field.options || []).some(o => o[0] && o[0] === row[field.key])) throw new Error('اختر ' + field.label + '.');
+          out[field.key] = row[field.key];
+        } else if (field.type === 'date') {
+          const value = String(row[field.key] || '');
+          if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) throw new Error('أدخل تاريخاً صحيحاً: ' + field.label);
+          if (config.dateWithinMonths && (value.slice(0, 7) <= period || value.slice(0, 7) > lastMonth)) {
+            throw new Error('تاريخ الانتهاء يجب أن يكون خلال الشهرين التاليين لشهر القياس.');
+          }
+          out[field.key] = value;
+        } else {
+          out[field.key] = text(row[field.key], field);
+        }
       });
-      const key = config.fields.filter(f => f.type !== 'number').map(f => String(out[f.key]).normalize('NFC').replace(/\s+/g, ' ').toLowerCase()).join('|');
-      if (seen.has(key)) throw new Error('بند مكرر: ' + config.fields.filter(f => f.type !== 'number').map(f => out[f.key]).join(' / '));
+      const key = config.fields.filter(f => f.type === 'text').map(f => String(out[f.key]).normalize('NFC').replace(/\s+/g, ' ').toLowerCase()).join('|');
+      if (seen.has(key)) throw new Error('بند مكرر: ' + config.fields.filter(f => f.type === 'text').map(f => out[f.key]).join(' / '));
       seen.add(key);
       return out;
     });
@@ -13874,13 +14024,14 @@ function saveBeneficiaryIndicatorData(payload) {
     });
   }
 
-  const lock = tenantLock_('data-D13');
+  const lock = tenantLock_('data-' + toolCode);
   lock.waitLock(30000);
   try {
+    const sheetName = npDomain_(toolCode).sheet;
     const book = SpreadsheetApp.openById(APP_CONFIG.SPREADSHEET_ID);
-    let sheet = book.getSheetByName('BeneficiaryData');
+    let sheet = book.getSheetByName(sheetName);
     if (!sheet) {
-      sheet = book.insertSheet('BeneficiaryData');
+      sheet = book.insertSheet(sheetName);
       sheet.getRange(1, 1, 1, 4).setValues([['period', 'indicatorCode', 'dataJSON', 'updatedAt']]);
     }
     const rows = sheet.getLastRow() > 1 ? sheet.getRange(2, 1, sheet.getLastRow() - 1, 4).getValues() : [];
@@ -13905,6 +14056,13 @@ function saveBeneficiaryIndicatorData(payload) {
     lock.releaseLock();
   }
 }
+
+function beneficiaryApplySpec_(result) { return npDomainApplySpec_('D13', result); }
+function getBeneficiaryData() { return npDomainData_('D13'); }
+function saveBeneficiaryIndicatorData(payload) { return npDomainSave_('D13', payload); }
+function sharedApplySpec_(result) { return npDomainApplySpec_('D11', result); }
+function getSharedServicesData() { return npDomainData_('D11'); }
+function saveSharedServicesIndicatorData(payload) { return npDomainSave_('D11', payload); }
 
 
 /*

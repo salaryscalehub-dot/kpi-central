@@ -14,7 +14,7 @@
   // للدوال ذات المجال: المجالات المسموحة الآن. غير المذكور يعيد «لم تُنقل بعد».
   // أوراق بيانات المجالات (كلها بشكل period، indicatorCode، dataJSON، updatedAt).
   var DATA_SHEETS = { D02: 'AdministrativeData', D03: 'ProcurementData', D04: 'FinanceData', D05: 'ITData', D06: 'ProjectsData',
-    D07: 'BDData', D08: 'LegalData', D10: 'WarehouseData', D12: 'RiskData', D13: 'BeneficiaryData' };
+    D07: 'BDData', D08: 'LegalData', D10: 'WarehouseData', D11: 'SharedServicesData', D12: 'RiskData', D13: 'BeneficiaryData' };
   var CORE = ['D01'].concat(Object.keys(DATA_SHEETS));
   // المجالات الأساسية المنقولة، والمخصصة (D001 فما فوق، الدفعة 3).
   var ANY = { indexOf: function (d) { return CORE.indexOf(d) >= 0 || /^D\d{3}$/.test(d) ? 0 : -1; } };
@@ -34,6 +34,7 @@
     getWarehouseData: null,
     getRiskData: null,
     getBeneficiaryData: null,
+    getSharedServicesData: null,
     saveUnifiedDomainIndicatorData: CORE,
     getEntryCatalog: ANY,
     saveEntryCatalog: ANY,
@@ -225,6 +226,13 @@
     BD07: { card: [[/^الفرصة$/, 'الجهة أو الحملة'], [/^الاحتمال$/, 'احتمال التحقق'], [/^الإغلاق$/, 'الشهر المتوقع']] },
     BD08: { card: [[/عميل جديد/g, 'جهة جديدة'], [/قيمة التعاقد/g, 'قيمة الالتزامات'], [/عميل/g, 'جهة']] },
     BD09: { removed: true },
+    // المستودعات والتبرعات العينية (TN15): يبقى WH01 وWH03 وWH04 وWH05.
+    WH01: { texts: { name: 'قيمة المخزون مع التبرعات العينية الواردة', definition: 'إجمالي القيمة المالية للمخزون، ومنه التبرعات العينية الواردة، مع قيمة مخزون كل مستودع ونسبته من الإجمالي.' } },
+    WH02: { removed: true },
+    WH06: { removed: true },
+    WH07: { removed: true },
+    WH08: { removed: true },
+    WH09: { removed: true },
     // الحوكمة والامتثال (TN14): الجديدة في riskNonprofitSpecs_؛ وحُذف سجل المخاطر وملاحظات المراجعة القديمة.
     RK01: { removed: true },
     RK03: { removed: true },
@@ -987,6 +995,7 @@
   L('(function () { var o = projectsSpecs_; projectsSpecs_ = function () { return window.__kpiNpSpecs(o.apply(this, arguments)); }; })();');
   L('(function () { var o = financeSpecs_; financeSpecs_ = function () { return window.__kpiNpSpecs(o.apply(this, arguments), financeNonprofitSpecs_); }; })();');
   L('(function () { var o = bdSpecs_; bdSpecs_ = function () { return window.__kpiNpSpecs(o.apply(this, arguments), bdNonprofitSpecs_); }; })();');
+  L('(function () { var o = warehouseSpecs_; warehouseSpecs_ = function () { return window.__kpiNpSpecs(o.apply(this, arguments)); }; })();');
   L('(function () { var o = riskSpecs_; riskSpecs_ = function () { return window.__kpiNpSpecs(o.apply(this, arguments), riskNonprofitSpecs_); }; })();');
   // TN3: للجمعية فقط، يقبل التحقق عدد مجالاتها الأساسية بدل الـ11 (القطاع الخاص كما هو: __kpiNpDomainCount = 0).
   L('(function () { var v = validatePayload_; validatePayload_ = function (p) {' +
