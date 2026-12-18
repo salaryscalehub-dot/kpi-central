@@ -150,6 +150,7 @@ function include(fileName) {
     'Legal',
     'Strategy',
     'Risk',
+    'Beneficiaries',
     'Warehouse',
     'Billing'
   ];
@@ -1201,6 +1202,8 @@ function getIndicatorSettingsCore_(domainCode) {
             }
           }
         }
+
+        if (domainCode === 'D13') beneficiaryApplySpec_(result);
 
         if (domainCode === 'D12') {
           result.listConfig = riskEntryListConfig_(result.indicatorCode);
@@ -5459,6 +5462,9 @@ function saveUnifiedDomainIndicatorData(payload){
     return saveLegalIndicatorData(payload);
   }
 
+  if (payload && payload.domainCode === 'D13') {
+    return saveBeneficiaryIndicatorData(payload);
+  }
   if (payload && payload.domainCode === 'D12') {
     return saveRiskIndicatorData(payload);
   }
@@ -6991,7 +6997,7 @@ function dashboardLayoutSettings_(item, source) {
 
 function saveDashboardOrder(payload) {
 const supported = [
-  'D01', 'D02', 'D03', 'D04', 'D05', 'D06', 'D07', 'D08', 'D09', 'D10', 'D12'
+  'D01', 'D02', 'D03', 'D04', 'D05', 'D06', 'D07', 'D08', 'D09', 'D10', 'D12', 'D13'
 ];
 
   if (
@@ -9895,7 +9901,8 @@ function indicatorSourceDisableGuard_(payload) {
     D05: {IT02: ['IT01']},
     D06: {PM01: ['PM02', 'PM03', 'PM06', 'PM07']},
     D07: {BD01: ['BD04', 'BD05', 'BD09']},
-    D12: {RK05: ['RK03']}
+    D12: {RK05: ['RK03']},
+    D13: {BN07: ['BN08']}
   };
   const sourceDependents = relationsByDomain[payload.domainCode];
   if (!sourceDependents) return;
@@ -10030,7 +10037,8 @@ function saveIndicatorTargets(payload) {
       'D07',
       'D08',
       'D10',
-      'D12'
+      'D12',
+      'D13'
     ].includes(payload.domainCode) ||
     !payload.values ||
     typeof payload.values !== 'object' ||
@@ -10495,7 +10503,8 @@ function entryCatalogRead_(book, domain, descriptors) {
   D06: 'ProjectsData',
   D07: 'BDData',
   D08: 'LegalData',
-  D12: 'RiskData'
+  D12: 'RiskData',
+  D13: 'BeneficiaryData'
 };
 
   const source = book.getSheetByName(
@@ -10557,7 +10566,7 @@ function entryCatalogRead_(book, domain, descriptors) {
 function getEntryCatalog(domainCode) {
   const domain = String(domainCode || '');
 
-  if (!/^(?:D0[1-8]|D10|D12|D\d{3})$/.test(domain)) {
+  if (!/^(?:D0[1-8]|D10|D12|D13|D\d{3})$/.test(domain)) {
     throw new Error('مجال غير صالح.');
   }
 
@@ -10581,7 +10590,7 @@ function saveEntryCatalog(payload) {
     payload && payload.domainCode || ''
   );
 
-  if (!/^(?:D0[1-8]|D10|D12)$/.test(domain)) {
+  if (!/^(?:D0[1-8]|D10|D12|D13)$/.test(domain)) {
   throw new Error('مجال غير صالح.');
 }
 
@@ -12902,7 +12911,7 @@ function authJson_(key){var v=authProps_().getProperty(key);if(!v)return null;tr
 function isSupportedManagerDomainCode_(code) {
   var value = String(code || '').trim();
 
-  return /^D(?:0[1-9]|1[0-2])$/.test(value) ||
+  return /^D(?:0[1-9]|1[0-3])$/.test(value) ||
          /^D\d{3}$/.test(value);
 }
 function createManagerEntryTicket(sessionToken, traceId) {
@@ -12912,7 +12921,7 @@ function createManagerEntryTicket(sessionToken, traceId) {
     var session = authSession_(String(sessionToken || ''));
     var domainCode = String(session.domainCode || '');
 
-    var validBuiltIn = /^D(?:0[1-9]|1[0-2])$/.test(domainCode);
+    var validBuiltIn = /^D(?:0[1-9]|1[0-3])$/.test(domainCode);
     var validCustom = /^D\d{3}$/.test(domainCode);
 
     // تذكرة دخول لمرة واحدة للأدمن والمديرين: تنقل الجلسة إلى صفحة اللوحة عبر الرابط،
@@ -12973,7 +12982,7 @@ function consumeManagerEntryTicket_(ticket) {
     var session = authSession_(data.sessionToken);
     var domainCode = String(session.domainCode || '');
 
-    var validBuiltIn = /^D(?:0[1-9]|1[0-2])$/.test(domainCode);
+    var validBuiltIn = /^D(?:0[1-9]|1[0-3])$/.test(domainCode);
     var validCustom = /^D\d{3}$/.test(domainCode);
 
     cache.remove(key); // تُستخدم مرة واحدة
@@ -13022,7 +13031,8 @@ function domainEntryPage_(code) {
     D08: 'legal-entry',
     D09: 'strategy-entry',
     D10: 'warehouse-entry',
-    D12: 'risk-entry'
+    D12: 'risk-entry',
+    D13: 'ben-entry'
   };
 
   return pages[value] || 'domain';
@@ -13038,7 +13048,7 @@ function buildDomainReminderMessage_(domainCode,period){
   var code=String(domainCode||'');
   var p=String(period||'');
   var isCustom=/^D\d{3}$/.test(code);
-  var isBuiltIn=/^D(?:0[1-9]|1[0-2])$/.test(code);
+  var isBuiltIn=/^D(?:0[1-9]|1[0-3])$/.test(code);
 
   if(!isCustom&&!isBuiltIn) {
     throw new Error('رمز المجال غير صحيح.');
@@ -13181,7 +13191,7 @@ function getDomainReminderPreview(domainCode,period){
  var message=buildDomainReminderMessage_(domainCode,period);return {success:true,email:message.email,subject:message.subject,body:message.body,url:message.url,domainName:message.domainName,periodLabel:message.periodLabel};
 }
 function sendManagerSetupLink(domainCode){
- var code=String(domainCode||'');if(!/^D(?:0[1-9]|1[0-2])$/.test(code))throw new Error('رمز المجال غير صحيح.');
+ var code=String(domainCode||'');if(!/^D(?:0[1-9]|1[0-3])$/.test(code))throw new Error('رمز المجال غير صحيح.');
  var settings=getCompanySettings(),domain=(settings.domains||[]).find(function(d){return String(d.code)===code;});
  if(!domain||domain.enabled===false||String(domain.enabled).toLowerCase()==='false')throw new Error('المجال غير مفعّل.');
  var email=String(domain.responsibleEmail||'').trim().toLowerCase();if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))throw new Error('أدخل بريداً إلكترونياً صحيحاً لمدير المجال واحفظه أولاً.');
@@ -13370,7 +13380,7 @@ function loginIndexAdd_(email, tenantId) {
 }
 function authSession_(token){
 if(!token)throw new Error('انتهت الجلسة. سجّل الدخول مجدداً.');var value=CacheService.getScriptCache().get('AUTH_SESSION_'+authHash_(token,'session'));if(!value)throw new Error('انتهت الجلسة. سجّل الدخول مجدداً.');var session=JSON.parse(value);if(!session||!/^C\d{4,}$/.test(String(session.tenantId||'')))throw new Error('انتهت الجلسة. سجّل الدخول مجدداً.');if(session.display&&!displaySessionValid_(session))throw new Error('رابط شاشة العرض أُلغي. اطلب رابطاً جديداً من أدمن منشأتك.');authAssertTenantActive_(session.tenantId);return session;}
-function authDomainForMethod_(name){var m={getWarehouseData:'D10',saveWarehouseIndicatorData:'D10',getRiskData:'D12',saveRiskIndicatorData:'D12',getHRData:'D01',saveHRData:'D01',getAdministrativeSettings:'D02',getAdministrativeData:'D02',saveAdministrativeData:'D02',getProcurementSettings:'D03',getProcurementData:'D03',saveProcurementData:'D03',getFinanceSettings:'D04',getFinanceData:'D04',saveFinanceIndicatorData:'D04',getProjectsSettings:'D06',getProjectsData:'D06',saveProjectsIndicatorData:'D06',getITSettings:'D05',getITData:'D05',saveITIndicatorData:'D05',getBDSettings:'D07',getBDData:'D07',saveBDIndicatorData:'D07',getLegalData:'D08',saveLegalIndicatorData:'D08',getStrategySettings:'D09',getStrategyData:'D09',saveStrategyMonthlyData:'D09'};return m[name]||'';}
+function authDomainForMethod_(name){var m={getWarehouseData:'D10',saveWarehouseIndicatorData:'D10',getRiskData:'D12',saveRiskIndicatorData:'D12',getBeneficiaryData:'D13',saveBeneficiaryIndicatorData:'D13',getHRData:'D01',saveHRData:'D01',getAdministrativeSettings:'D02',getAdministrativeData:'D02',saveAdministrativeData:'D02',getProcurementSettings:'D03',getProcurementData:'D03',saveProcurementData:'D03',getFinanceSettings:'D04',getFinanceData:'D04',saveFinanceIndicatorData:'D04',getProjectsSettings:'D06',getProjectsData:'D06',saveProjectsIndicatorData:'D06',getITSettings:'D05',getITData:'D05',saveITIndicatorData:'D05',getBDSettings:'D07',getBDData:'D07',saveBDIndicatorData:'D07',getLegalData:'D08',saveLegalIndicatorData:'D08',getStrategySettings:'D09',getStrategyData:'D09',saveStrategyMonthlyData:'D09'};return m[name]||'';}
 function authAuthorize_(name, args, session) {
   if (session.role === 'admin') return;
 
@@ -13432,7 +13442,7 @@ function authAuthorize_(name, args, session) {
 }
 function authInstall_(onlyNames){
  var names=['getCustomDomainRuntime',
-'saveCustomDomainIndicatorValue','getCompanySettings','saveCompanySettings','getHRData','saveHRData','getAdministrativeSettings','saveAdministrativeSettings','getAdministrativeData','saveAdministrativeData','getProcurementSettings','saveProcurementSettings','getProcurementData','saveProcurementData','getFinanceSettings','saveFinanceSettings','getFinanceData','saveFinanceIndicatorData','saveUnifiedDomainIndicatorData','getProjectsSettings','saveProjectsSettings','getProjectsData','saveProjectsIndicatorData','saveDashboardOrder','getITSettings','saveITSettings','getITData','saveITIndicatorData','getBDSettings','saveBDSettings','getBDData','saveBDIndicatorData','getIndicatorSettings','saveIndicatorSettings','saveIndicatorTargets','getEntryCatalog','saveEntryCatalog','setupAdministrativeServiceIndicator','getLegalData','saveLegalIndicatorData','getRiskData','getWarehouseData','getStrategySettings','saveStrategyCardSettings','saveStrategyCustomCard','saveStrategySettings','getStrategyData','saveStrategyMonthlyData','getAdminHomeIndicatorCount','getAdminSystemSettings','saveAdminSystemSettings','getAdminUsersSettings','saveAdminUsersSettings','sendManagerSetupLink','sendDomainReminder','getDomainReminderPreview','saveRiskIndicatorData','saveWarehouseIndicatorData'];
+'saveCustomDomainIndicatorValue','getCompanySettings','saveCompanySettings','getHRData','saveHRData','getAdministrativeSettings','saveAdministrativeSettings','getAdministrativeData','saveAdministrativeData','getProcurementSettings','saveProcurementSettings','getProcurementData','saveProcurementData','getFinanceSettings','saveFinanceSettings','getFinanceData','saveFinanceIndicatorData','saveUnifiedDomainIndicatorData','getProjectsSettings','saveProjectsSettings','getProjectsData','saveProjectsIndicatorData','saveDashboardOrder','getITSettings','saveITSettings','getITData','saveITIndicatorData','getBDSettings','saveBDSettings','getBDData','saveBDIndicatorData','getIndicatorSettings','saveIndicatorSettings','saveIndicatorTargets','getEntryCatalog','saveEntryCatalog','setupAdministrativeServiceIndicator','getLegalData','saveLegalIndicatorData','getRiskData','getWarehouseData','getStrategySettings','saveStrategyCardSettings','saveStrategyCustomCard','saveStrategySettings','getStrategyData','saveStrategyMonthlyData','getAdminHomeIndicatorCount','getAdminSystemSettings','saveAdminSystemSettings','getAdminUsersSettings','saveAdminUsersSettings','sendManagerSetupLink','sendDomainReminder','getDomainReminderPreview','saveRiskIndicatorData','saveWarehouseIndicatorData','getBeneficiaryData','saveBeneficiaryIndicatorData'];
  (onlyNames||names).forEach(function(name){var original=globalThis[name];if(typeof original!=='function'||original.__authWrapped)return;var wrapped=function(){var args=Array.prototype.slice.call(arguments),root=!AUTH_CONTEXT_;try{
   
   if(root){
@@ -13490,6 +13500,223 @@ function resendRequest_(path, method, payload) {
 /* ========================================
    المخاطر والالتزام والمراجعة الداخلية — D12
 ======================================== */
+/* =========================================================
+   «المستفيدون والتطوع» للجمعيات (TN12): مجال بلا مقابل في القطاع الخاص.
+   تراه الأداة برمز D13 (المجال N13 في القاعدة، family = D13)، ولا يوجد إلا عند الجمعيات.
+   التعريفات وقواعد الإدخال هنا؛ والبيانات في ورقة BeneficiaryData كبقية المجالات.
+========================================================= */
+
+function beneficiarySpecs_() {
+  const num = (key, label, extra) => Object.assign({ key: key, label: label, type: 'number', integer: true }, extra || {});
+  const pct = (key, label) => ({ key: key, label: label, type: 'number', max: 100 });
+  return [
+    { indicatorCode: 'BN01', name: 'المستفيدون الفعليون مقابل المستهدف', type: 'مؤشر أداء', unit: 'مستفيد',
+      definition: 'عدد المستفيدين الفعليين خلال الشهر مقارنة بالمستهدف.', purpose: 'متابعة الوصول إلى المستفيدين المستهدفين.',
+      requiredData: 'عدد المستفيدين الفعليين خلال الشهر؛ والمستهدف يضعه الأدمن.', formula: 'العدد الفعلي مقارنة بالمستهدف.',
+      performanceDirection: 'higher', displayShape: 'number', shapes: ['number', 'battery'],
+      inputFields: [num('beneficiaries', 'عدد المستفيدين الفعليين خلال الشهر')],
+      calculationConfig: { type: 'direct', numerator: 'beneficiaries' } },
+    { indicatorCode: 'BN02', name: 'رضا المستفيدين', type: 'مؤشر أداء', unit: '%',
+      definition: 'نسبة رضا المستفيدين من الاستبيان.', purpose: 'متابعة جودة الخدمة من منظور المستفيد.',
+      requiredData: 'نسبة رضا المستفيدين من الاستبيان.', formula: 'قيمة مدخلة مباشرة.',
+      performanceDirection: 'higher', displayShape: 'number', shapes: ['number', 'battery', 'pie', 'face'],
+      inputFields: [pct('satisfaction', 'نسبة رضا المستفيدين %')],
+      calculationConfig: { type: 'direct', numerator: 'satisfaction' } },
+    { indicatorCode: 'BN03', name: 'متوسط زمن معالجة طلب المستفيد', type: 'مؤشر أداء', unit: 'يوم',
+      definition: 'متوسط عدد الأيام لمعالجة طلب المستفيد.', purpose: 'متابعة سرعة الاستجابة للمستفيدين.',
+      requiredData: 'عدد الطلبات المعالجة، وإجمالي أيام معالجتها.', formula: 'إجمالي أيام المعالجة ÷ عدد الطلبات المعالجة.',
+      performanceDirection: 'lower', displayShape: 'number', shapes: ['number'],
+      inputFields: [num('requests', 'عدد الطلبات المعالجة'), num('totalDays', 'إجمالي أيام معالجتها', { integer: false })],
+      calculationConfig: { type: 'ratio', numerator: 'totalDays', denominator: 'requests', multiplier: 1 } },
+    { indicatorCode: 'BN04', name: 'نسبة التحول من الرعاية إلى التمكين', type: 'مؤشر أداء', unit: '%',
+      definition: 'نسبة المستفيدين المتحولين من الرعاية إلى التمكين من المستهدفين بالتمكين.', purpose: 'أبسط مؤشر للأثر.',
+      requiredData: 'المستفيدون المستهدفون بالتمكين، والمتحولون منهم.', formula: 'المتحولون ÷ المستهدفون بالتمكين × 100.',
+      performanceDirection: 'higher', displayShape: 'number', shapes: ['number', 'battery', 'pie'],
+      inputFields: [num('targeted', 'المستفيدون المستهدفون بالتمكين'), num('empowered', 'المتحولون منهم إلى التمكين')],
+      calculationConfig: { type: 'ratio', numerator: 'empowered', denominator: 'targeted', multiplier: 100 },
+      pairs: [['empowered', 'targeted']] },
+    { indicatorCode: 'BN05', name: 'توزيع المستفيدين حسب الفئة والمنطقة', type: 'إحصائية', unit: 'مستفيد',
+      definition: 'أعداد المستفيدين موزعة على الفئات والمناطق.', purpose: 'معرفة من نخدم وأين.',
+      requiredData: 'الفئة، والمنطقة، وعدد المستفيدين لكل منهما (نص حر).', formula: 'قائمة مدخلة؛ الإجمالي مجموع الأعداد.',
+      performanceDirection: 'none', displayShape: 'table', shapes: ['table'], displayUnits: 2,
+      monthlyList: true, inputFields: [],
+      listConfig: { property: 'items', maxRows: 200, addLabel: 'فئة ومنطقة', fields: [
+        { key: 'name', label: 'الفئة', type: 'text' },
+        { key: 'region', label: 'المنطقة', type: 'text' },
+        num('count', 'عدد المستفيدين')] } },
+    { indicatorCode: 'BN06', name: 'نسبة الطلبات المقبولة', type: 'إحصائية', unit: '%',
+      definition: 'نسبة الطلبات المقبولة من الطلبات المدروسة.', purpose: 'متابعة معايير القبول وحجم الطلب.',
+      requiredData: 'الطلبات المدروسة، والمقبول منها.', formula: 'المقبولة ÷ المدروسة × 100.',
+      performanceDirection: 'none', displayShape: 'number', shapes: ['number', 'pie'],
+      inputFields: [num('studied', 'الطلبات المدروسة'), num('accepted', 'المقبول منها')],
+      calculationConfig: { type: 'ratio', numerator: 'accepted', denominator: 'studied', multiplier: 100 },
+      pairs: [['accepted', 'studied']] },
+    { indicatorCode: 'BN07', name: 'المتطوعون النشطون وساعات التطوع', type: 'إحصائية', unit: 'متطوع / ساعة',
+      definition: 'عدد المتطوعين النشطين وساعات التطوع خلال الشهر.', purpose: 'متابعة حجم العمل التطوعي.',
+      requiredData: 'عدد المتطوعين النشطين، وعدد ساعات التطوع.', formula: 'قيمتان مدخلتان مباشرة.',
+      performanceDirection: 'none', displayShape: 'numbers', shapes: ['numbers'],
+      inputFields: [num('volunteers', 'عدد المتطوعين النشطين'), num('hours', 'عدد ساعات التطوع', { integer: false })] },
+    { indicatorCode: 'BN08', name: 'القيمة الاقتصادية للتطوع', type: 'إحصائية', unit: 'ريال',
+      definition: 'القيمة الاقتصادية لساعات التطوع.', purpose: 'تُعرض للمانحين إسهاماً عينياً.',
+      requiredData: 'قيمة ساعة التطوع / ريال؛ والساعات تُقرأ من مؤشر المتطوعين النشطين وساعات التطوع.',
+      formula: 'ساعات التطوع × قيمة ساعة التطوع.', performanceDirection: 'none', displayShape: 'number', shapes: ['number'],
+      dependencies: ['BN07'],
+      inputFields: [
+        { key: 'hours', label: 'ساعات التطوع — من مؤشر المتطوعين النشطين', type: 'number', readOnly: true, source: { indicatorCode: 'BN07', fields: ['hours'] } },
+        { key: 'hourValue', label: 'قيمة ساعة التطوع / ريال', type: 'number' }] },
+    { indicatorCode: 'BN09', name: 'نسبة استمرار المتطوعين', type: 'مؤشر أداء', unit: '%',
+      definition: 'نسبة المتطوعين المستمرين من المتطوعين في بداية الفترة.', purpose: 'متابعة الاحتفاظ بالمتطوعين.',
+      requiredData: 'المتطوعون في بداية الفترة، والمستمرون منهم.', formula: 'المستمرون ÷ المتطوعون في بداية الفترة × 100.',
+      performanceDirection: 'higher', displayShape: 'number', shapes: ['number', 'battery', 'pie'],
+      inputFields: [num('startVolunteers', 'المتطوعون في بداية الفترة'), num('retained', 'المستمرون منهم')],
+      calculationConfig: { type: 'ratio', numerator: 'retained', denominator: 'startVolunteers', multiplier: 100 },
+      pairs: [['retained', 'startVolunteers']] },
+    { indicatorCode: 'BN10', name: 'نسبة شغل الفرص التطوعية المنشورة', type: 'مؤشر أداء', unit: '%',
+      definition: 'نسبة الفرص التطوعية المشغولة من الفرص المنشورة.', purpose: 'متابعة جاذبية الفرص التطوعية.',
+      requiredData: 'الفرص التطوعية المنشورة، والمشغول منها.', formula: 'المشغولة ÷ المنشورة × 100.',
+      performanceDirection: 'higher', displayShape: 'number', shapes: ['number', 'battery', 'pie'],
+      inputFields: [num('published', 'الفرص التطوعية المنشورة'), num('filled', 'المشغول منها')],
+      calculationConfig: { type: 'ratio', numerator: 'filled', denominator: 'published', multiplier: 100 },
+      pairs: [['filled', 'published']] },
+    { indicatorCode: 'BN11', name: 'رضا المتطوعين', type: 'مؤشر أداء', unit: '%',
+      definition: 'نسبة رضا المتطوعين من الاستبيان.', purpose: 'متابعة تجربة المتطوعين.',
+      requiredData: 'نسبة رضا المتطوعين من الاستبيان.', formula: 'قيمة مدخلة مباشرة.',
+      performanceDirection: 'higher', displayShape: 'number', shapes: ['number', 'battery', 'pie', 'face'],
+      inputFields: [pct('satisfaction', 'نسبة رضا المتطوعين %')],
+      calculationConfig: { type: 'direct', numerator: 'satisfaction' } }
+  ].map((item, index) => Object.assign({
+    domainCode: 'D13', enabled: true, isCustom: false, displayUnits: 1, displayOrientation: 'horizontal',
+    target: '', tolerancePercent: '', order: index + 1, measurementBasis: 'خلال شهر القياس.'
+  }, item));
+}
+
+// بنية المؤشر من التعريف فوق إعداداته المحفوظة (الاسم والنصوص والمستهدف والشكل يضبطها الأدمن).
+function beneficiaryApplySpec_(result) {
+  const spec = beneficiarySpecs_().find(x => x.indicatorCode === result.indicatorCode);
+  if (!spec) return result;
+  ['inputFields', 'listConfig', 'calculationConfig', 'shapes', 'monthlyList', 'dependencies', 'pairs', 'requiredData', 'formula']
+    .forEach(key => { if (spec[key] !== undefined) result[key] = JSON.parse(JSON.stringify(spec[key])); });
+  ['definition', 'purpose', 'measurementBasis'].forEach(key => { if (!result[key]) result[key] = spec[key]; });
+  result.type = spec.type;
+  result.unit = result.unit || spec.unit;
+  result.performanceDirection = spec.type === 'إحصائية' ? 'none' : (result.performanceDirection === 'lower' || result.performanceDirection === 'higher' ? result.performanceDirection : spec.performanceDirection);
+  result.derived = false;
+  if (!spec.shapes.includes(result.displayShape)) result.displayShape = spec.displayShape;
+  return result;
+}
+
+function getBeneficiaryData() {
+  const book = SpreadsheetApp.openById(APP_CONFIG.SPREADSHEET_ID);
+  const sheet = book.getSheetByName('BeneficiaryData');
+  const months = {};
+  if (sheet && sheet.getLastRow() >= 2) {
+    sheet.getRange(2, 1, sheet.getLastRow() - 1, 4).getValues().forEach(row => {
+      const period = row[0] instanceof Date
+        ? Utilities.formatDate(row[0], 'Asia/Riyadh', 'yyyy-MM')
+        : String(row[0] || '').replace(/^'/, '').slice(0, 7);
+      const code = String(row[1] || '');
+      if (!period || !code) return;
+      if (!months[period]) months[period] = {};
+      try {
+        months[period][code] = JSON.parse(String(row[2] || '{}'));
+      } catch (e) {
+        throw new Error('تعذر قراءة بيانات بطاقة ' + code + '.');
+      }
+    });
+  }
+  return { months: months };
+}
+
+function saveBeneficiaryIndicatorData(payload) {
+  if (!payload || payload.domainCode !== 'D13') throw new Error('طلب حفظ غير صالح.');
+  const period = String(payload.period || '');
+  if (!financeEntryPeriods_().includes(period)) throw new Error('الإدخال متاح للشهر الحالي والسابق فقط.');
+  const code = String(payload.indicatorCode || '');
+  const item = getIndicatorSettings('D13').indicators.find(x => x.indicatorCode === code);
+  if (!item || !(item.enabled === true || String(item.enabled).toLowerCase() === 'true')) throw new Error('المؤشر غير معروف أو معطل.');
+  const src = payload.data;
+  if (!src || typeof src !== 'object' || Array.isArray(src)) throw new Error('بيانات المؤشر غير صالحة.');
+
+  const number = (value, field, required) => {
+    if (value === '' || value === null || value === undefined) {
+      if (required) throw new Error('أكمل ' + field.label + '.');
+      return null;
+    }
+    const n = Number(value);
+    if ((typeof value !== 'number' && typeof value !== 'string') || !Number.isFinite(n) || n < 0) throw new Error('أدخل رقماً صحيحاً غير سالب في: ' + field.label);
+    if (field.integer && !Number.isInteger(n)) throw new Error('أدخل عدداً صحيحاً في: ' + field.label);
+    if (field.max !== undefined && n > field.max) throw new Error('القيمة في «' + field.label + '» لا تتجاوز ' + field.max + '.');
+    return n;
+  };
+  const text = (value, field) => {
+    const s = String(value || '').trim();
+    if (!s) throw new Error('أكمل ' + field.label + '.');
+    if (s.length > 200) throw new Error('النص في ' + field.label + ' أطول من المسموح.');
+    return s;
+  };
+
+  const clean = {};
+  if (item.listConfig) {
+    const config = item.listConfig;
+    const rows = src[config.property] === undefined ? [] : src[config.property];
+    if (!Array.isArray(rows) || rows.length > (config.maxRows || 200)) throw new Error('القائمة غير صالحة.');
+    const seen = new Set();
+    clean[config.property] = rows.map((row, index) => {
+      if (!row || typeof row !== 'object' || Array.isArray(row)) throw new Error('بيانات البند ' + (index + 1) + ' غير صالحة.');
+      const out = {};
+      config.fields.forEach(field => {
+        out[field.key] = field.type === 'number' ? number(row[field.key], field, true) : text(row[field.key], field);
+      });
+      const key = config.fields.filter(f => f.type !== 'number').map(f => String(out[f.key]).normalize('NFC').replace(/\s+/g, ' ').toLowerCase()).join('|');
+      if (seen.has(key)) throw new Error('بند مكرر: ' + config.fields.filter(f => f.type !== 'number').map(f => out[f.key]).join(' / '));
+      seen.add(key);
+      return out;
+    });
+  } else {
+    (item.inputFields || []).filter(field => !field.readOnly).forEach(field => {
+      clean[field.key] = number(src[field.key], field, false);
+    });
+    (item.pairs || []).forEach(pair => {
+      if (clean[pair[0]] !== null && clean[pair[1]] !== null && clean[pair[0]] > clean[pair[1]]) {
+        const labels = (item.inputFields || []).reduce((m, f) => { m[f.key] = f.label; return m; }, {});
+        throw new Error('«' + labels[pair[0]] + '» لا يتجاوز «' + labels[pair[1]] + '».');
+      }
+    });
+  }
+
+  const lock = tenantLock_('data-D13');
+  lock.waitLock(30000);
+  try {
+    const book = SpreadsheetApp.openById(APP_CONFIG.SPREADSHEET_ID);
+    let sheet = book.getSheetByName('BeneficiaryData');
+    if (!sheet) {
+      sheet = book.insertSheet('BeneficiaryData');
+      sheet.getRange(1, 1, 1, 4).setValues([['period', 'indicatorCode', 'dataJSON', 'updatedAt']]);
+    }
+    const rows = sheet.getLastRow() > 1 ? sheet.getRange(2, 1, sheet.getLastRow() - 1, 4).getValues() : [];
+    const matches = [];
+    rows.forEach((r, i) => {
+      const p = r[0] instanceof Date ? Utilities.formatDate(r[0], 'Asia/Riyadh', 'yyyy-MM') : String(r[0] || '').replace(/^'/, '').slice(0, 7);
+      if (p === period && String(r[1]) === code) matches.push(i);
+    });
+    if (matches.length > 1) throw new Error('يوجد سجل مكرر لهذه البطاقة في الشهر.');
+    const old = matches.length ? JSON.parse(rows[matches[0]][2] || '{}') : {};
+    if (unifiedCanonical_(old) !== unifiedCanonical_(payload.expectedData || {})) {
+      throw new Error('تغيرت بيانات البطاقة منذ فتحها. أغلقها وافتحها مجدداً ثم أعد المحاولة.');
+    }
+    const json = JSON.stringify(clean);
+    if (json.length > 45000) throw new Error('حجم بيانات البطاقة يتجاوز السعة المسموحة.');
+    const row = matches.length ? matches[0] + 2 : sheet.getLastRow() + 1;
+    const updatedAt = new Date().toISOString();
+    sheet.getRange(row, 1, 1, 4).setValues([["'" + period, code, json, updatedAt]]);
+    SpreadsheetApp.flush();
+    return { success: true, period: period, indicatorCode: code, data: clean, updatedAt: updatedAt };
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+
 function riskSpecs_() {
   const name = { key: 'name', label: 'اسم الخطر', type: 'text' };
   const department = { key: 'name', label: 'اسم الإدارة', type: 'text' };

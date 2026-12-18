@@ -14,7 +14,7 @@
   // للدوال ذات المجال: المجالات المسموحة الآن. غير المذكور يعيد «لم تُنقل بعد».
   // أوراق بيانات المجالات (كلها بشكل period، indicatorCode، dataJSON، updatedAt).
   var DATA_SHEETS = { D02: 'AdministrativeData', D03: 'ProcurementData', D04: 'FinanceData', D05: 'ITData', D06: 'ProjectsData',
-    D07: 'BDData', D08: 'LegalData', D10: 'WarehouseData', D12: 'RiskData' };
+    D07: 'BDData', D08: 'LegalData', D10: 'WarehouseData', D12: 'RiskData', D13: 'BeneficiaryData' };
   var CORE = ['D01'].concat(Object.keys(DATA_SHEETS));
   // المجالات الأساسية المنقولة، والمخصصة (D001 فما فوق، الدفعة 3).
   var ANY = { indexOf: function (d) { return CORE.indexOf(d) >= 0 || /^D\d{3}$/.test(d) ? 0 : -1; } };
@@ -33,6 +33,7 @@
     getLegalData: null,
     getWarehouseData: null,
     getRiskData: null,
+    getBeneficiaryData: null,
     saveUnifiedDomainIndicatorData: CORE,
     getEntryCatalog: ANY,
     saveEntryCatalog: ANY,
@@ -1054,7 +1055,7 @@
     removeOrgLogo: function () { return orgLogo({ action: 'remove' }); },
     sendManagerSetupLink: async function (code) {
       code = String(code || '');
-      if (!/^D(?:0[1-9]|1[0-2])$/.test(code)) throw new Error('رمز المجال غير صحيح.');
+      if (!/^D(?:0[1-9]|1[0-3])$/.test(code)) throw new Error('رمز المجال غير صحيح.');
       var d = (L('getCompanySettings')().domains || []).filter(function (x) { return String(x.code) === code; })[0];
       if (!d || d.enabled === false || String(d.enabled).toLowerCase() === 'false') throw new Error('المجال غير مفعّل.');
       return sendSetupLink(memberOf('manager', code), 'أدخل بريداً إلكترونياً صحيحاً لمدير المجال واحفظه أولاً.',

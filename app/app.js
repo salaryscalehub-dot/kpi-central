@@ -158,7 +158,7 @@
       // المرحلتان 2–3: الأداة للأدمن، ولمدير كل مجال صفحة مجاله كما في الأداة الحالية (المخصصة: custom-entry).
       // والمسؤول الأعلى: الأداة نفسها، وتفتح له معاينة الداشبورد الكلي كما في الأداة الحالية (المرحلة 4).
       var TOOL = { D01: 'hr-preview', D02: 'ad-entry', D03: 'proc-entry', D04: 'fin-entry', D05: 'it-entry', D06: 'pm-entry',
-        D07: 'bd-entry', D08: 'legal-entry', D09: 'strategy-entry', D10: 'warehouse-entry', D12: 'risk-entry' };
+        D07: 'bd-entry', D08: 'legal-entry', D09: 'strategy-entry', D10: 'warehouse-entry', D12: 'risk-entry', D13: 'ben-entry' };
       if (/^D\d{3}$/.test(m.domain_code || '')) TOOL[m.domain_code] = 'custom-entry';
       var fam = family[m.org_id + '|' + m.domain_code];
       if (fam && TOOL[fam]) TOOL[m.domain_code] = TOOL[fam];
