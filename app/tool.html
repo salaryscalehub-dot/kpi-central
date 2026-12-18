@@ -5,8 +5,8 @@
 <!-- مولَّد آلياً بواسطة tools/port/build.mjs من legacy/dashboard — لا تعدّله يدوياً. -->
 <meta name="robots" content="noindex, nofollow">
 <script src="config.js"></script>
-<script src="legacy/server.js?v=3316476677"></script>
-<script src="api.js?v=1ffe6eaa95"></script>
+<script src="legacy/server.js?v=1d6aad0f88"></script>
+<script src="api.js?v=b88a1a00ab"></script>
 <script src="support.js?v=4ccea334aa" defer></script>
   <base target="_top">
 <script>
@@ -15777,6 +15777,25 @@ window.BDBoard = (function() {
       case 'BD08':
         return c.number(d.customers);
 
+      // مؤشرات الجمعيات (TN13).
+      case 'BD21':
+        return ratio(d.returningDonors, d.previousDonors);
+
+      case 'BD22': {
+        const raised = c.number(data(p, 'BD01').sales);
+        const spent = c.number(d.fundraisingExpenses);
+
+        return raised === null || spent === null || raised === 0
+          ? null
+          : spent / raised;
+      }
+
+      case 'BD23':
+        return Array.isArray(d.donors) ? (sum(d.donors, 'amount') || 0) : null;
+
+      case 'BD24':
+        return Array.isArray(d.licenses) ? d.licenses.length : null;
+
       case 'BD09': {
         const sales =
           c.number(data(p, 'BD01').sales);
@@ -16153,7 +16172,19 @@ window.BDBoard = (function() {
         return;
       }
 
-      ['field', 'region'].forEach(g => {
+      // المجموعات من خيارات القائمة (مجال/منطقة، أو مصدر/قناة للجمعيات).
+      const groupField = ((item.listConfig || {}).fields || []).find(f => f.key === 'group');
+      const groups = groupField
+        ? groupField.options.map(o => o[0]).filter(Boolean)
+        : ['field', 'region'];
+      const groupTitle = {
+        field: 'حسب المجال',
+        region: 'حسب المنطقة',
+        source: 'حسب المصدر',
+        channel: 'حسب القناة'
+      };
+
+      groups.forEach(g => {
         const subset =
           rs.filter(r => r.group === g);
 
@@ -16166,9 +16197,7 @@ window.BDBoard = (function() {
           'div',
           'bd-group-title',
 
-          g === 'field'
-            ? 'حسب المجال'
-            : 'حسب المنطقة'
+          groupTitle[g] || g
         ));
 
         if (
@@ -16394,6 +16423,48 @@ window.BDBoard = (function() {
       return;
     }
 
+    // مؤشرات الجمعيات (TN13).
+    if (code === 'BD22') {
+      c.addValue(body, value, 'ريال لكل ريال');
+      const raised = c.number(data(state.period, 'BD01').sales);
+      const staff = c.number(d.staff);
+      body.append(n('div', 'hrd-caption', 'مصروفات جمع الأموال: ' + c.format(d.fundraisingExpenses) + ' ريال'));
+      body.append(n('div', 'hrd-caption',
+        'موظفو جمع التبرعات: ' + c.format(d.staff) +
+        (raised !== null && staff ? ' · متوسط ما جمعه الموظف: ' + c.format(raised / staff) + ' ريال' : '')));
+      return;
+    }
+
+    if (code === 'BD23') {
+      const rs = rows(d, 'donors');
+      if (!rs.length) { c.empty(body); return; }
+      const raised = c.number(data(state.period, 'BD01').sales);
+      c.renderPagedTable(body, {
+        headers: ['المانح', 'قيمة المنح', 'الحصة من التبرعات'],
+        formattedColumns: [2],
+        rows: rs.map(r => [r.name, r.amount, raised ? c.percent(ratio(r.amount, raised)) : '—']),
+        totals: [[value, 'ريال']]
+      });
+      return;
+    }
+
+    if (code === 'BD24') {
+      const rs = rows(d, 'licenses');
+      if (!rs.length) { c.empty(body); return; }
+      const today = new Date().toISOString().slice(0, 10);
+      const soon = new Date(Date.now() + 30 * 86400000).toISOString().slice(0, 10);
+      const status = r => r.endDate < today ? 'منتهٍ' : r.endDate <= soon ? 'ينتهي خلال 30 يوماً' : 'ساري';
+      c.renderPagedTable(body, {
+        headers: ['الترخيص', 'تاريخ الانتهاء', 'الحالة'],
+        formattedColumns: [1, 2],
+        rows: rs.slice().sort((a, b) => String(a.endDate).localeCompare(String(b.endDate))).map(r => [r.name, r.endDate, status(r)]),
+        totals: []
+      });
+      const expired = rs.filter(r => r.endDate < soon).length;
+      if (expired) note(body, expired + ' ترخيص منتهٍ أو ينتهي خلال 30 يوماً.');
+      return;
+    }
+
     if (shape === 'battery') {
       c.renderBattery(body, value);
 
@@ -16529,7 +16600,7 @@ window.BDBoard = (function() {
 
       current: value,
       previous: old,
-      direction: 'higher'
+      direction: item.performanceDirection === 'lower' ? 'lower' : 'higher'
     });
 
     foot.append(target, before);
@@ -23877,6 +23948,16 @@ function monthlyEditorOriginal() {
         : 'الشهر الحالي والسابق ثابتان. اضغط عنوان الشهر لاختياره؛ الشهر المحدد وحده قابل للإدخال.'
   ));
 
+  if (!isProjectRisks(draft.item) && (draft.carried || draft.suggested)) {
+    root.append(node(
+      'p',
+      'fin-editor-note',
+      draft.carried
+        ? 'نُقلت قائمة الشهر السابق إلى هذا الشهر. عدّلها ثم احفظ.'
+        : 'هذه بنود مقترحة: احذف منها أو أضف أو عدّل، ثم احفظ.'
+    ));
+  }
+
   if (isProjectRisks(draft.item)) {
     root.append(node(
       'p',
@@ -24177,6 +24258,37 @@ if (
 
   draft.carried = draft.data.risks.length > 0;
   if (draft.carried) App.setDirty(true);
+}
+// قائمة شهرية بلا بيانات لهذا الشهر: تُنقل قائمة الشهر السابق (carry: 'all' كاملة، 'names' بلا الأرقام)،
+// وإلا فالبنود المقترحة (suggestions)؛ يعدّلها المدير ثم يحفظ (TN13).
+{
+  const carryCfg = listConfig(draft.item);
+  if (
+    carryCfg &&
+    (carryCfg.carry || carryCfg.suggestions) &&
+    isSingleMonthList(draft.item) &&
+    !isProjectRisks(draft.item) &&
+    !Array.isArray(draft.original[carryCfg.property])
+  ) {
+    const previousRows = data(offset(active.period, -1), code)[carryCfg.property];
+    let carriedRows = [];
+    if (carryCfg.carry && Array.isArray(previousRows) && previousRows.length) {
+      carriedRows = previousRows.map(row => carryCfg.carry === 'all'
+        ? copy(row)
+        : carryCfg.fields.reduce((out, field) => {
+            if (field.type !== 'number') out[field.key] = row[field.key];
+            return out;
+          }, {}));
+      draft.carried = true;
+    } else if (Array.isArray(carryCfg.suggestions)) {
+      carriedRows = copy(carryCfg.suggestions);
+      draft.suggested = true;
+    }
+    if (carriedRows.length) {
+      draft.data[carryCfg.property] = carriedRows;
+      App.setDirty(true);
+    }
+  }
 }
 // الفئات الثابتة أولاً في القائمة (FI02 للجمعيات، TN10).
 {

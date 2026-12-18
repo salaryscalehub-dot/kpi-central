@@ -216,6 +216,15 @@
       card: [[/المستحق:/g, 'الموعود به:'], [/المحصل:/g, 'المحصّل:']] },
     FI09: { removed: true },
     FI11: { removed: true },
+    // تنمية الموارد المالية (TN13): البنية والنصوص في bdNonprofitSpecs_؛ هنا كلمات البطاقات في اللوحة.
+    BD02: { card: [[/قيمة الفرص/g, 'قيمة الطلبات'], [/فرصة/g, 'طلب']] },
+    BD03: { card: [[/رابحة:/g, 'مقبولة:'], [/خاسرة:/g, 'مرفوضة:']] },
+    BD04: { card: [[/عملاء جدد/g, 'متبرعون جدد'], [/عملاء حاليون/g, 'متبرعون متكررون'], [/نوع الأعمال/g, 'نوع المتبرع'], [/المبيعات/g, 'التبرعات']] },
+    BD05: { card: [[/المبيعات/g, 'التبرعات']] },
+    BD06: { card: [[/مبيعات الفريق/g, 'محقق الفريق'], [/المبيعات/g, 'المحقق']] },
+    BD07: { card: [[/^الفرصة$/, 'الجهة أو الحملة'], [/^الاحتمال$/, 'احتمال التحقق'], [/^الإغلاق$/, 'الشهر المتوقع']] },
+    BD08: { card: [[/عميل جديد/g, 'جهة جديدة'], [/قيمة التعاقد/g, 'قيمة الالتزامات'], [/عميل/g, 'جهة']] },
+    BD09: { removed: true },
     PM05: { texts: { name: 'دفعات المنح المستلمة مقابل المستحقة', definition: 'متابعة دفعات المنح المستحقة من المانحين والمستلم منها.',
       purpose: 'قياس نسبة الدفعات المستلمة من المستحقة ومقارنتها بالمستهدف.',
       formula: 'نسبة الاستلام = المستلمة المتراكمة ÷ المستحقة المتراكمة × 100؛ الأعلى أفضل.',
@@ -972,6 +981,7 @@
   // TN5: تعريفات مؤشرات الجمعيات (__kpiNpSpecs لا يغيّر شيئاً لغير الجمعية).
   L('(function () { var o = projectsSpecs_; projectsSpecs_ = function () { return window.__kpiNpSpecs(o.apply(this, arguments)); }; })();');
   L('(function () { var o = financeSpecs_; financeSpecs_ = function () { return window.__kpiNpSpecs(o.apply(this, arguments), financeNonprofitSpecs_); }; })();');
+  L('(function () { var o = bdSpecs_; bdSpecs_ = function () { return window.__kpiNpSpecs(o.apply(this, arguments), bdNonprofitSpecs_); }; })();');
   // TN3: للجمعية فقط، يقبل التحقق عدد مجالاتها الأساسية بدل الـ11 (القطاع الخاص كما هو: __kpiNpDomainCount = 0).
   L('(function () { var v = validatePayload_; validatePayload_ = function (p) {' +
     '  var n = window.__kpiNpDomainCount;' +

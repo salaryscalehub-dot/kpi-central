@@ -8716,6 +8716,164 @@ type: 'month'
 }
 
 
+/*
+ * «تنمية الموارد المالية» للجمعيات (TN13): لا تدخل في bdSpecs_، فلا تصل إلى القطاع الخاص؛ تضيفها طبقة الجمعيات
+ * (web/app/api.js) إلى bdSpecs_ عند منشأة جمعية. override: تعديل على مؤشر قائم بالرمز نفسه، والباقي مؤشرات جديدة.
+ */
+function bdNonprofitSpecs_() {
+  const num = (key, label, integer) => ({ key: key, label: label, type: 'number', integer: !!integer });
+  const name = (label) => ({ key: 'name', label: label, type: 'text' });
+  const list = (property, fields, extra) => Object.assign({ property: property, fields: fields, maxRows: 100 }, extra || {});
+
+  const overrides = [
+    { indicatorCode: 'BD01', override: true,
+      name: 'التبرعات والمنح المحققة مقابل المستهدف',
+      definition: 'متابعة التبرعات والمنح المحققة ومدى تحقيق المستهدف.',
+      purpose: 'متابعة حجم الموارد المحققة وتحقيق الخطة.',
+      formula: 'المحقق ÷ المستهدف × 100.',
+      measurementBasis: 'التبرعات والمنح المستلمة خلال الشهر.',
+      requiredData: 'قيمة التبرعات والمنح المحققة.',
+      fields: [['sales', 'قيمة التبرعات والمنح المحققة / ريال']],
+      inputFields: [num('sales', 'قيمة التبرعات والمنح المحققة / ريال')] },
+
+    { indicatorCode: 'BD02', override: true,
+      name: 'طلبات المنح حسب المرحلة',
+      definition: 'توزيع عدد وقيمة طلبات المنح على مراحلها.',
+      purpose: 'متابعة طلبات المنح حسب مراحلها.',
+      formula: 'عرض العدد والقيمة لكل مرحلة وإجماليهما.',
+      measurementBasis: 'حالة طلبات المنح بنهاية الشهر؛ كل طلب في مرحلة واحدة.',
+      calculationConfig: JSON.stringify({
+        roster: ['مقدمة', 'قيد الدراسة', 'مقبولة', 'مرفوضة'].map((stage, i) => ({ id: 'stage' + (i + 1), name: stage }))
+      }),
+      listConfig: list('stages', [
+        Object.assign(name('المرحلة'), { readOnly: true }),
+        num('count', 'عدد الطلبات', true),
+        num('amount', 'قيمة الطلبات / ريال')
+      ]) },
+
+    { indicatorCode: 'BD03', override: true,
+      name: 'نسبة قبول طلبات المنح',
+      definition: 'نسبة طلبات المنح المقبولة من الطلبات المحسومة.',
+      purpose: 'متابعة فعالية إعداد طلبات المنح.',
+      formula: 'المقبولة ÷ (المقبولة + المرفوضة) × 100.',
+      measurementBasis: 'الطلبات المحسومة خلال الشهر؛ تُستبعد قيد الدراسة.',
+      requiredData: 'الطلبات المقبولة، الطلبات المرفوضة.',
+      fields: [['won', 'الطلبات المقبولة'], ['lost', 'الطلبات المرفوضة']],
+      inputFields: [num('won', 'الطلبات المقبولة', true), num('lost', 'الطلبات المرفوضة', true)] },
+
+    { indicatorCode: 'BD04', override: true,
+      name: 'التبرعات من متبرعين جدد مقابل متكررين',
+      definition: 'إظهار مساهمة المتبرعين الجدد والمتكررين في التبرعات.',
+      purpose: 'قياس الاحتفاظ بالمتبرعين ومصادر النمو.',
+      formula: 'عرض القيمتين ونسبة كل منهما؛ المجموع يطابق بطاقة التبرعات والمنح.',
+      measurementBasis: 'تبرعات الشهر؛ كل تبرع يُصنف مرة واحدة.',
+      requiredData: 'تبرعات المتبرعين الجدد، تبرعات المتبرعين المتكررين.',
+      fields: [['newSales', 'تبرعات المتبرعين الجدد'], ['existingSales', 'تبرعات المتبرعين المتكررين']],
+      inputFields: [num('newSales', 'تبرعات المتبرعين الجدد'), num('existingSales', 'تبرعات المتبرعين المتكررين')] },
+
+    { indicatorCode: 'BD05', override: true,
+      name: 'التبرعات حسب المصدر والقناة',
+      definition: 'توزيع التبرعات حسب المصدر والقناة بصورة مستقلة.',
+      purpose: 'معرفة القنوات والمصادر الأكثر إسهاماً.',
+      formula: 'عرض مجموع ونسبة كل بند؛ مجموع المصادر ومجموع القنوات يطابقان التبرعات كل منهما على حدة.',
+      measurementBasis: 'خلال الشهر؛ لا يُجمع التصنيفان معاً.',
+      monthlyList: true,
+      listConfig: list('items', [
+        { key: 'group', label: 'التصنيف', type: 'select', options: [['', 'اختر التصنيف'], ['source', 'مصدر'], ['channel', 'قناة']] },
+        name('البند'),
+        num('amount', 'التبرعات / ريال')
+      ], {
+        addLabel: 'بند',
+        carry: 'names',
+        suggestions: [
+          { group: 'channel', name: 'منصات إلكترونية' },
+          { group: 'channel', name: 'استقطاع' },
+          { group: 'channel', name: 'حملات' },
+          { group: 'source', name: 'شركات' }
+        ]
+      }) },
+
+    { indicatorCode: 'BD06', override: true,
+      name: 'أداء فريق تنمية الموارد مقابل مستهدفاته',
+      definition: 'مقارنة ما حققه موظفو تنمية الموارد بمستهدفاتهم الشهرية.',
+      purpose: 'متابعة تحقيق الفريق وإبراز أعلى وأقل قيمة محققة.',
+      formula: 'المحقق لكل موظف ÷ مستهدفه × 100. إجمالاً: مجموع المحقق ÷ مجموع المستهدفات × 100.',
+      measurementBasis: 'خلال الشهر؛ يدخل المدير أسماء الموظفين ومستهدفاتهم وما حققوه.',
+      listConfig: list('employees', [name('اسم الموظف'), num('target', 'المستهدف / ريال'), num('sales', 'المحقق / ريال')]) },
+
+    { indicatorCode: 'BD07', override: true,
+      name: 'المنح والتبرعات المتوقعة خلال الأشهر القادمة',
+      definition: 'تقدير المنح والتبرعات المحتمل تحققها خلال الأشهر القادمة.',
+      purpose: 'متابعة التوقعات المرجحة.',
+      formula: 'القيمة المرجحة = القيمة المتوقعة × احتمال التحقق ÷ 100؛ ثم جمع القيم.',
+      measurementBasis: 'المتوقع بنهاية شهر القياس؛ يُستبعد ما تحقق أو أُلغي.',
+      listConfig: list('opportunities', [
+        name('الجهة أو الحملة'),
+        num('amount', 'القيمة المتوقعة / ريال'),
+        Object.assign(num('probability', 'احتمال التحقق %'), { max: 100 }),
+        { key: 'closeMonth', label: 'الشهر المتوقع', type: 'month' }
+      ]) },
+
+    { indicatorCode: 'BD08', override: true,
+      name: 'الجهات المانحة والشركاء الجدد وقيمة التزاماتهم',
+      definition: 'متابعة استقطاب الجهات المانحة والشركاء الجدد وقيمة التزاماتهم.',
+      purpose: 'متابعة نمو قاعدة المانحين والشركاء.',
+      formula: 'عرض العدد وقيمة الالتزامات مباشرة؛ التقييم حسب العدد.',
+      measurementBasis: 'أول التزام معتمد خلال الشهر؛ الجهة تُحسب مرة واحدة.',
+      requiredData: 'عدد الجهات المانحة والشركاء الجدد، قيمة التزاماتهم.',
+      evaluationUnit: 'جهة',
+      noSalesCap: true,
+      fields: [['customers', 'عدد الجهات المانحة والشركاء الجدد'], ['amount', 'قيمة التزاماتهم / ريال']],
+      inputFields: [num('customers', 'عدد الجهات المانحة والشركاء الجدد', true), num('amount', 'قيمة التزاماتهم / ريال')] }
+  ];
+
+  const added = [
+    { indicatorCode: 'BD21', name: 'نسبة الاحتفاظ بالمتبرعين', type: 'مؤشر أداء', unit: '%',
+      definition: 'نسبة المتبرعين في الفترة السابقة الذين تبرعوا مجدداً.', purpose: 'قياس ولاء المتبرعين.',
+      formula: 'المتبرعون مجدداً ÷ متبرعو الفترة السابقة × 100.', measurementBasis: 'المتبرعون في الفترة السابقة ومن تبرع منهم خلال الشهر.',
+      requiredData: 'متبرعو الفترة السابقة، ومن تبرع منهم مجدداً.',
+      fields: [], shapes: ['number', 'battery', 'pie'],
+      inputFields: [num('previousDonors', 'متبرعو الفترة السابقة', true), num('returningDonors', 'من تبرع منهم مجدداً', true)],
+      pairs: [['returningDonors', 'previousDonors']], order: 10 },
+
+    { indicatorCode: 'BD22', name: 'تكلفة جمع الريال الواحد', type: 'مؤشر أداء', unit: 'ريال', performanceDirection: 'lower',
+      definition: 'ما تنفقه الجمعية لجمع ريال واحد من التبرعات والمنح.', purpose: 'يقابل تكلفة اكتساب العميل؛ الأقل أفضل.',
+      formula: 'مصروفات جمع الأموال (من الاستدامة المالية) ÷ التبرعات والمنح المحققة (البطاقة الأولى).',
+      measurementBasis: 'خلال الشهر نفسه. المصروفات تُقرأ تلقائياً من فئة «جمع الأموال».',
+      requiredData: 'عدد موظفي جمع التبرعات؛ والمصروفات تُقرأ تلقائياً.',
+      fields: [], shapes: ['number'], dependencies: ['BD01'],
+      inputFields: [
+        { key: 'fundraisingExpenses', label: 'مصروفات جمع الأموال — من الاستدامة المالية (تلقائي)', type: 'number', readOnly: true },
+        num('staff', 'عدد موظفي جمع التبرعات', true)
+      ], order: 11 },
+
+    { indicatorCode: 'BD23', name: 'أكبر خمسة مانحين', type: 'إحصائية', unit: 'ريال',
+      definition: 'أكبر خمسة مانحين وحجم المنح الممنوحة منهم.', purpose: 'مؤشر خطر: الاعتماد على عدد قليل من المانحين.',
+      formula: 'قائمة مدخلة؛ حصة كل مانح = منحه ÷ التبرعات والمنح المحققة × 100.', measurementBasis: 'خلال الشهر.',
+      requiredData: 'اسم المانح، وقيمة المنح.',
+      fields: [], shapes: ['table'], inputFields: [], monthlyList: true,
+      listConfig: list('donors', [name('اسم المانح'), num('amount', 'قيمة المنح / ريال')], { maxRows: 5, addLabel: 'مانح', carry: 'names' }),
+      order: 12 },
+
+    { indicatorCode: 'BD24', name: 'سريان تراخيص جمع التبرعات', type: 'إحصائية', unit: 'ترخيص',
+      definition: 'تراخيص جمع التبرعات وتواريخ انتهائها.', purpose: 'التنبيه قبل انتهاء الترخيص.',
+      formula: 'ساري، أو ينتهي خلال 30 يوماً، أو منتهٍ؛ حسب تاريخ الانتهاء.', measurementBasis: 'التراخيص القائمة بنهاية شهر القياس.',
+      requiredData: 'اسم الترخيص، وتاريخ انتهائه.',
+      fields: [], shapes: ['table'], inputFields: [], monthlyList: true,
+      listConfig: list('licenses', [name('اسم الترخيص'), { key: 'endDate', label: 'تاريخ الانتهاء', type: 'date' }], { addLabel: 'ترخيص', carry: 'all' }),
+      order: 13 }
+  ].map(r => Object.assign({
+    domainCode: 'D07', enabled: true, isCustom: false,
+    performanceDirection: r.type === 'إحصائية' ? 'none' : 'higher',
+    target: '', tolerancePercent: '', displayUnits: 1, displayOrientation: 'horizontal',
+    displayWidth: 1, displayHeight: 1, displayShape: r.shapes[0]
+  }, r));
+
+  return overrides.concat(added);
+}
+
+
+
 function bdRoster_(item) {
   const config = financeParse_(
     item.calculationConfig,
@@ -9174,7 +9332,7 @@ function bdReadData_(book) {
 
     if (
       !p ||
-      !/^(BD0[1-9]|D07_C[A-Za-z0-9]+)$/.test(code)
+      !/^(BD0[1-9]|BD2[1-4]|D07_C[A-Za-z0-9]+)$/.test(code)
     ) {
       throw Error('سجل BDData غير صالح.');
     }
@@ -9283,7 +9441,7 @@ function bdNormalize_(item, source, month, period) {
 
     if (
       !Array.isArray(rows) ||
-      rows.length > 100
+      rows.length > (cfg.maxRows || 100)
     ) {
       throw Error('قائمة غير صالحة.');
     }
@@ -9353,6 +9511,14 @@ function bdNormalize_(item, source, month, period) {
 
           r[f.key] = row[f.key];
 
+        } else if (f.type === 'date') {
+          // تاريخ (مثل انتهاء ترخيص للجمعيات، TN13).
+          if (!/^\d{4}-\d{2}-\d{2}$/.test(String(row[f.key] || ''))) {
+            throw Error('أدخل تاريخاً صحيحاً: ' + f.label);
+          }
+
+          r[f.key] = String(row[f.key]);
+
         } else {
           r[f.key] = financeText_(
             row[f.key],
@@ -9418,12 +9584,29 @@ function bdNormalize_(item, source, month, period) {
           false
         );
       });
+
+    // حقل للقراءة فقط بلا مصدر في الأداة تملؤه القاعدة (مثل مصروفات جمع الأموال في BD22، TN13): يبقى كما هو.
+    (item.inputFields || [])
+      .filter(f => f.readOnly && !f.source)
+      .forEach(f => {
+        const previous = (month[code] || {})[f.key];
+        out[f.key] = previous === undefined ? null : previous;
+      });
+
+    // الجزء لا يتجاوز الكل (مثل المتبرعين مجدداً، TN13).
+    (item.pairs || []).forEach(pair => {
+      if (out[pair[0]] !== null && out[pair[1]] !== null && out[pair[0]] > out[pair[1]]) {
+        const labels = (item.inputFields || []).reduce((m, f) => { m[f.key] = f.label; return m; }, {});
+        throw Error('«' + labels[pair[0]] + '» لا يتجاوز «' + labels[pair[1]] + '».');
+      }
+    });
   }
 
   const sales =
     month.BD01 && month.BD01.sales;
   if (
     code === 'BD08' &&
+    !item.noSalesCap &&
     out.amount !== null
   ) {
     if (
@@ -9492,7 +9675,13 @@ function bdNormalize_(item, source, month, period) {
       );
 
     } else {
-      ['field', 'region'].forEach(g => {
+      // مجموعات التصنيف من خيارات القائمة (مجال/منطقة للقطاع الخاص، مصدر/قناة للجمعيات).
+      const groupField = (item.listConfig.fields || []).find(f => f.key === 'group');
+      const groups = groupField
+        ? groupField.options.map(o => o[0]).filter(Boolean)
+        : ['field', 'region'];
+
+      groups.forEach(g => {
         const rs =
           out.items.filter(r => r.group === g);
 
