@@ -8775,6 +8775,11 @@ function bdNonprofitSpecs_() {
       formula: 'عرض القيمتين ونسبة كل منهما؛ المجموع يطابق بطاقة التبرعات والمنح.',
       measurementBasis: 'تبرعات الشهر؛ كل تبرع يُصنف مرة واحدة.',
       requiredData: 'تبرعات المتبرعين الجدد، تبرعات المتبرعين المتكررين.',
+      messages: {
+        salesFirst: 'أدخل التبرعات والمنح المحققة للشهر (البطاقة الأولى) واحفظها أولاً.',
+        groupTotal: 'مجموع التصنيف يجب أن يطابق التبرعات والمنح المحققة في البطاقة الأولى.',
+        bothTypes: 'أكمل تبرعات المتبرعين الجدد والمتكررين.'
+      },
       fields: [['newSales', 'تبرعات المتبرعين الجدد'], ['existingSales', 'تبرعات المتبرعين المتكررين']],
       inputFields: [num('newSales', 'تبرعات المتبرعين الجدد'), num('existingSales', 'تبرعات المتبرعين المتكررين')] },
 
@@ -8784,6 +8789,11 @@ function bdNonprofitSpecs_() {
       purpose: 'معرفة القنوات والمصادر الأكثر إسهاماً.',
       formula: 'عرض مجموع ونسبة كل بند؛ مجموع المصادر ومجموع القنوات يطابقان التبرعات كل منهما على حدة.',
       measurementBasis: 'خلال الشهر؛ لا يُجمع التصنيفان معاً.',
+      messages: {
+        salesFirst: 'أدخل التبرعات والمنح المحققة للشهر (البطاقة الأولى) واحفظها أولاً.',
+        groupTotal: 'مجموع التصنيف يجب أن يطابق التبرعات والمنح المحققة في البطاقة الأولى.',
+        bothTypes: 'أكمل تبرعات المتبرعين الجدد والمتكررين.'
+      },
       monthlyList: true,
       listConfig: list('items', [
         { key: 'group', label: 'التصنيف', type: 'select', options: [['', 'اختر التصنيف'], ['source', 'مصدر'], ['channel', 'قناة']] },
@@ -9643,12 +9653,15 @@ function bdNormalize_(item, source, month, period) {
     code === 'BD04' ||
     code === 'BD05'
   ) {
+    // رسائل بصياغة الجمعيات إن عرّفها المؤشر (bdNonprofitSpecs_، TN13)؛ وإلا فرسائل القطاع الخاص كما هي.
+    const say = (key, text) => (item.messages && item.messages[key]) || text;
+
     if (
       sales === undefined ||
       sales === null
     ) {
       throw Error(
-        'أدخل مبيعات الشهر واحفظها أولاً.'
+        say('salesFirst', 'أدخل مبيعات الشهر واحفظها أولاً.')
       );
     }
 
@@ -9664,7 +9677,7 @@ function bdNormalize_(item, source, month, period) {
         ) > tolerance
       ) {
         throw Error(
-          'مجموع التصنيف يجب أن يطابق مبيعات البطاقة الأولى.'
+          say('groupTotal', 'مجموع التصنيف يجب أن يطابق مبيعات البطاقة الأولى.')
         );
       }
     };
@@ -9674,7 +9687,7 @@ function bdNormalize_(item, source, month, period) {
         out.newSales === null ||
         out.existingSales === null
       ) {
-        throw Error('أكمل نوعي المبيعات.');
+        throw Error(say('bothTypes', 'أكمل نوعي المبيعات.'));
       }
 
       check(
