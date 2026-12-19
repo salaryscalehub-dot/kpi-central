@@ -5,9 +5,9 @@
 <!-- مولَّد آلياً بواسطة tools/port/build.mjs من legacy/dashboard — لا تعدّله يدوياً. -->
 <meta name="robots" content="noindex, nofollow">
 <script src="config.js"></script>
-<script src="legacy/server.js?v=d013841269"></script>
+<script src="legacy/server.js?v=b9eab02697"></script>
 <script src="api.js?v=d1d3be7d83"></script>
-<script src="support.js?v=4ccea334aa" defer></script>
+<script src="support.js?v=d52ac16570" defer></script>
   <base target="_top">
 <script>
 (function(){
@@ -17855,12 +17855,30 @@ window.NpDomainBoard = function (prefix, title, mountId) {
     return box;
   }
   const clean = label => String(label || '').replace(/ \/ ريال$/, '');
+  const palette = ['#2f6f9f', '#6d9b86', '#d0ad61', '#bc7777', '#8a7fb8', '#4fa3a5', '#c58a4f', '#7d8ea3'];
+  // أشكال العرض: جدول، أعمدة، حلقة، بطارية (TN19).
+  function chart(body, shape, labels, values, seriesLabel, colors) {
+    if (shape === 'columns') {
+      c.renderColumns(body, labels, [{ label: seriesLabel, values: values }]);
+    } else if (shape === 'donut') {
+      const total = values.reduce((a, v) => a + (c.number(v) || 0), 0);
+      c.renderDonut(body, total, labels.map((label, i) => ({ label: label, value: c.number(values[i]), color: (colors || palette)[i % (colors || palette).length] })));
+    } else {
+      c.renderPagedTable(body, { headers: ['البيان', 'القيمة'], formattedColumns: [], rows: labels.map((label, i) => [label, values[i]]), totals: [] });
+    }
+  }
   function render(body, item, val, status) {
     const d = data(period, item.indicatorCode);
     if (!hasData(item, period)) { c.empty(body); return; }
     if (item.listConfig) {
       const cfg = item.listConfig, rows = Array.isArray(d[cfg.property]) ? d[cfg.property] : [];
       if (!rows.length) { c.addValue(body, 0, cfg.emptyText || 'لا توجد بيانات مسجلة'); return; }
+      const chartKey = cfg.chartKey || cfg.totalKey;
+      if (['columns', 'donut'].includes(item.displayShape) && chartKey) {
+        const textKeys = cfg.fields.filter(f => f.type === 'text').map(f => f.key);
+        chart(body, item.displayShape, rows.map(r => textKeys.map(k => r[k]).filter(Boolean).join(' / ')), rows.map(r => r[chartKey]), cfg.chartLabel || '');
+        return;
+      }
       const cell = (field, row) => field.type === 'select'
         ? ((field.options || []).find(o => o[0] === row[field.key]) || [, '—'])[1]
         : field.type === 'number' ? row[field.key] : (row[field.key] || '—');
@@ -17868,10 +17886,21 @@ window.NpDomainBoard = function (prefix, title, mountId) {
         headers: cfg.fields.map(f => clean(f.label)),
         formattedColumns: cfg.fields.map((f, i) => f.type === 'number' ? -1 : i).filter(i => i > 0),
         rows: rows.map(r => cfg.fields.map(f => cell(f, r))),
-        totals: Array.isArray(cfg.totals)
+        totals: (cfg.countLabel ? [[rows.length, cfg.countLabel]] : []).concat(Array.isArray(cfg.totals)
           ? cfg.totals.map(t => [sum(rows, t[0]), t[1]])
-          : cfg.totalKey ? [[val, cfg.totalLabel || 'الإجمالي']] : []
+          : cfg.totalKey ? [[val, cfg.totalLabel || 'الإجمالي']] : [])
       });
+      return;
+    }
+    const numberFields = (item.inputFields || []).filter(f => !f.readOnly);
+    if (numberFields.length > 1 && ['columns', 'donut', 'table'].includes(item.displayShape)) {
+      chart(body, item.displayShape, numberFields.map(f => clean(f.label)), numberFields.map(f => d[f.key]), item.name, item.chartColors);
+      return;
+    }
+    if (item.displayShape === 'battery' && item.pairPercent) {
+      const a = c.number(d[item.pairPercent.numerator]), b = c.number(d[item.pairPercent.denominator]);
+      c.renderBattery(body, a !== null && b ? a / b * 100 : null);
+      body.append(n('div', 'hrd-caption', c.format(a) + ' ' + (item.unit || '') + ' ' + item.pairPercent.label));
       return;
     }
     if (item.displayShape === 'numbers') {
@@ -17892,6 +17921,10 @@ window.NpDomainBoard = function (prefix, title, mountId) {
       return;
     }
     const unit = String(item.unit || ''), shape = item.displayShape;
+    if (shape === 'table') {
+      c.renderPagedTable(body, { headers: ['البيان', 'القيمة'], formattedColumns: [1], rows: [[item.name, c.format(val) + (val === null ? '' : unit === '%' ? '%' : unit ? ' ' + unit : '')]], totals: [] });
+      return;
+    }
     if (shape === 'battery') c.renderBattery(body, val);
     else if (shape === 'pie') c.renderPie(body, val);
     else if (shape === 'face') c.renderFace(body, val, undefined, status);
@@ -17914,7 +17947,7 @@ window.NpDomainBoard = function (prefix, title, mountId) {
       const val = value(item, period), status = isStatistic(item) ? 'neutral' : c.status(val, item);
       c.setCardStatus(card, status);
       render(body, item, val, status);
-      if (!item.listConfig && !(isStatistic(item) && item.displayShape === 'numbers')) {
+      if (!item.listConfig && !(isStatistic(item) && ['numbers', 'columns', 'donut', 'table', 'battery'].includes(item.displayShape))) {
         const unit = String(item.unit || ''), suffix = unit === '%' ? '%' : (unit ? ' ' + unit : '');
         const foot = n('div', 'hrd-target');
         if (!isStatistic(item)) {
@@ -21642,7 +21675,7 @@ if (
 ) {
   b.title='يُحتسب تلقائياً من البطاقات المصدر';
 }b.onclick=()=>openEditor(code);card.querySelector('.hrd-title').append(b);card.classList.toggle('fin-card-draft',!!draft&&draft.item.indicatorCode===code);});}
-function close(){draft=null;$('udShell').hidden=true;document.body.classList.remove('ud-editing','ud-monthly');App.setDirty(false);if(active&&active.ready)board();}
+function close(){draft=null;$('udShell').hidden=true;document.body.classList.remove('ud-editing','ud-monthly','ud-mgrid-open');App.setDirty(false);if(active&&active.ready)board();}
 let pendingSaveConfirmation = null;
 
 async function discard() {
@@ -22718,6 +22751,16 @@ async function openEditor(code) {
   await openEditorOriginal(code);
 
   if (
+    draft &&
+    draft.kind === 'entry' &&
+    draft.item.indicatorCode === code &&
+    isMonthsGrid(draft.item)
+  ) {
+    await setupMonthsGrid();
+    return;
+  }
+
+  if (
     !draft ||
     draft.kind !== 'entry' ||
     draft.item.indicatorCode !== code ||
@@ -23079,6 +23122,11 @@ function monthsDirty() {
 }
 
 function monthlyEditor() {
+  if (isMonthsGrid(draft.item)) {
+    monthsGridEditor();
+    return;
+  }
+
   if (draft.item.derived || isSingleMonthList(draft.item)) {
     monthlyEditorOriginal();
     return;
@@ -23985,6 +24033,264 @@ message(
   }
 }
 
+// ===== قائمة بالشهرين معاً (الخيار 2أ، بقرار عبدالرحمن): جدول واحد، كل بند في صف، ولكل شهر أعمدته =====
+// تعمل لقائمة listConfig.layout = 'monthsGrid' فقط (تجربة أولى: SS01 للجمعيات)؛ وبقية القوائم كما هي.
+function isMonthsGrid(item) {
+  const cfg = listConfig(item);
+  return !!cfg && cfg.layout === 'monthsGrid';
+}
+
+function monthsGridKey(name) {
+  return String(name || '').trim().normalize('NFC').replace(/\s+/g, ' ').toLowerCase();
+}
+
+async function setupMonthsGrid() {
+  const owner = draft;
+  const cfg = listConfig(owner.item);
+  const code = owner.item.indicatorCode;
+  const months = [currentMonth(), offset(currentMonth(), -1)];
+  await Promise.all(months.map(p => ensureMonth(active, p)));
+  if (draft !== owner) return;
+  const numbers = cfg.fields.filter(f => f.type === 'number');
+  const rows = [];
+  const originals = {};
+  months.forEach(p => {
+    originals[p] = copy(data(p, code));
+    (Array.isArray(originals[p][cfg.property]) ? originals[p][cfg.property] : []).forEach(item => {
+      let row = rows.find(r => monthsGridKey(r.name) === monthsGridKey(item.name));
+      if (!row) {
+        row = { name: item.name, vals: {} };
+        rows.push(row);
+      }
+      row.vals[p] = {};
+      numbers.forEach(f => { row.vals[p][f.key] = item[f.key]; });
+    });
+  });
+  owner.grid = { months: months, rows: rows, originals: originals, cfg: cfg, numbers: numbers };
+  monthlyEditor();
+}
+
+function monthsGridPayload(p) {
+  const g = draft.grid;
+  const filled = v => v !== '' && v !== null && v !== undefined;
+  const out = [];
+  g.rows.forEach(row => {
+    const vals = row.vals[p] || {};
+    const any = g.numbers.some(f => filled(vals[f.key]));
+    if (!any) return;
+    const item = { name: String(row.name || '').trim() };
+    g.numbers.forEach(f => { item[f.key] = filled(vals[f.key]) ? Number(vals[f.key]) : null; });
+    out.push(item);
+  });
+  const result = {};
+  result[g.cfg.property] = out;
+  return result;
+}
+
+function monthsGridEditor() {
+  const root = $('udContent');
+  root.replaceChildren();
+  managerTargetsEditor(root);
+  if (!draft.grid) {
+    root.append(node('p', 'fin-editor-note', 'جار تحميل الشهرين...'));
+    return;
+  }
+  if (!document.getElementById('udMonthsGridStyle')) {
+    const style = document.createElement('style');
+    style.id = 'udMonthsGridStyle';
+    style.textContent =
+      '.ud-mgrid{width:100%;border-collapse:collapse;font-size:13px;margin-top:6px}' +
+      '.ud-mgrid th{background:#f1f5f9;color:#45617d;font-weight:600;text-align:right;padding:8px 6px;border-bottom:1px solid #dbe3ec}' +
+      '.ud-mgrid th.ud-mgrid-m0{text-align:center;background:#294b68;color:#fff}' +
+      '.ud-mgrid th.ud-mgrid-m1{text-align:center;background:#dfe7f0;color:#294b68}' +
+      '.ud-mgrid td{padding:6px 5px;border-bottom:1px solid #eef2f6}' +
+      '.ud-mgrid .ud-mgrid-sep{border-right:2px solid #c9d3df}' +
+      '.ud-mgrid input{width:100%;box-sizing:border-box;border:1px solid #cfd8e3;border-radius:6px;padding:7px;font-size:13px;font-family:inherit;background:#fff}' +
+      '.ud-mgrid input[type=number]{text-align:left;direction:ltr}' +
+      '.ud-mgrid .ud-mgrid-prev input{background:#f8fafc}' +
+      '.ud-mgrid .ud-mgrid-x{width:34px;text-align:center}' +
+      '.ud-mgrid .ud-mgrid-x button{border:1px solid #f0c5c0;background:#fff;color:#b42318;border-radius:6px;width:28px;height:28px;font-size:15px;line-height:1;cursor:pointer}' +
+      '.ud-mgrid tfoot td{background:#f8fafc;font-weight:700;color:#294b68;padding:10px 6px}' +
+      '.ud-mgrid-add{margin-top:12px;border:1px dashed #9fb3c8;color:#294b68;border-radius:8px;padding:8px 14px;font-size:13px;background:#fbfcfe;cursor:pointer}' +
+      'body.ud-mgrid-open #udShell .fin-editor{width:min(860px,96vw)!important}' +
+      'body.ud-mgrid-open .app-main{margin-right:875px!important}' +
+      '@media(max-width:1500px){body.ud-mgrid-open .app-main{margin-right:0!important}}' +
+      '.ud-mgrid input[type=number]::-webkit-inner-spin-button,.ud-mgrid input[type=number]::-webkit-outer-spin-button{-webkit-appearance:none;margin:0}' +
+      '.ud-mgrid input[type=number]{-moz-appearance:textfield}' +
+      '.ud-mgrid th{white-space:nowrap}';
+    document.head.append(style);
+  }
+  document.body.classList.add('ud-mgrid-open');
+  const g = draft.grid, cfg = g.cfg;
+  const nameField = cfg.fields.find(f => f.key === 'name') || { label: 'البند' };
+  root.append(node('p', 'fin-editor-note',
+    'الشهران معاً في جدول واحد؛ اسم ' + (cfg.addLabel || 'البند') + ' مرة واحدة، ولكل شهر أرقامه. اترك خانات الشهر فارغة إن لم يكن البند فيه.'));
+
+  const table = node('table', 'ud-mgrid');
+  const head = document.createElement('thead');
+  const r1 = document.createElement('tr'), r2 = document.createElement('tr');
+  const nameTh = node('th', '', nameField.label);
+  nameTh.rowSpan = 2;
+  nameTh.style.width = '30%';
+  r1.append(nameTh);
+  g.months.forEach((p, i) => {
+    const th = node('th', 'ud-mgrid-m' + (i ? 1 : 0) + (i ? '' : ' ud-mgrid-sep'), monthLabel(p));
+    th.colSpan = g.numbers.length;
+    r1.append(th);
+    g.numbers.forEach((f, j) => r2.append(node('th', !i && j === 0 ? 'ud-mgrid-sep' : '', String(f.label).replace(/^(عدد|إجمالي) /, ''))));
+  });
+  const xTh = node('th', 'ud-mgrid-x', '');
+  xTh.rowSpan = 2;
+  r1.append(xTh);
+  head.append(r1, r2);
+  table.append(head);
+
+  const body = document.createElement('tbody');
+  const foot = document.createElement('tfoot');
+  const totalRow = document.createElement('tr');
+  const totalCells = {};
+  function sumOf(p, key) {
+    let total = 0, any = false;
+    g.rows.forEach(row => {
+      const v = (row.vals[p] || {})[key];
+      if (v !== '' && v !== null && v !== undefined && Number.isFinite(Number(v))) { total += Number(v); any = true; }
+    });
+    return any ? total : null;
+  }
+  function refreshTotals() {
+    g.months.forEach(p => g.numbers.forEach(f => {
+      const v = sumOf(p, f.key);
+      totalCells[p + '|' + f.key].textContent = v === null ? '—' : new Intl.NumberFormat('en-US').format(v);
+    }));
+  }
+  function changed() {
+    App.setDirty(true);
+    refreshTotals();
+    draft.data = monthsGridPayload(draft.period);
+    board();
+  }
+  g.rows.forEach((row, index) => {
+    const tr = document.createElement('tr');
+    const nameTd = document.createElement('td');
+    const nameInput = document.createElement('input');
+    nameInput.type = 'text';
+    nameInput.value = row.name || '';
+    nameInput.placeholder = nameField.label;
+    nameInput.dataset.gridName = String(index);
+    nameInput.oninput = () => { row.name = nameInput.value; changed(); };
+    nameTd.append(nameInput);
+    tr.append(nameTd);
+    g.months.forEach((p, i) => g.numbers.forEach((f, j) => {
+      const td = node('td', (i ? 'ud-mgrid-prev' : '') + (!i && j === 0 ? ' ud-mgrid-sep' : ''));
+      const input = document.createElement('input');
+      input.type = 'number';
+      input.min = '0';
+      input.step = f.integer ? '1' : 'any';
+      input.placeholder = '—';
+      input.dataset.gridPeriod = p;
+      input.dataset.gridField = f.key;
+      const v = (row.vals[p] || {})[f.key];
+      input.value = v === null || v === undefined ? '' : String(v);
+      input.oninput = () => {
+        if (!row.vals[p]) row.vals[p] = {};
+        row.vals[p][f.key] = input.value === '' ? null : input.value;
+        changed();
+      };
+      td.append(input);
+      tr.append(td);
+    }));
+    const xTd = node('td', 'ud-mgrid-x');
+    const remove = document.createElement('button');
+    remove.type = 'button';
+    remove.textContent = '×';
+    remove.title = 'إزالة';
+    remove.onclick = () => { g.rows.splice(index, 1); changed(); monthlyEditor(); };
+    xTd.append(remove);
+    tr.append(xTd);
+    body.append(tr);
+  });
+  totalRow.append(node('td', '', 'الإجمالي'));
+  g.months.forEach((p, i) => g.numbers.forEach((f, j) => {
+    const td = node('td', !i && j === 0 ? 'ud-mgrid-sep' : '', '—');
+    totalCells[p + '|' + f.key] = td;
+    totalRow.append(td);
+  }));
+  totalRow.append(node('td', '', ''));
+  foot.append(totalRow);
+  table.append(body, foot);
+  root.append(table);
+  refreshTotals();
+  if (!g.rows.length) root.append(node('p', 'fin-editor-note', 'لا توجد بيانات مضافة.'));
+  const add = node('button', 'ud-mgrid-add', '＋ إضافة ' + (cfg.addLabel || 'بند'));
+  add.type = 'button';
+  add.disabled = !!cfg.maxRows && g.rows.length >= cfg.maxRows;
+  add.onclick = () => { g.rows.push({ name: '', vals: {} }); App.setDirty(true); monthlyEditor(); };
+  root.append(add);
+}
+
+async function saveMonthsGrid() {
+  const g = draft.grid, code = draft.item.indicatorCode;
+  const filled = v => v !== '' && v !== null && v !== undefined;
+  // التحقق قبل الحفظ: اسم لكل بند فيه أرقام، وأرقام الشهر كاملة للبند الموجود فيه.
+  for (const row of g.rows) {
+    const used = g.months.filter(p => g.numbers.some(f => filled((row.vals[p] || {})[f.key])));
+    if (used.length && !String(row.name || '').trim()) { error('أكمل اسم البند الذي أدخلت أرقامه.'); return; }
+    for (const p of used) {
+      if (g.numbers.some(f => !filled((row.vals[p] || {})[f.key]))) {
+        error('أكمل أرقام «' + String(row.name).trim() + '» لشهر ' + monthLabel(p) + '، أو اترك خاناته فارغة.');
+        return;
+      }
+    }
+  }
+  if (targetOwner() === 'manager' && targetDirty()) {
+    if (!(await saveManagerTargets())) return;
+  }
+  busy = true;
+  App.state.saving = true;
+  $('udSaving').hidden = false;
+  let saved = 0, savingPeriod = '';
+  try {
+    error('');
+    for (const p of g.months) {
+      if (!editable(p)) continue;
+      const payload = monthsGridPayload(p);
+      const before = g.originals[p] || {};
+      const previousRows = Array.isArray(before[g.cfg.property]) ? before[g.cfg.property] : [];
+      if (!previousRows.length && !payload[g.cfg.property].length) continue;
+      if (JSON.stringify(payload) === JSON.stringify(Object.assign({}, { [g.cfg.property]: previousRows.map(r => {
+        const item = { name: r.name };
+        g.numbers.forEach(f => { item[f.key] = filled(r[f.key]) ? Number(r[f.key]) : null; });
+        return item;
+      }) }))) continue;
+      savingPeriod = p;
+      const result = await rpc('saveUnifiedDomainIndicatorData', {
+        domainCode: active.code,
+        period: p,
+        indicatorCode: code,
+        data: payload,
+        expectedData: before,
+        expectedRoster: null,
+        expectedDependencies: {},
+        expectedConfig: draft.item.calculationConfig || null
+      });
+      if (!active.months[p]) active.months[p] = {};
+      active.months[p][result.indicatorCode] = copy(result.data);
+      g.originals[p] = copy(result.data);
+      saved++;
+    }
+    close();
+    message('تم حفظ التعديلات بنجاح.');
+  } catch (e) {
+    App.setDirty(true);
+    board();
+    error((saved ? 'تم حفظ ' + saved + ' شهر. ' : '') + (savingPeriod ? 'تعذر حفظ ' + monthLabel(savingPeriod) + ': ' : '') + (e.message || String(e)));
+  } finally {
+    busy = false;
+    App.state.saving = false;
+    $('udSaving').hidden = true;
+  }
+}
+
 function monthlyEditorOriginal() {
   const root = $('udContent');
   root.replaceChildren();
@@ -24434,6 +24740,11 @@ async function save(){
     draft.monthDrafts
   ) {
     await saveThreeMonths();
+    return;
+  }
+
+  if (draft.kind === 'entry' && draft.grid) {
+    await saveMonthsGrid();
     return;
   }
 

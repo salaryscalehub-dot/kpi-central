@@ -13750,9 +13750,9 @@ function beneficiarySpecs_() {
     { indicatorCode: 'BN05', name: 'توزيع المستفيدين حسب الفئة والمنطقة', type: 'إحصائية', unit: 'مستفيد',
       definition: 'أعداد المستفيدين موزعة على الفئات والمناطق.', purpose: 'معرفة من نخدم وأين.',
       requiredData: 'الفئة، والمنطقة، وعدد المستفيدين لكل منهما (نص حر).', formula: 'قائمة مدخلة؛ الإجمالي مجموع الأعداد.',
-      performanceDirection: 'none', displayShape: 'table', shapes: ['table'], displayUnits: 2,
+      performanceDirection: 'none', displayShape: 'table', shapes: ['table', 'columns', 'donut'], displayUnits: 2,
       monthlyList: true, inputFields: [],
-      listConfig: { property: 'items', maxRows: 200, addLabel: 'فئة ومنطقة', totalKey: 'count', totalLabel: 'إجمالي المستفيدين', emptyText: 'لا توجد بيانات توزيع مسجلة', fields: [
+      listConfig: { property: 'items', maxRows: 200, addLabel: 'فئة ومنطقة', chartLabel: 'المستفيدون', totalKey: 'count', totalLabel: 'إجمالي المستفيدين', emptyText: 'لا توجد بيانات توزيع مسجلة', fields: [
         { key: 'name', label: 'الفئة', type: 'text' },
         { key: 'region', label: 'المنطقة', type: 'text' },
         num('count', 'عدد المستفيدين')] } },
@@ -13766,7 +13766,7 @@ function beneficiarySpecs_() {
     { indicatorCode: 'BN07', name: 'المتطوعون النشطون وساعات التطوع', type: 'إحصائية', unit: 'متطوع / ساعة',
       definition: 'عدد المتطوعين النشطين وساعات التطوع خلال الشهر.', purpose: 'متابعة حجم العمل التطوعي.',
       requiredData: 'عدد المتطوعين النشطين، وعدد ساعات التطوع.', formula: 'قيمتان مدخلتان مباشرة.',
-      performanceDirection: 'none', displayShape: 'numbers', shapes: ['numbers'],
+      performanceDirection: 'none', displayShape: 'numbers', shapes: ['numbers', 'table'],
       inputFields: [num('volunteers', 'عدد المتطوعين النشطين'), num('hours', 'عدد ساعات التطوع', { integer: false })] },
     { indicatorCode: 'BN08', name: 'القيمة الاقتصادية للتطوع', type: 'إحصائية', unit: 'ريال',
       definition: 'القيمة الاقتصادية لساعات التطوع.', purpose: 'تُعرض للمانحين إسهاماً عينياً.',
@@ -13821,38 +13821,38 @@ function sharedSpecs_() {
     base('SS01', 'أعداد الموظفين وإجمالي الرواتب', 'إحصائية', 'موظف / ريال', {
       definition: 'عدد الموظفين القائمين وإجمالي رواتبهم الشهرية، لكل وحدة تنظيمية.', purpose: 'إظهار حجم القوى العاملة والرواتب وتوزيعهما.',
       requiredData: 'لكل وحدة تنظيمية: عدد الموظفين، وإجمالي الرواتب.', formula: 'جمع أعداد الموظفين وجمع الرواتب لكل الوحدات.',
-      displayShape: 'table', shapes: ['table'], displayUnits: 2, monthlyList: true, inputFields: [],
-      listConfig: { property: 'units', maxRows: 100, addLabel: 'وحدة تنظيمية', carry: 'names', totalKey: 'headcount',
+      displayShape: 'table', shapes: ['table', 'columns', 'donut'], displayUnits: 2, monthlyList: true, inputFields: [],
+      listConfig: { property: 'units', maxRows: 100, addLabel: 'وحدة تنظيمية', layout: 'monthsGrid', totalKey: 'headcount', chartLabel: 'الموظفون',
         totals: [['headcount', 'موظف'], ['grossPayroll', 'ريال']],
         fields: [{ key: 'name', label: 'الوحدة التنظيمية', type: 'text' }, int('headcount', 'عدد الموظفين'), num('grossPayroll', 'إجمالي الرواتب / ريال')] } }),
     base('SS02', 'التعيينات مقابل المغادرين', 'إحصائية', 'موظف', {
       definition: 'أعداد المنضمين والمغادرين خلال الشهر.', purpose: 'متابعة حركة القوى العاملة.',
       requiredData: 'عدد التعيينات، وعدد المغادرين.', formula: 'قيمتان مدخلتان مباشرة.',
-      displayShape: 'numbers', shapes: ['numbers'],
+      displayShape: 'numbers', shapes: ['numbers', 'columns', 'table'],
       inputFields: [int('hires', 'عدد التعيينات'), int('leavers', 'عدد المغادرين')],
       calculationConfig: { type: 'direct', numerator: 'hires' } }),
     base('SS03', 'زيادات الرواتب', 'إحصائية', 'موظف / ريال شهرياً', {
       definition: 'عدد المستفيدين من زيادات الرواتب ومجموع الزيادة الشهرية.', purpose: 'متابعة أثر الزيادات على تكلفة الرواتب.',
       requiredData: 'عدد المستفيدين، ومجموع الزيادة الشهرية.', formula: 'قيمتان مدخلتان مباشرة.',
-      displayShape: 'numbers', shapes: ['numbers'],
+      displayShape: 'numbers', shapes: ['numbers', 'table'],
       inputFields: [int('beneficiaries', 'عدد المستفيدين'), num('increaseAmount', 'مجموع الزيادة الشهرية / ريال')],
       calculationConfig: { type: 'direct', numerator: 'increaseAmount' } }),
     base('SS04', 'التحول إلى الخدمات الإلكترونية', 'مؤشر أداء', '%', {
       definition: 'نسبة إجراءات الموارد البشرية المحولة إلى خدمات إلكترونية.', purpose: 'متابعة أتمتة الخدمات.',
       requiredData: 'الإجراءات القابلة للأتمتة، والمكتمل تحويلها.', formula: 'المكتمل تحويلها ÷ القابلة للأتمتة × 100.',
-      shapes: ['number', 'battery', 'pie'],
+      shapes: ['number', 'battery', 'pie', 'face'],
       inputFields: [int('eligibleProcedures', 'الإجراءات القابلة للأتمتة'), int('digitizedProcedures', 'الإجراءات المكتمل تحويلها')],
       calculationConfig: ratio('digitizedProcedures', 'eligibleProcedures'), pairs: [['digitizedProcedures', 'eligibleProcedures']] }),
     base('SS05', 'تكلفة العمل الإضافي', 'مؤشر أداء', 'ريال', {
       definition: 'عدد المستفيدين من العمل الإضافي وتكلفته خلال الشهر.', purpose: 'ضبط تكلفة العمل الإضافي.',
       requiredData: 'عدد المستفيدين، وتكلفة العمل الإضافي.', formula: 'التقييم حسب التكلفة؛ الأقل أفضل.',
-      performanceDirection: 'lower', displayShape: 'numbers', shapes: ['numbers'],
+      performanceDirection: 'lower', displayShape: 'numbers', shapes: ['numbers', 'table'],
       inputFields: [int('beneficiaries', 'عدد المستفيدين'), num('overtimeAmount', 'تكلفة العمل الإضافي / ريال')],
       calculationConfig: { type: 'direct', numerator: 'overtimeAmount' } }),
     base('SS06', 'تكلفة الصيانة', 'مؤشر أداء', 'ريال', {
       definition: 'إجمالي تكلفة الصيانة خلال الشهر.', purpose: 'ضبط تكلفة صيانة المقرات والمرافق.',
       requiredData: 'إجمالي تكلفة الصيانة.', formula: 'قيمة مدخلة مباشرة؛ الأقل أفضل.',
-      performanceDirection: 'lower', inputFields: [num('cost', 'إجمالي تكلفة الصيانة / ريال')],
+      performanceDirection: 'lower', shapes: ['number', 'table'], inputFields: [num('cost', 'إجمالي تكلفة الصيانة / ريال')],
       calculationConfig: { type: 'direct', numerator: 'cost' } }),
     base('SS07', 'العقود والاتفاقيات التي تنتهي خلال الشهرين القادمين', 'إحصائية', 'عقد', {
       definition: 'العقود والاتفاقيات (إيجار، منح، شراكات) التي تنتهي خلال الشهرين التاليين لشهر القياس.',
@@ -13867,19 +13867,21 @@ function sharedSpecs_() {
       definition: 'حالة شهادة تسجيل الجمعية وتراخيص جمع التبرعات ووثائق المقر.',
       purpose: 'أهم مؤشر في المجال للجمعيات؛ انتهاء ترخيص جمع التبرعات يُعد مخالفة.',
       requiredData: 'عدد الوثائق السارية لأكثر من 30 يوماً، والتي تنتهي خلال 30 يوماً، والمنتهية فعلياً.',
-      formula: 'عرض الأعداد والإجمالي.', displayShape: 'numbers', shapes: ['numbers'],
+      formula: 'عرض الأعداد والإجمالي.', displayShape: 'numbers', shapes: ['numbers', 'donut', 'columns', 'table'],
+      chartColors: ['#16a34a', '#d5a524', '#c94b4b'],
       inputFields: [int('valid', 'سارية لأكثر من 30 يوماً'), int('expiring', 'تنتهي خلال 30 يوماً'), int('expired', 'منتهية فعلياً')],
       calculationConfig: { type: 'direct', numerator: 'expired' } }),
     base('SS09', 'المخالفات والغرامات الجديدة', 'إحصائية', 'مخالفة / ريال', {
-      definition: 'المخالفات الجديدة خلال الشهر وإجمالي غراماتها.', purpose: 'يرتبط بمعيار الامتثال والالتزام.',
-      requiredData: 'عدد المخالفات، وإجمالي الغرامات.', formula: 'قيمتان مدخلتان مباشرة.',
-      displayShape: 'numbers', shapes: ['numbers'],
-      inputFields: [int('count', 'عدد المخالفات'), num('amount', 'إجمالي الغرامات / ريال')],
-      calculationConfig: { type: 'direct', numerator: 'count' } }),
+      definition: 'المخالفات الجديدة خلال الشهر: اسم كل مخالفة والجهة المسؤولة عنها وقيمة غرامتها.', purpose: 'يرتبط بمعيار الامتثال والالتزام.',
+      requiredData: 'اسم المخالفة، والجهة المسؤولة، وقيمة الغرامة.', formula: 'عدد المخالفات، وإجمالي الغرامات = مجموع قيمها.',
+      displayShape: 'table', shapes: ['table', 'columns'], displayUnits: 2, monthlyList: true, inputFields: [],
+      listConfig: { property: 'violations', maxRows: 100, addLabel: 'مخالفة', allowDuplicates: true, countLabel: 'مخالفة',
+        totals: [['amount', 'ريال']], chartKey: 'amount', chartLabel: 'الغرامة', emptyText: 'لا توجد مخالفات جديدة',
+        fields: [{ key: 'name', label: 'اسم المخالفة', type: 'text' }, { key: 'department', label: 'الجهة المسؤولة', type: 'text' }, num('amount', 'قيمة الغرامة / ريال')] } }),
     base('SS10', 'قيمة المشتريات', 'إحصائية', 'ريال', {
       definition: 'قيمة أوامر الشراء خلال الشهر مقارنة بموازنة المشتريات.', purpose: 'متابعة حجم المشتريات واستهلاك موازنتها.',
       requiredData: 'قيمة أوامر الشراء، وموازنة المشتريات.', formula: 'القيمة، ونسبتها من الموازنة.',
-      displayShape: 'numbers', shapes: ['numbers'],
+      displayShape: 'numbers', shapes: ['numbers', 'battery', 'columns', 'table'],
       inputFields: [num('amount', 'قيمة أوامر الشراء / ريال'), num('budget', 'موازنة المشتريات / ريال')],
       pairPercent: { numerator: 'amount', denominator: 'budget', label: 'من الموازنة' },
       calculationConfig: { type: 'direct', numerator: 'amount' } }),
@@ -13887,25 +13889,25 @@ function sharedSpecs_() {
       definition: 'نسبة أوامر الشراء الخاضعة لشرط عروض الأسعار المستوفية لعدد العروض المطلوب.',
       purpose: 'دليل على سلامة الصرف أمام المانحين والجهة المشرفة.',
       requiredData: 'الأوامر الخاضعة لشرط عروض الأسعار، والمستوفي منها.', formula: 'المستوفي ÷ الخاضعة × 100.',
-      shapes: ['number', 'battery', 'pie'],
+      shapes: ['number', 'battery', 'pie', 'face'],
       inputFields: [int('eligibleOrders', 'الأوامر الخاضعة لشرط عروض الأسعار'), int('compliantOrders', 'المستوفي منها لعدد العروض المطلوب')],
       calculationConfig: ratio('compliantOrders', 'eligibleOrders'), pairs: [['compliantOrders', 'eligibleOrders']] }),
     base('SS12', 'أكبر خمسة أصناف مشتراة', 'إحصائية', 'ريال', {
       definition: 'أكبر خمسة أصناف من حيث قيمة الشراء خلال الشهر.', purpose: 'معرفة أين تذهب قيمة المشتريات.',
       requiredData: 'الصنف، وقيمة شرائه.', formula: 'قائمة مدخلة؛ الإجمالي مجموع القيم.',
-      displayShape: 'table', shapes: ['table'], displayUnits: 2, monthlyList: true, inputFields: [],
-      listConfig: { property: 'items', maxRows: 5, addLabel: 'صنف', carry: 'names', totalKey: 'value', totalLabel: 'ريال',
+      displayShape: 'table', shapes: ['table', 'columns', 'donut'], displayUnits: 2, monthlyList: true, inputFields: [],
+      listConfig: { property: 'items', maxRows: 5, addLabel: 'صنف', carry: 'names', totalKey: 'value', totalLabel: 'ريال', chartLabel: 'قيمة الشراء',
         fields: [{ key: 'name', label: 'الصنف', type: 'text' }, num('value', 'قيمة شراء الصنف / ريال')] } }),
     base('SS13', 'مستحقات الموردين ومدفوعاتهم', 'مؤشر أداء', '%', {
       definition: 'نسبة ما سُدّد من مستحقات الموردين.', purpose: 'متابعة الالتزام بالسداد للموردين.',
       requiredData: 'إجمالي مستحقات الموردين، والمسدد منها.', formula: 'المسدد ÷ المستحقات × 100.',
-      shapes: ['number', 'battery', 'pie'],
+      shapes: ['number', 'battery', 'pie', 'face'],
       inputFields: [num('dueTotal', 'إجمالي مستحقات الموردين / ريال'), num('paidAgainstDue', 'المسدد من المستحقات / ريال')],
       calculationConfig: ratio('paidAgainstDue', 'dueTotal'), pairs: [['paidAgainstDue', 'dueTotal']] }),
-    base('SS14', 'نجاح النسخ الاحتياطي', 'مؤشر أداء', '%', {
+    base('SS14', 'نجاح النسخ الاحتياطي/تقنية المعلومات', 'مؤشر أداء', '%', {
       definition: 'نسبة عمليات النسخ الاحتياطي الناجحة من المجدولة.', purpose: 'مهم لحماية بيانات المستفيدين والمتبرعين.',
       requiredData: 'العمليات المجدولة، والناجحة منها.', formula: 'الناجحة ÷ المجدولة × 100.',
-      shapes: ['number', 'battery', 'pie'],
+      shapes: ['number', 'battery', 'pie', 'face'],
       inputFields: [int('scheduled', 'العمليات المجدولة'), int('successful', 'الناجحة منها')],
       calculationConfig: ratio('successful', 'scheduled'), pairs: [['successful', 'scheduled']] })
   ].map((item, index) => Object.assign({
@@ -13929,7 +13931,7 @@ function npDomain_(toolCode) {
 function npDomainApplySpec_(toolCode, result) {
   const spec = npDomain_(toolCode).specs().find(x => x.indicatorCode === result.indicatorCode);
   if (!spec) return result;
-  ['inputFields', 'listConfig', 'calculationConfig', 'shapes', 'monthlyList', 'dependencies', 'pairs', 'pairPercent', 'productOf', 'requiredData', 'formula']
+  ['inputFields', 'listConfig', 'calculationConfig', 'shapes', 'monthlyList', 'dependencies', 'pairs', 'pairPercent', 'productOf', 'chartColors', 'requiredData', 'formula']
     .forEach(key => { if (spec[key] !== undefined) result[key] = JSON.parse(JSON.stringify(spec[key])); });
   ['definition', 'purpose', 'measurementBasis'].forEach(key => { if (!result[key]) result[key] = spec[key]; });
   result.type = spec.type;
@@ -14022,7 +14024,7 @@ function npDomainSave_(toolCode, payload) {
         }
       });
       const key = config.fields.filter(f => f.type === 'text').map(f => String(out[f.key]).normalize('NFC').replace(/\s+/g, ' ').toLowerCase()).join('|');
-      if (seen.has(key)) throw new Error('بند مكرر: ' + config.fields.filter(f => f.type === 'text').map(f => out[f.key]).join(' / '));
+      if (seen.has(key) && !config.allowDuplicates) throw new Error('بند مكرر: ' + config.fields.filter(f => f.type === 'text').map(f => out[f.key]).join(' / '));
       seen.add(key);
       return out;
     });

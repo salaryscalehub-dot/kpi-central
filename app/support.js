@@ -13,7 +13,7 @@
 
   var CSS =
     // زر عائم أسفل يمين الشاشة: دائرة بأيقونة موظف دعم بسماعة، والتسمية تظهر عند المرور أو التركيز فقط لئلا يغطي المحتوى (TP2).
-    '.sup-fab{position:fixed;right:24px;bottom:24px;z-index:15000;display:flex;align-items:center;gap:0;height:56px;min-width:56px;padding:0;' +
+    '.sup-fab{position:fixed;right:24px;bottom:96px;z-index:15000;display:flex;align-items:center;gap:0;height:56px;min-width:56px;padding:0;' +
     'border:0;border-radius:28px;background:linear-gradient(135deg,#13a8ab,#1f4f7c);color:#fff;font:inherit;font-size:14px;font-weight:700;' +
     'cursor:pointer;box-shadow:0 8px 22px rgba(16,36,58,.32);direction:rtl;overflow:hidden;transition:box-shadow .2s,transform .2s}' +
     '.sup-fab:hover,.sup-fab:focus-visible{box-shadow:0 10px 28px rgba(16,36,58,.42);transform:translateY(-2px)}' +
