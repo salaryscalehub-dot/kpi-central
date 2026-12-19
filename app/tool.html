@@ -5,7 +5,7 @@
 <!-- مولَّد آلياً بواسطة tools/port/build.mjs من legacy/dashboard — لا تعدّله يدوياً. -->
 <meta name="robots" content="noindex, nofollow">
 <script src="config.js"></script>
-<script src="legacy/server.js?v=d6487a5697"></script>
+<script src="legacy/server.js?v=8f48644315"></script>
 <script src="api.js?v=d1d3be7d83"></script>
 <script src="support.js?v=fdff5ce393" defer></script>
   <base target="_top">
@@ -13041,6 +13041,20 @@ window.FinanceUnifiedBoard = (function () {
     if (npPairs) {
       if (!npPairs.length || npPairs.every(pair => missing(pair[1]))) {
         c.empty(body);
+        return;
+      }
+
+      // FI01 للجمعيات: الأعمدة والدائري بين أشكال العرض (TN24)؛ والأرقام كما هي افتراضياً.
+      if (item.indicatorCode === 'FI01' && ['columns', 'donut'].includes(item.displayShape)) {
+        const labels = npPairs.map(pair => pair[0]);
+        const values = npPairs.map(pair => missing(pair[1]) ? 0 : Number(pair[1]));
+        if (item.displayShape === 'columns') {
+          c.renderColumns(body, labels, [{ label: 'الإيرادات', values: values }]);
+          total(body, value);
+        } else {
+          const palette = ['#2f6f9f', '#6d9b86', '#d0ad61', '#bc7777', '#8a7fb8'];
+          c.renderDonut(body, values.reduce((a, v) => a + v, 0), labels.map((label, i) => ({ label: label, value: values[i], color: palette[i % palette.length] })));
+        }
         return;
       }
 

@@ -3559,6 +3559,8 @@ function financeNonprofitSpecs_() {
       purpose: 'متابعة مصادر الإيرادات؛ المصدر أهم من الرقم الإجمالي في الجمعيات.',
       requiredData: 'الإيرادات من كل مصدر: أفراد، شركات، دعم حكومي، أوقاف واستثمار، رسوم خدمات.',
       formula: 'الإجمالي = مجموع المصادر.',
+      displayShape: 'numbers',
+      shapes: ['numbers', 'columns', 'donut'],
       fields: [
         ['individuals', 'تبرعات الأفراد / ريال'],
         ['companies', 'تبرعات الشركات / ريال'],
