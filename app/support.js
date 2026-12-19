@@ -33,6 +33,7 @@
     '.sup-kinds label:has(input:checked){border-color:#244b75;background:#f1f6fb}.sup-kinds input{margin:0}' +
     '.sup-dialog textarea{width:100%;box-sizing:border-box;min-height:130px;resize:vertical;border:1px solid #d6dee8;border-radius:8px;padding:9px 10px;font:inherit;font-size:13px;color:#334155}' +
     '.sup-dialog textarea:focus{outline:2px solid #91abc8;border-color:#7895b6}' +
+    '.sup-dialog input[type=tel]{width:100%;box-sizing:border-box;border:1px solid #d6dee8;border-radius:8px;padding:9px 10px;font:inherit;font-size:13px;color:#334155;text-align:right}.sup-dialog input[type=tel]:focus{outline:2px solid #91abc8;border-color:#7895b6}' +
     '.sup-count{font-size:11px;color:#8492a3;margin-top:4px;text-align:left}' +
     '.sup-file{display:flex;align-items:center;gap:10px;flex-wrap:wrap}.sup-file button{border:1px solid #d6dee8;background:#f8fbff;color:#34506e;border-radius:7px;padding:7px 11px;font:inherit;font-size:12px;cursor:pointer}' +
     '.sup-file span{font-size:12px;color:#52657b}.sup-hint{font-size:11px;color:#8492a3;margin-top:5px}' +
@@ -121,7 +122,9 @@
     var kinds = el('div', { class: 'sup-kinds' }, [['bug', 'مشكلة تقنية'], ['howto', 'سؤال عن الاستخدام'], ['suggestion', 'اقتراح']].map(function (k) {
       return el('label', {}, [el('input', { type: 'radio', name: 'kind', value: k[0] }), el('span', { text: k[1] })]);
     }));
-    var desc = el('textarea', { name: 'description', maxlength: String(MAX_DESC), placeholder: 'اشرح ما حدث، وما كنت تتوقعه، وخطوات تكراره إن أمكن.' });
+    var desc = el('textarea', { name: 'description', maxlength: String(MAX_DESC), placeholder: 'اشرح ما حدث، وما كنت تتوقعه.' });
+    // رقم التواصل (TW7): الهاتف أو واتساب، إلزامي
+    var phone = el('input', { name: 'phone', type: 'tel', dir: 'ltr', maxlength: '20', autocomplete: 'tel', placeholder: '05xxxxxxxx' });
     var count = el('div', { class: 'sup-count', text: '0 / ' + MAX_DESC });
     desc.addEventListener('input', function () { count.textContent = desc.value.length + ' / ' + MAX_DESC; desc.classList.remove('sup-invalid'); });
     var file = el('input', { type: 'file', accept: 'image/png,image/jpeg', hidden: '' });
@@ -150,13 +153,15 @@
       errBox,
       el('div', { class: 'sup-field' }, [el('div', { class: 'sup-label' }, [document.createTextNode('نوع الطلب '), el('span', { class: 'sup-req', text: '*' })]), kinds]),
       el('div', { class: 'sup-field' }, [el('label', {}, [document.createTextNode('الوصف '), el('span', { class: 'sup-req', text: '*' })]), desc, count]),
+      el('div', { class: 'sup-field' }, [el('label', {}, [document.createTextNode('الهاتف/واتس اب '), el('span', { class: 'sup-req', text: '*' })]), phone]),
       el('div', { class: 'sup-field' }, [el('div', { class: 'sup-label', text: 'صورة للشاشة (اختيارية)' }),
         el('div', { class: 'sup-file' }, [pick, fileName, clear, file]), el('div', { class: 'sup-hint', text: 'PNG أو JPG، حتى 5 ميجابايت.' })]),
       auto,
       el('div', { class: 'sup-actions' }, [sendBtn, cancel])
     ]);
     kinds.addEventListener('change', function () { kinds.classList.remove('sup-invalid'); });
-    form.addEventListener('submit', function (e) { e.preventDefault(); submit(kinds, desc); });
+    phone.addEventListener('input', function () { phone.classList.remove('sup-invalid'); });
+    form.addEventListener('submit', function (e) { e.preventDefault(); submit(kinds, desc, phone); });
     overlay.replaceChildren(form);
   }
 
@@ -171,15 +176,17 @@
     });
   }
 
-  async function submit(kinds, desc) {
+  async function submit(kinds, desc, phone) {
     var kind = (form.querySelector('input[name=kind]:checked') || {}).value || '';
     var text = desc.value.trim();
     if (!kind) { kinds.classList.add('sup-invalid'); showError('اختر نوع الطلب.'); return; }
     if (!text) { desc.classList.add('sup-invalid'); showError('اكتب وصف المشكلة.'); desc.focus(); return; }
+    var tel = phone.value.trim();
+    if (!/^\+?[0-9][0-9 -]{6,18}$/.test(tel)) { phone.classList.add('sup-invalid'); showError('أدخل رقم الهاتف أو واتس اب.'); phone.focus(); return; }
     showError('');
     sendBtn.disabled = true; sendBtn.textContent = 'جار الإرسال...';
     try {
-      var body = { org_id: CTX.orgId, kind: kind, description: text, context: context() };
+      var body = { org_id: CTX.orgId, kind: kind, description: text, phone: tel, context: context() };
       if (imageFile) body.image = await readImage(imageFile);
       var r = await fetch(String(CFG.supabaseUrl || '').replace(/\/+$/, '') + '/functions/v1/support-request', {
         method: 'POST',

@@ -1075,14 +1075,15 @@
     var q = supportState.q.trim().toLowerCase();
     var list = supportList.filter(function (t) {
       return (!supportState.status || t.status === supportState.status) && (!supportState.org || t.orgId === supportState.org) &&
-        (!q || [t.code, t.description, t.userName, t.email, t.orgName, t.orgId, t.adminNotes].join(' ').toLowerCase().indexOf(q) >= 0);
+        (!q || [t.code, t.description, t.userName, t.email, t.phone, t.orgName, t.orgId, t.adminNotes].join(' ').toLowerCase().indexOf(q) >= 0);
     });
     document.getElementById('s-body').innerHTML = list.length ? '<div class="table-wrap"><table><thead><tr><th>الرقم والوقت</th><th>المنشأة والمستخدم</th><th>النوع</th><th>الوصف</th><th>الشاشة والمتصفح</th><th>الحالة</th><th></th></tr></thead><tbody>' +
       list.map(function (t) {
         var c = t.context || {};
         return '<tr><td class="num"><b>' + esc(t.code) + '</b><div class="small">' + fmtDateTime(t.at) + '</div></td>' +
           '<td><a style="cursor:pointer" onclick="go(\'org\',\'' + esc(t.orgId) + '\')"><b>' + esc(t.orgName) + '</b></a> <span class="small">· ' + esc(t.orgId) + '</span>' +
-          '<div class="small">' + esc(t.userName) + ' · ' + esc(SUPPORT_ROLE[t.role] || t.role) + '</div><div class="small"><a href="mailto:' + esc(t.email) + '">' + esc(t.email) + '</a></div></td>' +
+          '<div class="small">' + esc(t.userName) + ' · ' + esc(SUPPORT_ROLE[t.role] || t.role) + '</div><div class="small"><a href="mailto:' + esc(t.email) + '">' + esc(t.email) + '</a></div>' +
+          (t.phone ? '<div class="small num" dir="ltr" style="text-align:right">📞 ' + esc(t.phone) + '</div>' : '') + '</td>' +
           '<td>' + esc(SUPPORT_KIND[t.kind] || t.kind) + '</td>' +
           '<td style="max-width:320px;white-space:pre-wrap">' + esc(t.description) +
           (t.imageUrl ? '<div class="small" style="margin-top:4px"><a href="' + esc(t.imageUrl) + '" target="_blank" rel="noopener">🖼 صورة الشاشة</a></div>' : '') +
@@ -1098,7 +1099,7 @@
   function editSupport(row) {
     var t = supportList.filter(function (x) { return x.row === row; })[0];
     openForm({ title: 'طلب الدعم ' + t.code + ' — ' + t.orgName,
-      desc: '<b>' + esc(SUPPORT_KIND[t.kind] || t.kind) + '</b> · ' + esc(t.userName) + ' (' + esc(t.email) + ')<div style="white-space:pre-wrap;margin-top:6px">' + esc(t.description) + '</div>' +
+      desc: '<b>' + esc(SUPPORT_KIND[t.kind] || t.kind) + '</b> · ' + esc(t.userName) + ' (' + esc(t.email) + (t.phone ? ' · ' + esc(t.phone) : '') + ')<div style="white-space:pre-wrap;margin-top:6px">' + esc(t.description) + '</div>' +
         (t.imageUrl ? '<div style="margin-top:6px"><a href="' + esc(t.imageUrl) + '" target="_blank" rel="noopener">🖼 صورة الشاشة</a></div>' : ''),
       fields: [
         { name: 'status', label: 'الحالة', type: 'select', value: t.status, options: Object.keys(SUPPORT_STATUS).map(function (s) { return [s, SUPPORT_STATUS[s]]; }) },
