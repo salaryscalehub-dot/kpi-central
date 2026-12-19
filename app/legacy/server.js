@@ -13856,12 +13856,11 @@ function sharedSpecs_() {
       calculationConfig: { type: 'direct', numerator: 'cost' } }),
     base('SS07', 'العقود والاتفاقيات التي تنتهي خلال الشهرين القادمين', 'إحصائية', 'عقد', {
       definition: 'العقود والاتفاقيات (إيجار، منح، شراكات) التي تنتهي خلال الشهرين التاليين لشهر القياس.',
-      purpose: 'التنبيه المبكر لتجديد العقود والاتفاقيات.', requiredData: 'اسم العقد أو الاتفاقية، ونوعه، وتاريخ انتهائه.',
+      purpose: 'التنبيه المبكر لتجديد العقود والاتفاقيات.', requiredData: 'اسم العقد أو الاتفاقية، وتاريخ انتهائه.',
       formula: 'عرض القائمة وعدد العقود.', displayShape: 'table', shapes: ['table'], displayUnits: 2, monthlyList: true, inputFields: [],
       listConfig: { property: 'contracts', maxRows: 100, addLabel: 'عقد', dateWithinMonths: 2, emptyText: 'لا توجد عقود تنتهي خلال الشهرين القادمين',
         fields: [
           { key: 'name', label: 'العقد أو الاتفاقية', type: 'text' },
-          { key: 'kind', label: 'النوع', type: 'select', options: [['', 'اختر النوع'], ['lease', 'إيجار'], ['grant', 'منحة'], ['partnership', 'شراكة'], ['other', 'أخرى']] },
           { key: 'endDate', label: 'تاريخ الانتهاء', type: 'date' }] } }),
     base('SS08', 'حالة التراخيص والوثائق', 'إحصائية', 'وثيقة', {
       definition: 'حالة شهادة تسجيل الجمعية وتراخيص جمع التبرعات ووثائق المقر.',
