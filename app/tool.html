@@ -7,7 +7,7 @@
 <script src="config.js"></script>
 <script src="legacy/server.js?v=b9eab02697"></script>
 <script src="api.js?v=d1d3be7d83"></script>
-<script src="support.js?v=d52ac16570" defer></script>
+<script src="support.js?v=fdff5ce393" defer></script>
   <base target="_top">
 <script>
 (function(){
@@ -21675,7 +21675,7 @@ if (
 ) {
   b.title='يُحتسب تلقائياً من البطاقات المصدر';
 }b.onclick=()=>openEditor(code);card.querySelector('.hrd-title').append(b);card.classList.toggle('fin-card-draft',!!draft&&draft.item.indicatorCode===code);});}
-function close(){draft=null;$('udShell').hidden=true;document.body.classList.remove('ud-editing','ud-monthly','ud-mgrid-open');App.setDirty(false);if(active&&active.ready)board();}
+function close(){draft=null;$('udShell').hidden=true;document.body.classList.remove('ud-editing','ud-monthly','ud-mgrid-open','ud-mgrid-wide');App.setDirty(false);if(active&&active.ready)board();}
 let pendingSaveConfirmation = null;
 
 async function discard() {
@@ -24034,57 +24034,127 @@ message(
 }
 
 // ===== قائمة بالشهرين معاً (الخيار 2أ، بقرار عبدالرحمن): جدول واحد، كل بند في صف، ولكل شهر أعمدته =====
-// تعمل لقائمة listConfig.layout = 'monthsGrid' فقط (تجربة أولى: SS01 للجمعيات)؛ وبقية القوائم كما هي.
+// TN18 تجربة على SS01، وTN20 تعميم على قوائم الجمعيات المستقلة. خانات التعريف (النصوص والاختيارات) مرة واحدة للصف،
+// وخانات الشهر (الأرقام والتواريخ) لكل شهر. القوائم المرتبطة بقوائم أخرى (المشاريع، BD05، WH04) باقية على محررها.
+const NP_MONTHS_GRID = {
+  D04: ['FI02', 'FI07', 'FI23'],
+  D07: ['BD02', 'BD06', 'BD07', 'BD23', 'BD24'],
+  D10: ['WH01', 'WH03', 'WH05'],
+  D11: ['SS01', 'SS07', 'SS09', 'SS12'],
+  D12: ['RK02', 'RK21'],
+  D13: ['BN05']
+};
+
 function isMonthsGrid(item) {
   const cfg = listConfig(item);
-  return !!cfg && cfg.layout === 'monthsGrid';
+  if (!cfg || !item || item.derived) return false;
+  if (cfg.layout === 'monthsGrid') return true;
+  return window.KPI_SECTOR === 'nonprofit' &&
+    (NP_MONTHS_GRID[active.code] || []).includes(item.indicatorCode);
 }
 
 function monthsGridKey(name) {
   return String(name || '').trim().normalize('NFC').replace(/\s+/g, ' ').toLowerCase();
 }
 
+function monthsGridFilled(v) {
+  return v !== '' && v !== null && v !== undefined;
+}
+
+function monthsGridRoster(item, cfg) {
+  if (Array.isArray(cfg.fixedRows)) return cfg.fixedRows.map(name => ({ name: name }));
+  if (!item.fixedRoster) return [];
+  let config = item.calculationConfig;
+  try { if (typeof config === 'string') config = JSON.parse(config); } catch (e) { config = null; }
+  return config && Array.isArray(config.roster) ? config.roster.map(r => ({ id: r.id, name: r.name })) : [];
+}
+
 async function setupMonthsGrid() {
   const owner = draft;
-  const cfg = listConfig(owner.item);
-  const code = owner.item.indicatorCode;
+  const item = owner.item;
+  const cfg = listConfig(item);
+  const code = item.indicatorCode;
   const months = [currentMonth(), offset(currentMonth(), -1)];
   await Promise.all(months.map(p => ensureMonth(active, p)));
   if (draft !== owner) return;
-  const numbers = cfg.fields.filter(f => f.type === 'number');
+  const keyFields = cfg.fields.filter(f => !f.type || f.type === 'text' || f.type === 'select');
+  const monthFields = cfg.fields.filter(f => !keyFields.includes(f));
+  const fieldKeys = cfg.fields.map(f => f.key);
+  const rowKey = obj => keyFields.map(f => monthsGridKey(obj[f.key])).join('|');
+  const nameKey = (keyFields.find(f => f.key === 'name') || keyFields[0] || { key: 'name' }).key;
+  const lockedNames = keyFields.some(f => f.key === nameKey && f.readOnly);
   const rows = [];
+  const roster = monthsGridRoster(item, cfg);
+  roster.forEach(r => {
+    const keys = {};
+    keyFields.forEach(f => { keys[f.key] = f.key === nameKey ? r.name : ''; });
+    rows.push({ keys: keys, vals: {}, origs: {}, extra: r.id ? { id: r.id } : {}, fixed: true });
+  });
   const originals = {};
   months.forEach(p => {
     originals[p] = copy(data(p, code));
-    (Array.isArray(originals[p][cfg.property]) ? originals[p][cfg.property] : []).forEach(item => {
-      let row = rows.find(r => monthsGridKey(r.name) === monthsGridKey(item.name));
+    (Array.isArray(originals[p][cfg.property]) ? originals[p][cfg.property] : []).forEach(entry => {
+      if (!entry) return;
+      const key = rowKey(entry);
+      let row = rows.find(r => !r.vals[p] && ((entry.id && r.extra.id === entry.id) || rowKey(r.keys) === key));
       if (!row) {
-        row = { name: item.name, vals: {} };
+        const keys = {};
+        keyFields.forEach(f => { keys[f.key] = entry[f.key] === undefined || entry[f.key] === null ? '' : entry[f.key]; });
+        row = { keys: keys, vals: {}, origs: {}, extra: {}, fixed: lockedNames };
         rows.push(row);
       }
       row.vals[p] = {};
-      numbers.forEach(f => { row.vals[p][f.key] = item[f.key]; });
+      monthFields.forEach(f => { row.vals[p][f.key] = entry[f.key]; });
+      row.origs[p] = copy(entry);
+      Object.keys(entry).forEach(k => { if (!fieldKeys.includes(k) && row.extra[k] === undefined) row.extra[k] = entry[k]; });
     });
   });
-  owner.grid = { months: months, rows: rows, originals: originals, cfg: cfg, numbers: numbers };
+  owner.grid = {
+    months: months, rows: rows, originals: originals, cfg: cfg,
+    keyFields: keyFields, monthFields: monthFields, nameKey: nameKey,
+    numbers: monthFields.filter(f => f.type === 'number'),
+    canAdd: !lockedNames && !(cfg.maxRows && roster.length >= cfg.maxRows)
+  };
+  owner.grid.initial = {};
+  months.forEach(p => { owner.grid.initial[p] = JSON.stringify(monthsGridPayload(p, owner.grid)); });
   monthlyEditor();
 }
 
-function monthsGridPayload(p) {
-  const g = draft.grid;
-  const filled = v => v !== '' && v !== null && v !== undefined;
+function monthsGridUsed(row, p, g) {
+  const vals = row.vals[p] || {};
+  return g.monthFields.some(f => monthsGridFilled(vals[f.key]));
+}
+
+function monthsGridPayload(p, grid) {
+  const g = grid || draft.grid;
   const out = [];
+  // الصفوف الثابتة (FI02، RK21، BD02) تبقى كلها في الشهر الذي فيه بيانات، ولو فارغة.
+  const anyUsed = g.rows.some(row => monthsGridUsed(row, p, g));
   g.rows.forEach(row => {
+    if (!monthsGridUsed(row, p, g) && !(row.fixed && anyUsed)) return;
     const vals = row.vals[p] || {};
-    const any = g.numbers.some(f => filled(vals[f.key]));
-    if (!any) return;
-    const item = { name: String(row.name || '').trim() };
-    g.numbers.forEach(f => { item[f.key] = filled(vals[f.key]) ? Number(vals[f.key]) : null; });
+    const item = Object.assign({}, row.extra, row.origs[p] || {});
+    g.keyFields.forEach(f => {
+      const v = row.keys[f.key];
+      item[f.key] = f.type === 'select' ? (v || '') : String(v === undefined || v === null ? '' : v).trim();
+    });
+    g.monthFields.forEach(f => {
+      const v = vals[f.key];
+      item[f.key] = !monthsGridFilled(v) ? null : f.type === 'number' ? Number(v) : String(v);
+    });
     out.push(item);
   });
   const result = {};
   result[g.cfg.property] = out;
   return result;
+}
+
+function monthsGridTotals(g) {
+  const cfg = g.cfg;
+  const listed = Array.isArray(cfg.totals) ? cfg.totals.map(t => t[0]) : cfg.totalKey ? [cfg.totalKey] : null;
+  return g.numbers.filter(f => listed
+    ? listed.includes(f.key)
+    : !/%/.test(f.label) && !/probability|unitCost|utilization/i.test(f.key));
 }
 
 function monthsGridEditor() {
@@ -24099,13 +24169,16 @@ function monthsGridEditor() {
     const style = document.createElement('style');
     style.id = 'udMonthsGridStyle';
     style.textContent =
-      '.ud-mgrid{width:100%;border-collapse:collapse;font-size:13px;margin-top:6px}' +
-      '.ud-mgrid th{background:#f1f5f9;color:#45617d;font-weight:600;text-align:right;padding:8px 6px;border-bottom:1px solid #dbe3ec}' +
+      '.ud-mgrid-wrap{overflow-x:auto;margin-top:6px}' +
+      '.ud-mgrid{width:100%;border-collapse:collapse;font-size:13px}' +
+      '.ud-mgrid th{background:#f1f5f9;color:#45617d;font-weight:600;text-align:right;padding:8px 6px;border-bottom:1px solid #dbe3ec;white-space:nowrap}' +
       '.ud-mgrid th.ud-mgrid-m0{text-align:center;background:#294b68;color:#fff}' +
       '.ud-mgrid th.ud-mgrid-m1{text-align:center;background:#dfe7f0;color:#294b68}' +
       '.ud-mgrid td{padding:6px 5px;border-bottom:1px solid #eef2f6}' +
       '.ud-mgrid .ud-mgrid-sep{border-right:2px solid #c9d3df}' +
-      '.ud-mgrid input{width:100%;box-sizing:border-box;border:1px solid #cfd8e3;border-radius:6px;padding:7px;font-size:13px;font-family:inherit;background:#fff}' +
+      '.ud-mgrid input,.ud-mgrid select{width:100%;min-width:74px;box-sizing:border-box;border:1px solid #cfd8e3;border-radius:6px;padding:7px;font-size:13px;font-family:inherit;background:#fff}' +
+      '.ud-mgrid input[type=date],.ud-mgrid input[type=month]{min-width:128px}' +
+      '.ud-mgrid input[readonly]{background:#f1f5f9;color:#294b68;border-color:transparent}' +
       '.ud-mgrid input[type=number]{text-align:left;direction:ltr}' +
       '.ud-mgrid .ud-mgrid-prev input{background:#f8fafc}' +
       '.ud-mgrid .ud-mgrid-x{width:34px;text-align:center}' +
@@ -24113,31 +24186,36 @@ function monthsGridEditor() {
       '.ud-mgrid tfoot td{background:#f8fafc;font-weight:700;color:#294b68;padding:10px 6px}' +
       '.ud-mgrid-add{margin-top:12px;border:1px dashed #9fb3c8;color:#294b68;border-radius:8px;padding:8px 14px;font-size:13px;background:#fbfcfe;cursor:pointer}' +
       'body.ud-mgrid-open #udShell .fin-editor{width:min(860px,96vw)!important}' +
+      'body.ud-mgrid-wide #udShell .fin-editor{width:min(1180px,98vw)!important}' +
+      '.ud-mgrid input[data-grid-key]{min-width:130px}' +
       'body.ud-mgrid-open .app-main{margin-right:875px!important}' +
       '@media(max-width:1500px){body.ud-mgrid-open .app-main{margin-right:0!important}}' +
       '.ud-mgrid input[type=number]::-webkit-inner-spin-button,.ud-mgrid input[type=number]::-webkit-outer-spin-button{-webkit-appearance:none;margin:0}' +
-      '.ud-mgrid input[type=number]{-moz-appearance:textfield}' +
-      '.ud-mgrid th{white-space:nowrap}';
+      '.ud-mgrid input[type=number]{-moz-appearance:textfield}';
     document.head.append(style);
   }
   document.body.classList.add('ud-mgrid-open');
   const g = draft.grid, cfg = g.cfg;
-  const nameField = cfg.fields.find(f => f.key === 'name') || { label: 'البند' };
+  // جداول كثيرة الأعمدة (مثل WH03): نافذة أعرض حتى تظهر الأسماء وزر الإزالة.
+  document.body.classList.toggle('ud-mgrid-wide', g.keyFields.length + g.monthFields.length * 2 > 5 ||
+    g.monthFields.some(f => f.type === 'date' || f.type === 'month'));
+  const label = f => String(f.label).replace(/^(عدد|إجمالي) /, '').replace(/ \/ ريال$/, '');
   root.append(node('p', 'fin-editor-note',
-    'الشهران معاً في جدول واحد؛ اسم ' + (cfg.addLabel || 'البند') + ' مرة واحدة، ولكل شهر أرقامه. اترك خانات الشهر فارغة إن لم يكن البند فيه.'));
+    'الشهران معاً في جدول واحد؛ بيانات ' + (cfg.addLabel || 'البند') + ' مرة واحدة، ولكل شهر خاناته. اترك خانات الشهر فارغة إن لم يكن البند فيه.'));
 
   const table = node('table', 'ud-mgrid');
   const head = document.createElement('thead');
   const r1 = document.createElement('tr'), r2 = document.createElement('tr');
-  const nameTh = node('th', '', nameField.label);
-  nameTh.rowSpan = 2;
-  nameTh.style.width = '30%';
-  r1.append(nameTh);
+  g.keyFields.forEach(f => {
+    const th = node('th', '', label(f));
+    th.rowSpan = 2;
+    r1.append(th);
+  });
   g.months.forEach((p, i) => {
     const th = node('th', 'ud-mgrid-m' + (i ? 1 : 0) + (i ? '' : ' ud-mgrid-sep'), monthLabel(p));
-    th.colSpan = g.numbers.length;
+    th.colSpan = g.monthFields.length;
     r1.append(th);
-    g.numbers.forEach((f, j) => r2.append(node('th', !i && j === 0 ? 'ud-mgrid-sep' : '', String(f.label).replace(/^(عدد|إجمالي) /, ''))));
+    g.monthFields.forEach((f, j) => r2.append(node('th', !i && j === 0 ? 'ud-mgrid-sep' : '', label(f))));
   });
   const xTh = node('th', 'ud-mgrid-x', '');
   xTh.rowSpan = 2;
@@ -24145,23 +24223,24 @@ function monthsGridEditor() {
   head.append(r1, r2);
   table.append(head);
 
+  const totalFields = monthsGridTotals(g);
   const body = document.createElement('tbody');
   const foot = document.createElement('tfoot');
-  const totalRow = document.createElement('tr');
   const totalCells = {};
   function sumOf(p, key) {
     let total = 0, any = false;
     g.rows.forEach(row => {
       const v = (row.vals[p] || {})[key];
-      if (v !== '' && v !== null && v !== undefined && Number.isFinite(Number(v))) { total += Number(v); any = true; }
+      if (monthsGridFilled(v) && Number.isFinite(Number(v))) { total += Number(v); any = true; }
     });
     return any ? total : null;
   }
   function refreshTotals() {
-    g.months.forEach(p => g.numbers.forEach(f => {
-      const v = sumOf(p, f.key);
-      totalCells[p + '|' + f.key].textContent = v === null ? '—' : new Intl.NumberFormat('en-US').format(v);
-    }));
+    Object.keys(totalCells).forEach(k => {
+      const [p, key] = k.split('|');
+      const v = sumOf(p, key);
+      totalCells[k].textContent = v === null ? '—' : new Intl.NumberFormat('en-US').format(v);
+    });
   }
   function changed() {
     App.setDirty(true);
@@ -24171,26 +24250,48 @@ function monthsGridEditor() {
   }
   g.rows.forEach((row, index) => {
     const tr = document.createElement('tr');
-    const nameTd = document.createElement('td');
-    const nameInput = document.createElement('input');
-    nameInput.type = 'text';
-    nameInput.value = row.name || '';
-    nameInput.placeholder = nameField.label;
-    nameInput.dataset.gridName = String(index);
-    nameInput.oninput = () => { row.name = nameInput.value; changed(); };
-    nameTd.append(nameInput);
-    tr.append(nameTd);
-    g.months.forEach((p, i) => g.numbers.forEach((f, j) => {
+    g.keyFields.forEach(f => {
+      const td = document.createElement('td');
+      let input;
+      if (f.type === 'select') {
+        input = document.createElement('select');
+        const options = f.options || [];
+        (options.some(o => o[0] === '') ? options : [['', '—']].concat(options)).forEach(o => {
+          const opt = document.createElement('option');
+          opt.value = o[0];
+          opt.textContent = o[1];
+          input.append(opt);
+        });
+        input.value = row.keys[f.key] || '';
+        input.disabled = row.fixed;
+        input.onchange = () => { row.keys[f.key] = input.value; changed(); };
+      } else {
+        input = document.createElement('input');
+        input.type = 'text';
+        input.value = row.keys[f.key] || '';
+        input.placeholder = label(f);
+        input.readOnly = row.fixed && f.key === g.nameKey;
+        input.oninput = () => { row.keys[f.key] = input.value; changed(); };
+      }
+      input.dataset.gridKey = f.key;
+      input.dataset.gridRow = String(index);
+      if (f.key === 'name') input.dataset.gridName = String(index);
+      td.append(input);
+      tr.append(td);
+    });
+    g.months.forEach((p, i) => g.monthFields.forEach((f, j) => {
       const td = node('td', (i ? 'ud-mgrid-prev' : '') + (!i && j === 0 ? ' ud-mgrid-sep' : ''));
       const input = document.createElement('input');
-      input.type = 'number';
-      input.min = '0';
-      input.step = f.integer ? '1' : 'any';
-      input.placeholder = '—';
+      input.type = f.type === 'date' || f.type === 'month' ? f.type : 'number';
+      if (input.type === 'number') {
+        input.min = '0';
+        input.step = f.integer ? '1' : 'any';
+        input.placeholder = '—';
+      }
       input.dataset.gridPeriod = p;
       input.dataset.gridField = f.key;
       const v = (row.vals[p] || {})[f.key];
-      input.value = v === null || v === undefined ? '' : String(v);
+      input.value = monthsGridFilled(v) ? String(v) : '';
       input.oninput = () => {
         if (!row.vals[p]) row.vals[p] = {};
         row.vals[p][f.key] = input.value === '' ? null : input.value;
@@ -24200,44 +24301,67 @@ function monthsGridEditor() {
       tr.append(td);
     }));
     const xTd = node('td', 'ud-mgrid-x');
-    const remove = document.createElement('button');
-    remove.type = 'button';
-    remove.textContent = '×';
-    remove.title = 'إزالة';
-    remove.onclick = () => { g.rows.splice(index, 1); changed(); monthlyEditor(); };
-    xTd.append(remove);
+    if (!row.fixed) {
+      const remove = document.createElement('button');
+      remove.type = 'button';
+      remove.textContent = '×';
+      remove.title = 'إزالة';
+      remove.onclick = () => { g.rows.splice(index, 1); changed(); monthlyEditor(); };
+      xTd.append(remove);
+    }
     tr.append(xTd);
     body.append(tr);
   });
-  totalRow.append(node('td', '', 'الإجمالي'));
-  g.months.forEach((p, i) => g.numbers.forEach((f, j) => {
-    const td = node('td', !i && j === 0 ? 'ud-mgrid-sep' : '', '—');
-    totalCells[p + '|' + f.key] = td;
-    totalRow.append(td);
-  }));
-  totalRow.append(node('td', '', ''));
-  foot.append(totalRow);
+  if (totalFields.length) {
+    const totalRow = document.createElement('tr');
+    const first = node('td', '', 'الإجمالي');
+    first.colSpan = g.keyFields.length || 1;
+    totalRow.append(first);
+    g.months.forEach((p, i) => g.monthFields.forEach((f, j) => {
+      const td = node('td', !i && j === 0 ? 'ud-mgrid-sep' : '', totalFields.includes(f) ? '—' : '');
+      if (totalFields.includes(f)) totalCells[p + '|' + f.key] = td;
+      totalRow.append(td);
+    }));
+    totalRow.append(node('td', '', ''));
+    foot.append(totalRow);
+  }
   table.append(body, foot);
-  root.append(table);
+  const wrap = node('div', 'ud-mgrid-wrap');
+  wrap.append(table);
+  root.append(wrap);
   refreshTotals();
   if (!g.rows.length) root.append(node('p', 'fin-editor-note', 'لا توجد بيانات مضافة.'));
-  const add = node('button', 'ud-mgrid-add', '＋ إضافة ' + (cfg.addLabel || 'بند'));
-  add.type = 'button';
-  add.disabled = !!cfg.maxRows && g.rows.length >= cfg.maxRows;
-  add.onclick = () => { g.rows.push({ name: '', vals: {} }); App.setDirty(true); monthlyEditor(); };
-  root.append(add);
+  if (g.canAdd) {
+    const add = node('button', 'ud-mgrid-add', '＋ إضافة ' + (cfg.addLabel || 'بند'));
+    add.type = 'button';
+    add.disabled = !!cfg.maxRows && g.rows.length >= cfg.maxRows;
+    add.onclick = () => {
+      const keys = {};
+      g.keyFields.forEach(f => { keys[f.key] = ''; });
+      g.rows.push({ keys: keys, vals: {}, origs: {}, extra: {}, fixed: false });
+      App.setDirty(true);
+      monthlyEditor();
+    };
+    root.append(add);
+  }
 }
 
 async function saveMonthsGrid() {
   const g = draft.grid, code = draft.item.indicatorCode;
-  const filled = v => v !== '' && v !== null && v !== undefined;
-  // التحقق قبل الحفظ: اسم لكل بند فيه أرقام، وأرقام الشهر كاملة للبند الموجود فيه.
+  // التحقق قبل الحفظ: بيانات البند كاملة، وأرقام الشهر كاملة للبند الموجود فيه.
   for (const row of g.rows) {
-    const used = g.months.filter(p => g.numbers.some(f => filled((row.vals[p] || {})[f.key])));
-    if (used.length && !String(row.name || '').trim()) { error('أكمل اسم البند الذي أدخلت أرقامه.'); return; }
+    const used = g.months.filter(p => monthsGridUsed(row, p, g) ||
+      (row.fixed && g.rows.some(r => monthsGridUsed(r, p, g))));
+    if (!used.length) continue;
+    const name = String(row.keys[g.nameKey] || '').trim();
+    const missingKey = g.keyFields.find(f => !String(row.keys[f.key] || '').trim());
+    if (missingKey) {
+      error('أكمل «' + String(missingKey.label).replace(/ \/ ريال$/, '') + '»' + (name ? ' للبند «' + name + '»' : ' للبند الذي أدخلت بياناته') + '.');
+      return;
+    }
     for (const p of used) {
-      if (g.numbers.some(f => !filled((row.vals[p] || {})[f.key]))) {
-        error('أكمل أرقام «' + String(row.name).trim() + '» لشهر ' + monthLabel(p) + '، أو اترك خاناته فارغة.');
+      if (g.numbers.some(f => !monthsGridFilled((row.vals[p] || {})[f.key]))) {
+        error('أكمل أرقام «' + name + '» لشهر ' + monthLabel(p) + '، أو اترك خاناته فارغة.');
         return;
       }
     }
@@ -24254,20 +24378,14 @@ async function saveMonthsGrid() {
     for (const p of g.months) {
       if (!editable(p)) continue;
       const payload = monthsGridPayload(p);
+      if (JSON.stringify(payload) === g.initial[p]) continue;
       const before = g.originals[p] || {};
-      const previousRows = Array.isArray(before[g.cfg.property]) ? before[g.cfg.property] : [];
-      if (!previousRows.length && !payload[g.cfg.property].length) continue;
-      if (JSON.stringify(payload) === JSON.stringify(Object.assign({}, { [g.cfg.property]: previousRows.map(r => {
-        const item = { name: r.name };
-        g.numbers.forEach(f => { item[f.key] = filled(r[f.key]) ? Number(r[f.key]) : null; });
-        return item;
-      }) }))) continue;
       savingPeriod = p;
       const result = await rpc('saveUnifiedDomainIndicatorData', {
         domainCode: active.code,
         period: p,
         indicatorCode: code,
-        data: payload,
+        data: Object.assign({}, before, payload),
         expectedData: before,
         expectedRoster: null,
         expectedDependencies: {},
@@ -24276,6 +24394,7 @@ async function saveMonthsGrid() {
       if (!active.months[p]) active.months[p] = {};
       active.months[p][result.indicatorCode] = copy(result.data);
       g.originals[p] = copy(result.data);
+      g.initial[p] = JSON.stringify(payload);
       saved++;
     }
     close();
