@@ -24039,8 +24039,8 @@ message(
 const NP_MONTHS_GRID = {
   D04: ['FI02', 'FI07', 'FI23'],
   D06: ['PM01', 'PM02', 'PM03', 'PM06'],
-  D07: ['BD02', 'BD06', 'BD07', 'BD23', 'BD24'],
-  D10: ['WH01', 'WH03', 'WH05'],
+  D07: ['BD02', 'BD05', 'BD06', 'BD07', 'BD23', 'BD24'],
+  D10: ['WH01', 'WH03', 'WH04', 'WH05'],
   D11: ['SS01', 'SS07', 'SS09', 'SS12'],
   D12: ['RK02', 'RK21'],
   D13: ['BN05']
@@ -24098,8 +24098,20 @@ async function setupMonthsGrid() {
   const rowKey = obj => keyFields.map(f => monthsGridKey(obj[f.key])).join('|');
   const nameKey = (keyFields.find(f => f.key === 'name') || keyFields[0] || { key: 'name' }).key;
   const lockedNames = linked || keyFields.some(f => f.key === nameKey && f.readOnly);
+  // WH04: صفوفه مستودعات WH01 لكل شهر؛ الاسم لا يُعدَّل ولا يُحذف ولا يُضاف مستودع، وتُعطَّل خانات شهر ليس فيه المستودع (TN23).
+  const warehouseLinked = active.code === 'D10' && code === 'WH04';
   const rows = [];
   const roster = monthsGridRoster(item, cfg);
+  if (warehouseLinked) {
+    months.forEach(p => warehouseNames(p).forEach(name => {
+      let row = rows.find(r => monthsGridKey(r.keys.name) === monthsGridKey(name));
+      if (!row) {
+        row = { keys: { name: name }, vals: {}, origs: {}, extra: {}, fixed: false, locked: true, inMonth: {} };
+        rows.push(row);
+      }
+      row.inMonth[p] = true;
+    }));
+  }
   if (linked) {
     months.forEach(p => ProjectsRoster.master(masters[p]).forEach(project => {
       let row = rows.find(r => r.extra.projectId === project.projectId);
@@ -24138,7 +24150,7 @@ async function setupMonthsGrid() {
       if (!row) {
         const keys = {};
         keyFields.forEach(f => { keys[f.key] = entry[f.key] === undefined || entry[f.key] === null ? '' : entry[f.key]; });
-        row = { keys: keys, vals: {}, origs: {}, extra: {}, fixed: lockedNames };
+        row = { keys: keys, vals: {}, origs: {}, extra: {}, fixed: lockedNames, locked: warehouseLinked };
         rows.push(row);
       }
       row.vals[p] = {};
@@ -24151,9 +24163,18 @@ async function setupMonthsGrid() {
     months: months, rows: rows, originals: originals, cfg: cfg,
     keyFields: keyFields, monthFields: monthFields, nameKey: nameKey,
     numbers: monthFields.filter(f => f.type === 'number'),
-    linked: linked, masters: masters, projectOptions: projectOptions,
-    canAdd: !lockedNames && !(cfg.maxRows && roster.length >= cfg.maxRows)
+    linked: linked, monthsWarehouse: warehouseLinked, masters: masters, projectOptions: projectOptions,
+    canAdd: !lockedNames && !warehouseLinked && !(cfg.maxRows && roster.length >= cfg.maxRows)
   };
+  // البنود المقترحة (مثل BD05) إن لم تكن في الشهرين بيانات: تُعرض صفوفاً يعدّلها المدير أو يحذفها.
+  if (!rows.length && Array.isArray(cfg.suggestions) && cfg.suggestions.length) {
+    cfg.suggestions.forEach(sugg => {
+      const keys = {};
+      keyFields.forEach(f => { keys[f.key] = sugg[f.key] === undefined || sugg[f.key] === null ? '' : sugg[f.key]; });
+      rows.push({ keys: keys, vals: {}, origs: {}, extra: {}, fixed: false });
+    });
+    owner.grid.suggested = true;
+  }
   owner.grid.initial = {};
   months.forEach(p => { owner.grid.initial[p] = JSON.stringify(monthsGridPayload(p, owner.grid)); });
   // النقل من الشهر السابق (PM06، والقوائم carry: 'all') إن كان الشهر الحالي فارغاً: يُملأ ولا يُحفظ إلا بالحفظ.
@@ -24264,6 +24285,8 @@ function monthsGridEditor() {
   document.body.classList.toggle('ud-mgrid-wide', g.keyFields.length + g.monthFields.length * 2 > 5 ||
     g.monthFields.some(f => f.type === 'date' || f.type === 'month'));
   const label = f => String(f.label).replace(/^(عدد|إجمالي) /, '').replace(/ \/ ريال$/, '');
+  if (g.suggested) root.append(node('p', 'fin-editor-note', 'بنود مقترحة؛ عدّلها أو احذف ما لا يلزم، وأضف غيرها، ثم احفظ.'));
+  if (!g.rows.length && g.monthsWarehouse) root.append(node('p', 'fin-editor-note', 'أضف المستودعات أولاً في بطاقة قيمة المخزون.'));
   if (g.carried) root.append(node('p', 'fin-editor-note', g.carried + ' إلى ' + monthLabel(g.months[0]) + '؛ راجعها ثم احفظ.'));
   root.append(node('p', 'fin-editor-note',
     'الشهران معاً في جدول واحد؛ بيانات ' + (cfg.addLabel || 'البند') + ' مرة واحدة، ولكل شهر خاناته. اترك خانات الشهر فارغة إن لم يكن البند فيه.'));
@@ -24292,9 +24315,10 @@ function monthsGridEditor() {
   const body = document.createElement('tbody');
   const foot = document.createElement('tfoot');
   const totalCells = {};
-  function sumOf(p, key) {
+  function sumOf(p, key, group) {
     let total = 0, any = false;
     g.rows.forEach(row => {
+      if (group && row.keys.group !== group) return;
       const v = (row.vals[p] || {})[key];
       if (monthsGridFilled(v) && Number.isFinite(Number(v))) { total += Number(v); any = true; }
     });
@@ -24302,8 +24326,8 @@ function monthsGridEditor() {
   }
   function refreshTotals() {
     Object.keys(totalCells).forEach(k => {
-      const [p, key] = k.split('|');
-      const v = sumOf(p, key);
+      const [p, key, group] = k.split('|');
+      const v = sumOf(p, key, group);
       totalCells[k].textContent = v === null ? '—' : new Intl.NumberFormat('en-US').format(v);
     });
   }
@@ -24335,7 +24359,7 @@ function monthsGridEditor() {
         input.type = 'text';
         input.value = row.keys[f.key] || '';
         input.placeholder = label(f);
-        input.readOnly = row.fixed && f.key === g.nameKey;
+        input.readOnly = (row.fixed || row.locked) && f.key === g.nameKey;
         input.oninput = () => { row.keys[f.key] = input.value; changed(); };
       }
       input.dataset.gridKey = f.key;
@@ -24360,7 +24384,7 @@ function monthsGridEditor() {
         input = document.createElement('input');
         input.type = f.type === 'date' || f.type === 'month' ? f.type : 'number';
       }
-      if (g.linked && !(row.inMonth || {})[p]) input.disabled = true;
+      if (row.inMonth && !row.inMonth[p]) input.disabled = true;
       if (input.type === 'number') {
         input.min = '0';
         input.step = f.integer ? '1' : 'any';
@@ -24379,7 +24403,7 @@ function monthsGridEditor() {
       tr.append(td);
     }));
     const xTd = node('td', 'ud-mgrid-x');
-    if (!row.fixed) {
+    if (!row.fixed && !row.locked) {
       const remove = document.createElement('button');
       remove.type = 'button';
       remove.textContent = '×';
@@ -24390,19 +24414,24 @@ function monthsGridEditor() {
     tr.append(xTd);
     body.append(tr);
   });
-  if (totalFields.length) {
+  // إجمالي واحد، أو إجمالي لكل تصنيف إن كان للقائمة خانة تصنيف (BD05: المصادر والقنوات كلٌّ على حدة).
+  const groupField = g.keyFields.find(f => f.key === 'group' && f.type === 'select');
+  const groups = groupField
+    ? (groupField.options || []).filter(o => o[0] !== '').map(o => ({ value: o[0], label: 'إجمالي: ' + o[1] }))
+    : [{ value: null, label: 'الإجمالي' }];
+  if (totalFields.length) groups.forEach(group => {
     const totalRow = document.createElement('tr');
-    const first = node('td', '', 'الإجمالي');
+    const first = node('td', '', group.label);
     first.colSpan = g.keyFields.length || 1;
     totalRow.append(first);
     g.months.forEach((p, i) => g.monthFields.forEach((f, j) => {
       const td = node('td', !i && j === 0 ? 'ud-mgrid-sep' : '', totalFields.includes(f) ? '—' : '');
-      if (totalFields.includes(f)) totalCells[p + '|' + f.key] = td;
+      if (totalFields.includes(f)) totalCells[p + '|' + f.key + '|' + (group.value === null ? '' : group.value)] = td;
       totalRow.append(td);
     }));
     totalRow.append(node('td', '', ''));
     foot.append(totalRow);
-  }
+  });
   table.append(body, foot);
   const wrap = node('div', 'ud-mgrid-wrap');
   wrap.append(table);
@@ -24429,7 +24458,7 @@ async function saveMonthsGrid() {
   // التحقق قبل الحفظ: بيانات البند كاملة، وأرقام الشهر كاملة للبند الموجود فيه.
   for (const row of g.rows) {
     const used = g.months.filter(p => monthsGridUsed(row, p, g) ||
-      (row.fixed && g.rows.some(r => monthsGridUsed(r, p, g)))).filter(p => !g.linked || (row.inMonth || {})[p]);
+      (row.fixed && g.rows.some(r => monthsGridUsed(r, p, g)))).filter(p => !row.inMonth || row.inMonth[p]);
     if (!used.length) continue;
     const name = String(row.keys[g.nameKey] || '').trim();
     const missingKey = g.keyFields.find(f => !String(row.keys[f.key] || '').trim());
@@ -24467,7 +24496,11 @@ async function saveMonthsGrid() {
         data: Object.assign({}, before, payload),
         expectedData: before,
         expectedRoster: g.linked ? g.masters[p] : null,
-        expectedDependencies: {},
+        // بطاقات المصدر للشهر نفسه (مثل BD01 لـBD05)، كما يرسلها المحرر المعتاد.
+        expectedDependencies: (draft.item.dependencies || []).reduce((out, dep) => {
+          out[dep] = copy(data(p, dep));
+          return out;
+        }, {}),
         expectedConfig: draft.item.calculationConfig || null
       });
       if (!active.months[p]) active.months[p] = {};
