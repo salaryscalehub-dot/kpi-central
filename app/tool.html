@@ -5,9 +5,9 @@
 <!-- مولَّد آلياً بواسطة tools/port/build.mjs من legacy/dashboard — لا تعدّله يدوياً. -->
 <meta name="robots" content="noindex, nofollow">
 <script src="config.js"></script>
-<script src="legacy/server.js?v=8f48644315"></script>
+<script src="legacy/server.js?v=4e5e9f3c2b"></script>
 <script src="api.js?v=d1d3be7d83"></script>
-<script src="support.js?v=fdff5ce393" defer></script>
+<script src="support.js?v=c385319e46" defer></script>
   <base target="_top">
 <script>
 (function(){
@@ -12740,6 +12740,7 @@ window.FinanceUnifiedBoard = (function () {
 
     switch (item.indicatorCode) {
       case 'FI01':
+        if (item.listConfig) return sumRows(data.items, 'amount');
         return (item.fields || []).length > 1
           ? sumFields(data, item.fields)
           : number(data.revenue);
@@ -13032,7 +13033,9 @@ window.FinanceUnifiedBoard = (function () {
 
     // الإيرادات حسب المصدر، والمصروفات حسب الفئة (للجمعيات، TN10): أرقام كل بند والإجمالي.
     const npPairs =
-      (item.indicatorCode === 'FI01' && (item.fields || []).length > 1)
+      (item.indicatorCode === 'FI01' && item.listConfig)
+        ? (Array.isArray(data.items) ? data.items : []).map(row => [row.name, row.amount])
+        : (item.indicatorCode === 'FI01' && (item.fields || []).length > 1)
         ? (item.fields || []).map(field => [field[1].replace(/ \/ ريال$/, ''), data[field[0]]])
         : (item.indicatorCode === 'FI02' && item.listConfig)
           ? (Array.isArray(data.items) ? data.items : []).map(row => [row.name, row.amount])
@@ -24051,7 +24054,7 @@ message(
 // TN18 تجربة على SS01، وTN20 تعميم على قوائم الجمعيات المستقلة. خانات التعريف (النصوص والاختيارات) مرة واحدة للصف،
 // وخانات الشهر (الأرقام والتواريخ) لكل شهر. القوائم المرتبطة بقوائم أخرى (المشاريع، BD05، WH04) باقية على محررها.
 const NP_MONTHS_GRID = {
-  D04: ['FI02', 'FI07', 'FI23'],
+  D04: ['FI01', 'FI02', 'FI07', 'FI23'],
   D06: ['PM01', 'PM02', 'PM03', 'PM06'],
   D07: ['BD02', 'BD05', 'BD06', 'BD07', 'BD23', 'BD24'],
   D10: ['WH01', 'WH03', 'WH04', 'WH05'],
