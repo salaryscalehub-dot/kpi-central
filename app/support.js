@@ -12,16 +12,23 @@
   var MONTH_RE = new RegExp('(' + MONTHS + ')\\s*\\d{4}|\\b\\d{4}-\\d{2}\\b', 'i');
 
   var CSS =
-    // زر عائم أسفل يمين الشاشة: دائرة بأيقونة موظف دعم بسماعة، والتسمية تظهر عند المرور أو التركيز فقط لئلا يغطي المحتوى (TP2).
-    '.sup-fab{position:fixed;right:24px;bottom:96px;z-index:15000;display:flex;align-items:center;gap:0;height:56px;min-width:56px;padding:0;' +
-    'border:0;border-radius:28px;background:linear-gradient(135deg,#13a8ab,#1f4f7c);color:#fff;font:inherit;font-size:14px;font-weight:700;' +
-    'cursor:pointer;box-shadow:0 8px 22px rgba(16,36,58,.32);direction:rtl;overflow:hidden;transition:box-shadow .2s,transform .2s}' +
-    '.sup-fab:hover,.sup-fab:focus-visible{box-shadow:0 10px 28px rgba(16,36,58,.42);transform:translateY(-2px)}' +
+    // لسان «الدعم الفني» ملتصق بأسفل الحافة اليمنى، والكتابة عمودية (TW8، بقرار عبدالرحمن).
+    // عند المرور أو التركيز: يصير زراً أفقياً أكبر، ويبتعد عن الحافتين اليمنى والسفلى.
+    // ::after يمدّ منطقة المرور إلى مكان اللسان الأصلي، فلا يرتجف الزر بين الحالتين حين يبتعد عن المؤشر.
+    '.sup-fab{position:fixed;right:0;bottom:28px;z-index:15000;display:flex;flex-direction:column;align-items:center;gap:8px;' +
+    'width:34px;padding:14px 0;border:0;border-radius:10px 0 0 10px;background:linear-gradient(180deg,#13a8ab,#0c3354);color:#fff;' +
+    'font:inherit;font-size:13px;font-weight:700;line-height:1.2;cursor:pointer;box-shadow:-4px 6px 18px rgba(16,36,58,.28);direction:rtl;' +
+    'transition:right .22s ease,bottom .22s ease,padding .22s ease,border-radius .22s ease,font-size .22s ease,box-shadow .22s ease}' +
+    '.sup-fab span{writing-mode:vertical-rl;letter-spacing:.5px;white-space:nowrap}' +
+    '.sup-fab svg{flex:none;width:18px;height:18px;transition:width .22s,height .22s}' +
+    '.sup-fab::after{content:"";position:absolute;top:0;bottom:0;left:0;right:0}' +
+    '.sup-fab:hover,.sup-fab:focus-visible{right:22px;bottom:44px;width:auto;flex-direction:row;gap:10px;padding:14px 22px;border-radius:14px;' +
+    'font-size:17px;background:linear-gradient(135deg,#13a8ab,#0c3354);box-shadow:0 14px 34px rgba(16,36,58,.5),0 0 0 3px rgba(19,168,171,.35)}' +
+    '.sup-fab:hover::after{top:-90px;right:-22px;bottom:-44px}' +
+    '.sup-fab:hover span,.sup-fab:focus-visible span{writing-mode:horizontal-tb}' +
+    '.sup-fab:hover svg,.sup-fab:focus-visible svg{width:26px;height:26px}' +
     '.sup-fab:focus-visible{outline:3px solid #91d9da;outline-offset:2px}' +
-    '.sup-fab svg{flex:none;width:56px;height:56px}' +
-    '.sup-fab span{white-space:nowrap;direction:rtl;max-width:0;opacity:0;padding-left:0;transition:max-width .25s,opacity .2s,padding .25s}' +
-    '.sup-fab:hover span,.sup-fab:focus-visible span{max-width:160px;opacity:1;padding-left:20px}' +
-    'body.exec-present .sup-fab,body.ud-editing .sup-fab{display:none}@media print{.sup-fab{display:none}}' +
+    'body.exec-present .sup-fab{display:none}@media print{.sup-fab{display:none}}' +
     '.sup-overlay{position:fixed;inset:0;z-index:20000;display:grid;place-items:center;background:rgba(19,39,63,.45);backdrop-filter:blur(3px);padding:18px}' +
     '.sup-overlay[hidden]{display:none}' +
     '.sup-dialog{direction:rtl;width:min(520px,100%);max-height:calc(100vh - 36px);overflow:auto;background:#fff;border-radius:14px;' +
@@ -225,14 +232,9 @@
     if (!document.querySelector('.app-header') || document.getElementById('supportButton')) return;
     build();
     var icon = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
-    icon.setAttribute('viewBox', '0 0 56 56'); icon.setAttribute('aria-hidden', 'true');
-    // موظف دعم بسماعة رأس ولاقط صوت.
-    icon.innerHTML = '<circle cx="28" cy="24" r="8.5" fill="#fff"/>' +
-      '<path d="M14 44c0-7.7 6.3-12.5 14-12.5S42 36.3 42 44z" fill="#fff"/>' +
-      '<path d="M17.5 25v-2a10.5 10.5 0 0 1 21 0v2" fill="none" stroke="#ffc94a" stroke-width="2.6" stroke-linecap="round"/>' +
-      '<rect x="15" y="21.5" width="5" height="8" rx="2.4" fill="#ffc94a"/><rect x="36" y="21.5" width="5" height="8" rx="2.4" fill="#ffc94a"/>' +
-      '<path d="M38.5 29.5c0 3.6-3 5.4-7.5 5.4" fill="none" stroke="#ffc94a" stroke-width="2" stroke-linecap="round"/>' +
-      '<circle cx="30.6" cy="34.9" r="1.9" fill="#ffc94a"/>';
+    icon.setAttribute('viewBox', '0 0 24 24'); icon.setAttribute('aria-hidden', 'true');
+    // سماعة رأس (TW8).
+    icon.innerHTML = '<path d="M4 13a8 8 0 0 1 16 0v4a2 2 0 0 1-2 2h-1v-6h3M4 13v4a2 2 0 0 0 2 2h1v-6H4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>';
     var btn = el('button', { type: 'button', class: 'sup-fab', id: 'supportButton', 'aria-label': 'الدعم الفني',
       title: 'الدعم الفني: أرسل مشكلة أو سؤالاً أو اقتراحاً إلى فريق KPI Central' }, [el('span', { text: 'الدعم الفني' })]);
     btn.insertBefore(icon, btn.firstChild);
