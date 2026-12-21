@@ -3711,7 +3711,7 @@ function financeNonprofitSpecs_() {
       shapes: ['number'],
       fields: [],
       derived: true,
-      order: 16
+      order: 3.5
     }
   ];
 
