@@ -2905,6 +2905,19 @@ body #bdDashboard .hrd-body:has(> .bd-funnel) > .hrd-caption { flex-shrink: 0; }
 .dashboard-surface .hrd-service-list { min-height: 0; max-height: 100%; overflow-y: auto; scrollbar-width: thin; padding-inline-end: 2px; }
 /* TP15: الحلقة تصغر مع جسم البطاقة القصير، فلا يتوسط المفتاح سطراً أطول من البطاقة فيخرج منها (فحص الجودة 2، البند 100). */
 .dashboard-surface :where(.hrd-services) .hrd-donut { width: auto; height: clamp(78px, 28cqw, 130px); max-height: 100%; aspect-ratio: 1; flex-shrink: 0; }
+/* TP17: البند 100 على كل عرض: في البطاقة العريضة يبقى المفتاح بجانب الحلقة ويلتف نص الفئة الطويل بدل أن ينزل المفتاح تحتها؛
+   وفي الضيقة يُرصّ تحتها ويأخذ ما بقي من الارتفاع ويُمرَّر، فلا يخرج من البطاقة. */
+@container dashboard-card (min-width: 300px) {
+  .dashboard-surface .hrd-services { flex-wrap: nowrap; }
+  .dashboard-surface .hrd-services > .hrd-service-list { flex: 0 1 auto; min-width: 0; }
+  .dashboard-surface .hrd-services .hrd-service-row { flex-wrap: nowrap; }
+  .dashboard-surface .hrd-services .hrd-service-row > :not(.hrd-dot):not(strong) { min-width: 0; overflow-wrap: break-word; }
+  .dashboard-surface .hrd-services .hrd-service-row > strong { white-space: nowrap; flex-shrink: 0; }
+}
+@container dashboard-card (max-width: 299.98px) {
+  .dashboard-surface .hrd-services { flex-direction: column; flex-wrap: nowrap; justify-content: center; }
+  .dashboard-surface .hrd-services > .hrd-service-list { flex: 0 1 auto; min-height: 0; }
+}
 .dashboard-surface .hrd-service-row { line-height: 1.35; }
 /* TP13: أسماء الأعمدة لا تنكسر داخل الكلمة. */
 .dashboard-surface .hrd-bar-labels span { overflow-wrap: normal; word-break: normal; hyphens: none; }
