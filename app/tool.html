@@ -2903,6 +2903,8 @@ body #bdDashboard .hrd-body:has(> .bd-funnel) > .hrd-caption { flex-shrink: 0; }
 .dashboard-surface .hrd-body:has(> .hrd-services) { overflow: hidden; }
 .dashboard-surface .hrd-services { min-height: 0; max-height: 100%; }
 .dashboard-surface .hrd-service-list { min-height: 0; max-height: 100%; overflow-y: auto; scrollbar-width: thin; padding-inline-end: 2px; }
+/* TP15: الحلقة تصغر مع جسم البطاقة القصير، فلا يتوسط المفتاح سطراً أطول من البطاقة فيخرج منها (فحص الجودة 2، البند 100). */
+.dashboard-surface :where(.hrd-services) .hrd-donut { width: auto; height: clamp(78px, 28cqw, 130px); max-height: 100%; aspect-ratio: 1; flex-shrink: 0; }
 .dashboard-surface .hrd-service-row { line-height: 1.35; }
 /* TP13: أسماء الأعمدة لا تنكسر داخل الكلمة. */
 .dashboard-surface .hrd-bar-labels span { overflow-wrap: normal; word-break: normal; hyphens: none; }
