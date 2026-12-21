@@ -14154,7 +14154,7 @@ function riskNonprofitSpecs_() {
       requiredData: 'لكل مصدر: إجمالي الملاحظات، والمفتوح منها.',
       formula: 'نسبة الإغلاق = (الإجمالي − المفتوح) ÷ الإجمالي × 100، لكل مصدر وإجمالاً.',
       measurementBasis: 'الملاحظات القائمة بنهاية شهر القياس.',
-      performanceDirection: 'higher', displayShape: 'table', shapes: ['table'], displayUnits: 2, displayWidth: 2, displayHeight: 2, monthlyList: true,
+      performanceDirection: 'higher', displayShape: 'table', shapes: ['table'], displayUnits: 2, displayWidth: 2, displayHeight: 1, monthlyList: true,
       listConfig: { property: 'sources', maxRows: 3, fixedRows: ['المراجعة الداخلية', 'المراجع الخارجي', 'الجهة المشرفة'],
         fields: [{ key: 'name', label: 'مصدر الملاحظات', type: 'text' }, count('total', 'إجمالي الملاحظات'), count('open', 'الملاحظات المفتوحة')] },
       order: 3 },
@@ -14213,6 +14213,10 @@ function riskNonprofitApply_(result) {
   result.type = spec.type;
   result.unit = spec.unit;
   result.np = true;
+  // نصوص المؤشر الأساسية من التعريف إن خلت في القاعدة، حتى لا يُرفض حفظ الإعدادات (فحص 102، TN32).
+  ['name', 'definition', 'purpose', 'measurementBasis'].forEach(key => {
+    if ((result[key] === undefined || result[key] === null || String(result[key]).trim() === '') && spec[key]) result[key] = spec[key];
+  });
   if (spec.type === 'إحصائية') result.performanceDirection = 'none';
   if (!spec.shapes.includes(result.displayShape)) result.displayShape = spec.displayShape;
   return result;
