@@ -227,6 +227,8 @@
     BD08: { card: [[/عميل جديد/g, 'جهة جديدة'], [/قيمة التعاقد/g, 'قيمة الالتزامات'], [/عميل/g, 'جهة']] },
     BD09: { removed: true },
     // المستودعات والتبرعات العينية (TN15): يبقى WH01 وWH03 وWH04 وWH05.
+    WH03: { texts: { unit: 'ريال', performanceDirection: 'lower',
+      formula: 'إجمالي قيمة الأصناف الراكدة وبطيئة الحركة = مجموع (الكمية × تكلفة الوحدة)، ويُقارن بالمستهدف بالريال؛ والأقل أفضل.' } },
     WH01: { texts: { name: 'قيمة المخزون مع التبرعات العينية الواردة', definition: 'إجمالي القيمة المالية للمخزون، ومنه التبرعات العينية الواردة، مع قيمة مخزون كل مستودع ونسبته من الإجمالي.' } },
     WH02: { removed: true },
     WH06: { removed: true },
@@ -873,8 +875,17 @@
           sort_order: Number(r.order) || (state.indicators[key] || {}).sort_order || 0, settings: settingsObj };
         if (CTX.role === 'manager') {
           // «مدير المجال يحدد المستهدفات» (targetOwner): المستهدف وهامش السماح فقط، عبر دالة القاعدة (T26).
+          // TM1: للجمعية، الصف في الأداة فيه نصوص مؤشرات الجمعيات (*NonprofitSpecs_) وقد تختلف عن المحفوظ في القاعدة،
+          // فتُرسل الإعدادات المحفوظة نفسها ولا يتغير منها إلا المستهدف وهامش السماح (ما تقبله الدالة).
+          var tSettings = settingsObj;
+          if (NP.on && state.indicators[key]) {
+            tSettings = Object.assign({}, state.indicators[key].settings || {});
+            ['target', 'targetLocal', 'targetExternal', 'tolerancePercent'].forEach(function (k) {
+              if (Object.prototype.hasOwnProperty.call(settingsObj, k)) tSettings[k] = settingsObj[k]; else delete tSettings[k];
+            });
+          }
           await rpc('save_indicator_targets', { p_org_id: CTX.orgId, p_domain: npRc(r.domainCode), p_indicator: npRi(r.domainCode, r.indicatorCode),
-            p_target: row.target, p_settings: settingsObj });
+            p_target: row.target, p_settings: tSettings });
         } else if (state.indicators[key]) {
           await req('PATCH', '/rest/v1/indicators?org_id=eq.' + eq(CTX.orgId) + '&domain_code=eq.' + eq(npRc(r.domainCode)) +
             '&indicator_code=eq.' + eq(npRi(r.domainCode, r.indicatorCode)), row, { Prefer: 'return=minimal' });

@@ -8789,10 +8789,10 @@ function bdNonprofitSpecs_() {
       definition: 'نسبة طلبات المنح المقبولة من الطلبات المحسومة.',
       purpose: 'متابعة فعالية إعداد طلبات المنح.',
       formula: 'المقبولة ÷ (المقبولة + المرفوضة) × 100.',
-      measurementBasis: 'الطلبات المحسومة خلال الشهر؛ تُستبعد قيد الدراسة.',
-      requiredData: 'الطلبات المقبولة، الطلبات المرفوضة.',
-      fields: [['won', 'الطلبات المقبولة'], ['lost', 'الطلبات المرفوضة']],
-      inputFields: [num('won', 'الطلبات المقبولة', true), num('lost', 'الطلبات المرفوضة', true)] },
+      measurementBasis: 'الطلبات المقبولة والمرفوضة في «طلبات المنح حسب المرحلة» للشهر نفسه؛ تُستبعد قيد الدراسة.',
+      // TM2: يُقرأ من مرحلتي «مقبولة» و«مرفوضة» في BD02 دون تكرار الإدخال؛ ويُدخل له المستهدف وهامش السماح فقط.
+      requiredData: 'تُقرأ من عدد الطلبات المقبولة والمرفوضة في BD02.',
+      fields: [], inputFields: [], derived: true },
 
     { indicatorCode: 'BD04', override: true,
       name: 'التبرعات من متبرعين جدد مقابل متكررين',
@@ -9807,6 +9807,13 @@ function saveBDIndicatorData(payload) {
       );
     }
 
+    // TM2: BD03 للجمعيات يُحتسب من BD02.
+    if (item.derived) {
+      throw Error(
+        'هذا المؤشر يُحتسب تلقائياً ولا يقبل إدخال بيانات مستقلة.'
+      );
+    }
+
     if (item.fixedRoster) {
       const expectedConfig = financeParse_(
         payload.expectedConfig,
@@ -10354,8 +10361,18 @@ function saveIndicatorTargets(payload) {
         )
       )
     ) {
+      // TM3: رسالة تفصيلية بما يطلبه المؤشر وما يفعله المستخدم.
+      const labels = {
+        target: 'المستهدف',
+        targetLocal: 'المستهدف المحلي',
+        targetExternal: 'المستهدف الخارجي',
+        tolerancePercent: 'هامش السماح %'
+      };
+
       throw Error(
-        'حقول المستهدفات غير مطابقة.'
+        'لم يُحفظ المستهدف: خانات النافذة لا تطابق إعداد هذا المؤشر الحالي (المطلوب: ' +
+        keys.map(key => labels[key] || key).join('، ') +
+        '). اضغط «تحديث» أعلى الشاشة لتحميل الإعدادات الحالية، ثم أدخل المستهدف وهامش السماح واحفظ مرة أخرى.'
       );
     }
 
