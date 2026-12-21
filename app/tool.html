@@ -5,7 +5,7 @@
 <!-- مولَّد آلياً بواسطة tools/port/build.mjs من legacy/dashboard — لا تعدّله يدوياً. -->
 <meta name="robots" content="noindex, nofollow">
 <script src="config.js"></script>
-<script src="legacy/server.js?v=7bdba39335"></script>
+<script src="legacy/server.js?v=1b3fc92843"></script>
 <script src="api.js?v=05041e0fa4"></script>
 <script src="support.js?v=5d093a8e5e" defer></script>
   <base target="_top">
@@ -1800,6 +1800,11 @@
 .dashboard-surface .hrd-completion-body .hrd-donut::before{inset:9px}
 .dashboard-surface .hrd-completion-body .hrd-donut-number{font-size:18px}
 .dashboard-surface .hrd-completion-body .hrd-service-list{font-size:11px;gap:4px}
+/* FI01 للجمعيات بشكل الحلقة (TN30): حلقة أصغر ومفتاح أضيق ليتسع للبطاقة. */
+.dashboard-surface .fin-np-donut .hrd-services{gap:6px}
+.dashboard-surface .fin-np-donut .hrd-donut{width:66px}
+.dashboard-surface .fin-np-donut .hrd-donut-number{font-size:17px}
+.dashboard-surface .fin-np-donut .hrd-service-list{font-size:11px;gap:3px}
 
 /* ملاءمة محتوى البطاقة مع مساحتها */
 .dashboard-surface .hrd-card {
@@ -2115,6 +2120,25 @@
 .dx-icon-row .dx-note {
   margin-top: 5px;
   text-align: center;
+}
+
+/* FI02 للجمعيات (TN30): ثلاثة بنود في بطاقة بارتفاع وحدة. */
+.dx-icon-compact .dx-icon-row {
+  gap: 12px;
+  padding-block: 3px;
+}
+
+.dx-icon-compact .dx-icon-row > svg {
+  width: 26px;
+  height: 26px;
+}
+
+.dx-icon-compact .dx-main {
+  font-size: 20px;
+}
+
+.dx-icon-compact .dx-icon-row .dx-note {
+  margin-top: 1px;
 }
 
 .dx-bars {
@@ -4289,9 +4313,18 @@ root.querySelectorAll('.dx-overlay-card').forEach(function (card) {
 
       // FI02 للجمعيات قائمة فئات (TN26): رقم لكل فئة.
       if (code === 'FI02' && item.listConfig && Array.isArray(data[item.listConfig.property])) {
-        return data[item.listConfig.property].map(function (row) {
-          return { value: num(row.amount), label: String(row.name || '') + ' / ريال', icon: 'money' };
+        // أكبر فئتين و«أخرى» إن زادت على ثلاث، حتى لا تفيض البطاقة (TN30).
+        let rows = data[item.listConfig.property].map(function (row) {
+          return { value: num(row.amount), label: String(row.name || ''), icon: 'money' };
         });
+        if (rows.length > 3) {
+          const sorted = rows.slice().sort(function (a, b) { return (b.value || 0) - (a.value || 0); });
+          rows = sorted.slice(0, 2).concat([{
+            value: sorted.slice(2).reduce(function (a, r) { return a + (r.value || 0); }, 0),
+            label: 'أخرى', icon: 'money'
+          }]);
+        }
+        return rows.map(function (r) { return { value: r.value, label: r.label + ' / ريال', icon: r.icon }; });
       }
 
       return (item.fields || []).map(function (definition, index) {
@@ -5133,6 +5166,8 @@ const reserved = legendHeight +
       body.append(host);
 
       if (shape === 'iconValues') {
+        // FI02 للجمعيات: صفوف أصغر حتى تتسع البطاقة لثلاثة بنود (TN30).
+        if (item.indicatorCode === 'FI02' && item.listConfig) host.classList.add('dx-icon-compact');
         iconValues(host, entries(item, data));
         return;
       }
@@ -13191,6 +13226,19 @@ window.FinanceUnifiedBoard = (function () {
     }
   }
 
+  // أكبر (n - 1) بنود بقيمها، والباقي مجموعاً في «أخرى» إن زاد العدد على n (TN30).
+  function npTop(pairs, n) {
+    const rows = pairs.map(pair => [pair[0], missing(pair[1]) ? 0 : Number(pair[1])]);
+    if (rows.length <= n) return rows;
+    const sorted = rows.slice().sort((a, b) => b[1] - a[1]);
+    return sorted.slice(0, n - 1).concat([['أخرى', sorted.slice(n - 1).reduce((a, r) => a + r[1], 0)]]);
+  }
+
+  function npShort(label) {
+    const text = String(label || '');
+    return text.length > 12 ? text.slice(0, 11) + '…' : text;
+  }
+
   function renderBody(body, item, value, status) {
     const data = dataFor(period, item.indicatorCode);
 
@@ -13210,17 +13258,31 @@ window.FinanceUnifiedBoard = (function () {
         return;
       }
 
-      // FI01 للجمعيات: الأعمدة والدائري بين أشكال العرض (TN24)؛ والأرقام كما هي افتراضياً.
+      // FI01 للجمعيات: الأعمدة والدائري بين أشكال العرض (TN24)؛ بأكبر أربعة مصادر و«أخرى» حتى تُقرأ القائمة كلها (TN30).
       if (item.indicatorCode === 'FI01' && ['columns', 'donut'].includes(item.displayShape)) {
-        const labels = npPairs.map(pair => pair[0]);
-        const values = npPairs.map(pair => missing(pair[1]) ? 0 : Number(pair[1]));
+        // بالآلاف حتى تتسع الأرقام للبطاقة؛ وأكبر ثلاثة مصادر و«أخرى».
+        const top = npTop(npPairs, 4);
+        const labels = top.map(pair => npShort(pair[0]));
+        const values = top.map(pair => Math.round((missing(pair[1]) ? 0 : Number(pair[1])) / 1000));
         if (item.displayShape === 'columns') {
-          c.renderColumns(body, labels, [{ label: 'الإيرادات', values: values }]);
-          total(body, value);
+          c.renderColumns(body, labels, [{ label: 'الإيرادات / ألف ريال', values: values }]);
         } else {
           const palette = ['#2f6f9f', '#6d9b86', '#d0ad61', '#bc7777', '#8a7fb8'];
+          body.classList.add('fin-np-donut');
           c.renderDonut(body, values.reduce((a, v) => a + v, 0), labels.map((label, i) => ({ label: label, value: values[i], color: palette[i % palette.length] })));
         }
+        body.appendChild(node('div', 'hrd-caption', item.displayShape === 'donut' ? 'بالألف ريال' : 'بالألف · الإجمالي ' + format(value) + ' ريال'));
+        return;
+      }
+
+      // قوائم الجمعيات (FI01 وFI02): جدول يتسع للبطاقة وتُرقَّم صفحاته، والإجمالي في آخره (TN30).
+      if (item.listConfig) {
+        c.renderPagedTable(body, {
+          headers: [item.indicatorCode === 'FI01' ? 'المصدر' : 'الفئة', 'المبلغ / ريال'],
+          formattedColumns: [],
+          rows: npPairs.map(pair => [pair[0], missing(pair[1]) ? '—' : Number(pair[1])]),
+          totals: value === null || value === undefined ? [] : [[value, 'الإجمالي / ريال']]
+        });
         return;
       }
 
