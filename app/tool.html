@@ -2802,8 +2802,8 @@ body #pmDashboard .pm-project-name { margin-bottom: 2px; line-height: 1.35; }
 .dx-overlay:not(.dx-vertical) .dx-bars { align-content: space-evenly; }
 /* TP7: أرقام الأيقونات تصغر مع البطاقة فلا تتداخل مع العنوان. */
 .dx-icon-row .dx-main { font-size: clamp(16px, 11cqw, 30px); white-space: nowrap; }
-/* TP7: الجدول في بطاقة ضيقة جداً: عمودان فقط، والتنقل في سطر واحد. */
-@container dashboard-card (max-width: 190px) {
+/* TP7: الجدول في بطاقة ضيقة جداً: عمودان فقط، والتنقل في سطر واحد. (TP12: الحد 150px، فلا يُخفى عمود في البطاقة العادية.) */
+@container dashboard-card (max-width: 150px) {
   .dashboard-surface .hrd-unit-table th:nth-child(n+3), .dashboard-surface .hrd-unit-table td:nth-child(n+3) { display: none; }
   .dashboard-surface .hrd-unit-table th:first-child, .dashboard-surface .hrd-unit-table td:first-child { width: 62% !important; }
 }
@@ -3525,8 +3525,11 @@ window.DashboardComponents=(function(){
         restart();
       }
 
+      // TP12: جسم فيه أكثر من جدول (كمجموعتي BD05): لا توسيع ولا ملء، فلكل جدول نصيبه.
+      const shared = body.querySelectorAll('.hrd-unit-table').length > 1;
+
       // TP6: تحقق فعلي من المساحة: إن اتسعت البطاقة لصف آخر (أو لكل الصفوف بلا أزرار) يُضاف.
-      while (pageSize < units.length) {
+      while (!shared && pageSize < units.length) {
         const before = pageSize;
         pageSize += 1;
         draw();
@@ -3539,7 +3542,7 @@ window.DashboardComponents=(function(){
       }
 
       // TP7: إن ظهرت الصفوف كلها وبقي في البطاقة الطويلة فراغ، تتسع الصفوف لتملأها (بحد معقول).
-      if (pageSize >= units.length) {
+      if (!shared && pageSize >= units.length) {
         const st = getComputedStyle(body);
         const visible = Array.from(body.children).filter(function (child) {
           return !child.hidden && child.getClientRects().length;
