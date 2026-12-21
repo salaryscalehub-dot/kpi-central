@@ -12,19 +12,19 @@
   var MONTH_RE = new RegExp('(' + MONTHS + ')\\s*\\d{4}|\\b\\d{4}-\\d{2}\\b', 'i');
 
   var CSS =
-    // لسان «الدعم الفني» ملتصق بأسفل الحافة اليمنى، والكتابة عمودية (TW8، بقرار عبدالرحمن).
+    // لسان «الدعم الفني» ملتصق بأسفل الحافة اليمنى، والكتابة عمودية (TW8، بقرار عبدالرحمن)؛ مرفوع فوق تذييل لوحات التعديل (TW9).
     // عند المرور أو التركيز: يصير زراً أفقياً أكبر، ويبتعد عن الحافتين اليمنى والسفلى.
     // ::after يمدّ منطقة المرور إلى مكان اللسان الأصلي، فلا يرتجف الزر بين الحالتين حين يبتعد عن المؤشر.
-    '.sup-fab{position:fixed;right:0;bottom:28px;z-index:15000;display:flex;flex-direction:column;align-items:center;gap:8px;' +
+    '.sup-fab{position:fixed;right:0;bottom:90px;z-index:15000;display:flex;flex-direction:column;align-items:center;gap:8px;' +
     'width:34px;padding:14px 0;border:0;border-radius:10px 0 0 10px;background:linear-gradient(180deg,#13a8ab,#0c3354);color:#fff;' +
     'font:inherit;font-size:13px;font-weight:700;line-height:1.2;cursor:pointer;box-shadow:-4px 6px 18px rgba(16,36,58,.28);direction:rtl;' +
     'transition:right .22s ease,bottom .22s ease,padding .22s ease,border-radius .22s ease,font-size .22s ease,box-shadow .22s ease}' +
     '.sup-fab span{writing-mode:vertical-rl;letter-spacing:.5px;white-space:nowrap}' +
     '.sup-fab svg{flex:none;width:18px;height:18px;transition:width .22s,height .22s}' +
     '.sup-fab::after{content:"";position:absolute;top:0;bottom:0;left:0;right:0}' +
-    '.sup-fab:hover,.sup-fab:focus-visible{right:22px;bottom:44px;width:auto;flex-direction:row;gap:10px;padding:14px 22px;border-radius:14px;' +
+    '.sup-fab:hover,.sup-fab:focus-visible{right:22px;bottom:106px;width:auto;flex-direction:row;gap:10px;padding:14px 22px;border-radius:14px;' +
     'font-size:17px;background:linear-gradient(135deg,#13a8ab,#0c3354);box-shadow:0 14px 34px rgba(16,36,58,.5),0 0 0 3px rgba(19,168,171,.35)}' +
-    '.sup-fab:hover::after{top:-90px;right:-22px;bottom:-44px}' +
+    '.sup-fab:hover::after{top:-90px;right:-22px;bottom:-16px}' +
     '.sup-fab:hover span,.sup-fab:focus-visible span{writing-mode:horizontal-tb}' +
     '.sup-fab:hover svg,.sup-fab:focus-visible svg{width:26px;height:26px}' +
     '.sup-fab:focus-visible{outline:3px solid #91d9da;outline-offset:2px}' +
