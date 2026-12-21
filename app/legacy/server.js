@@ -14543,6 +14543,8 @@ function saveWarehouseIndicatorData(payload) {
   const period=String(payload.period||'');
   if(!financeEntryPeriods_().includes(period))throw new Error('الإدخال متاح للشهر الحالي والسابق فقط.');
   const data=payload.data; if(!data||typeof data!=='object'||Array.isArray(data))throw new Error('بيانات المؤشر غير صالحة.');
+  // TN34: التبرعات العينية (إن أُدخلت) لا تتجاوز قيمة مخزون المستودع.
+  if(code==='WH01'&&Array.isArray(data.warehouses))data.warehouses.forEach(function(r){var d=r&&r.donated,v=r&&r.value;if(d===null||d===undefined||d==='')return;if(!Number.isFinite(Number(d))||Number(d)<0)throw new Error('أدخل قيمة صحيحة للتبرعات العينية في: '+(r.name||'المستودع'));if(Number.isFinite(Number(v))&&Number(d)>Number(v))throw new Error('التبرعات العينية لا تتجاوز قيمة مخزون المستودع: '+(r.name||''));});
   const lock=tenantLock_('data-D10');lock.waitLock(30000);
   try {
     const book=SpreadsheetApp.openById(APP_CONFIG.SPREADSHEET_ID);

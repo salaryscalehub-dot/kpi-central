@@ -5,8 +5,8 @@
 <!-- مولَّد آلياً بواسطة tools/port/build.mjs من legacy/dashboard — لا تعدّله يدوياً. -->
 <meta name="robots" content="noindex, nofollow">
 <script src="config.js"></script>
-<script src="legacy/server.js?v=c635b4ed47"></script>
-<script src="api.js?v=05041e0fa4"></script>
+<script src="legacy/server.js?v=d1e85af979"></script>
+<script src="api.js?v=9f14fefdc6"></script>
 <script src="support.js?v=5d093a8e5e" defer></script>
   <base target="_top">
 <script>
@@ -3538,7 +3538,9 @@ window.DashboardComponents=(function(){
       const fitsAll =
         Math.floor((body.clientHeight - reserved + 30) / rowHeight) >= units.length;
 
-      const capacity = fitsAll ? units.length : Math.max(
+      // TN35: حد أعلى اختياري لصفوف الصفحة (maxPageSize)، ولا أثر له إن لم يُمرَّر.
+      const cap = Math.trunc(Number(config.maxPageSize)) > 0 ? Math.trunc(Number(config.maxPageSize)) : Infinity;
+      const capacity = Math.min(cap, fitsAll ? units.length : Math.max(
         1,
         Math.min(
           units.length,
@@ -3546,7 +3548,7 @@ window.DashboardComponents=(function(){
             (body.clientHeight - reserved) / rowHeight
           )
         )
-      );
+      ));
 
       if (capacity !== pageSize) {
         const firstVisible = pageIndex * pageSize;
@@ -3561,7 +3563,7 @@ window.DashboardComponents=(function(){
       const shared = body.querySelectorAll('.hrd-unit-table').length > 1;
 
       // TP6: تحقق فعلي من المساحة: إن اتسعت البطاقة لصف آخر (أو لكل الصفوف بلا أزرار) يُضاف.
-      while (!shared && pageSize < units.length) {
+      while (!shared && pageSize < Math.min(units.length, cap)) {
         const before = pageSize;
         pageSize += 1;
         draw();
@@ -17923,8 +17925,8 @@ window.LegalPanel = {
 .dashboard-surface .wh-bar-label{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;line-height:1.3}
 /* TP14: الدائرة في البطاقة العريضة: المفتاح بجانبها فلا يطول جسم البطاقة. */
 @container dashboard-card (min-width: 380px){.dashboard-surface .wh-pie-wrap{flex-direction:row !important;justify-content:center;gap:16px !important}.dashboard-surface .wh-pie-legend{flex-direction:column;flex-wrap:nowrap !important;align-items:flex-start;min-width:0}}
-/* TP14: جدولا الراكد والتالف: عمود المستودع أعرض فلا يلتف اسمه ثلاثة أسطر. */
-.dashboard-surface .hrd-card[data-code="WH03"] .hrd-unit-table th:nth-child(1){width:23% !important}.dashboard-surface .hrd-card[data-code="WH03"] .hrd-unit-table th:nth-child(2){width:33% !important}.dashboard-surface .hrd-card[data-code="WH03"] .hrd-unit-table th:nth-child(3){width:13% !important}.dashboard-surface .hrd-card[data-code="WH03"] .hrd-unit-table th:nth-child(4){width:16% !important}.dashboard-surface .hrd-card[data-code="WH03"] .hrd-unit-table th:nth-child(5){width:15% !important}
+/* TP14: جدولا الراكد والتالف: عمود المستودع أعرض فلا يلتف اسمه ثلاثة أسطر. (TP16: في WH03 عمود الصنف أعرض أيضاً فيبقى الاسم سطراً.) */
+.dashboard-surface .hrd-card[data-code="WH03"] .hrd-unit-table th:nth-child(1){width:28% !important}.dashboard-surface .hrd-card[data-code="WH03"] .hrd-unit-table th:nth-child(2){width:32% !important}.dashboard-surface .hrd-card[data-code="WH03"] .hrd-unit-table th:nth-child(3){width:11% !important}.dashboard-surface .hrd-card[data-code="WH03"] .hrd-unit-table th:nth-child(4){width:15% !important}.dashboard-surface .hrd-card[data-code="WH03"] .hrd-unit-table th:nth-child(5){width:14% !important}
 .dashboard-surface .hrd-card[data-code="WH05"] .hrd-unit-table th:nth-child(1){width:30% !important}.dashboard-surface .hrd-card[data-code="WH05"] .hrd-unit-table th:nth-child(2){width:36% !important}.dashboard-surface .hrd-card[data-code="WH05"] .hrd-unit-table th:nth-child(3){width:14% !important}.dashboard-surface .hrd-card[data-code="WH05"] .hrd-unit-table th:nth-child(4){width:20% !important}
 </style>
 <div id="warehouseModuleBody">
@@ -17965,7 +17967,9 @@ window.LegalPanel = {
     return null;
   }
   function noData(body){c.empty(body);}
-  function table(body,headers,rows,options){if(!rows.length){noData(body);return;}var formatted=new Set(options&&options.formattedColumns||[]);rows.forEach(function(row){row.forEach(function(value,index){if(index>0&&typeof value==='string'&&value.trim()!==''&&!Number.isFinite(Number(value)))formatted.add(index);});});c.renderPagedTable(body,{headers:headers,rows:rows,pageSize:4,totals:options&&options.totals||[],formattedColumns:Array.from(formatted)});}
+  // TN34: نصيب التبرعات العينية من المخزون إن أُدخل (للجمعيات).
+  function npDonated(body,rs,total){if(window.KPI_SECTOR!=='nonprofit')return;var rows=rs.filter(function(r){return r.donated!==null&&r.donated!==undefined&&r.donated!=='';});if(!rows.length)return;var donated=rows.reduce(function(a,r){return a+(Number(r.donated)||0);},0);body.append(node('div','wh-secondary','منه تبرعات عينية: '+fmt(donated)+' ريال'+(total?' ('+fmt(100*donated/total)+'%)':'')));}
+  function table(body,headers,rows,options){if(!rows.length){noData(body);return;}var formatted=new Set(options&&options.formattedColumns||[]);rows.forEach(function(row){row.forEach(function(value,index){if(index>0&&typeof value==='string'&&value.trim()!==''&&!Number.isFinite(Number(value)))formatted.add(index);});});c.renderPagedTable(body,{headers:headers,rows:rows,pageSize:4,maxPageSize:options&&options.maxPageSize,totals:options&&options.totals||[],formattedColumns:Array.from(formatted)});}
   function warehouseRows(d){return list(d,'warehouses');}
   function warehouseNameValue(row){if(!row)return '';var keys=['name','warehouse','warehouseName','storeName','المستودع','اسم المستودع'];for(var i=0;i<keys.length;i++){var value=String(row[keys[i]]==null?'':row[keys[i]]).trim();if(value&&value!=='—'&&value!=='-')return value;}return '';}
   function masterWarehouses(period){var months=current.months||{},keys=[period,current.period].concat(Object.keys(months).filter(function(p){return p!==period&&p!==current.period;}));for(var i=0;i<keys.length;i++){var month=months[keys[i]]||{},d=month.WH01||{},rows=Array.isArray(d.warehouses)?d.warehouses:Array.isArray(d.items)?d.items:Array.isArray(d.rows)?d.rows:[];if(rows.length)return rows;}return [];}
@@ -17982,7 +17986,7 @@ window.LegalPanel = {
     function drawStatuses(entries,square){var grid=node('div','');grid.style.display='grid';grid.style.gridTemplateColumns='repeat(auto-fit,minmax(112px,1fr))';grid.style.gap='8px';grid.style.padding='8px 2px';entries.forEach(function(entry){var tile=node('div',''),title=node('div','',entry.name);tile.style.border='1px solid #e1e8ee';tile.style.borderRadius='7px';tile.style.padding='8px';tile.style.background='#fff';title.style.fontSize='10px';title.style.fontWeight='600';title.style.color='#294b68';title.style.marginBottom='6px';tile.append(title);entry.items.forEach(function(status){var line=node('div',''),mark=node('span',''),label=node('span','',status.label),text=node('span','',status.text);line.style.display='grid';line.style.gridTemplateColumns='10px 1fr auto';line.style.alignItems='center';line.style.gap='5px';line.style.marginTop='4px';mark.style.width=square?'9px':'8px';mark.style.height=square?'9px':'8px';mark.style.borderRadius=square?'2px':'50%';mark.style.background=status.good===null?'#a9b5bf':status.good?'#2f8a61':'#c94d4d';label.style.fontSize='9px';label.style.color='#71859a';text.style.fontSize='9px';text.style.color='#294b68';line.append(mark,label,text);tile.append(line);});grid.append(tile);});body.append(grid);}
     function isPie(){return shape==='pieFlat'||shape==='pie3dMulti';}
     function isChart(){return ['columns','stackedColumns','horizontal','stackedHorizontal'].includes(shape);}
-    if(code==='WH01'){rs=warehouseRows(d);if(!rs.length){noData(body);return;}var total=v||0,labels=rs.map(function(r){return r.name||r.warehouse||'—';}),values=rs.map(function(r){return num(r.value);});if(shape==='table')table(body,['المستودع','قيمة المخزون','النسبة'],rs.map(function(r){return [r.name||r.warehouse,num(r.value),total?fmt(100*(Number(r.value)||0)/total)+'%':'—'];}));else if(isPie())drawPie(labels,values,shape==='pie3dMulti',' ريال');else if(isChart())drawBars(labels,values,shape==='horizontal'||shape==='stackedHorizontal',' ريال');else table(body,['المستودع','قيمة المخزون','النسبة'],rs.map(function(r){return [r.name||r.warehouse,num(r.value),total?fmt(100*(Number(r.value)||0)/total)+'%':'—'];}));body.append(node('div','wh-secondary','إجمالي المخزون: '+fmt(total)+' ريال'));return;}
+    if(code==='WH01'){rs=warehouseRows(d);if(!rs.length){noData(body);return;}var total=v||0,labels=rs.map(function(r){return r.name||r.warehouse||'—';}),values=rs.map(function(r){return num(r.value);});if(shape==='table')table(body,['المستودع','قيمة المخزون','النسبة'],rs.map(function(r){return [r.name||r.warehouse,num(r.value),total?fmt(100*(Number(r.value)||0)/total)+'%':'—'];}));else if(isPie())drawPie(labels,values,shape==='pie3dMulti',' ريال');else if(isChart())drawBars(labels,values,shape==='horizontal'||shape==='stackedHorizontal',' ريال');else table(body,['المستودع','قيمة المخزون','النسبة'],rs.map(function(r){return [r.name||r.warehouse,num(r.value),total?fmt(100*(Number(r.value)||0)/total)+'%':'—'];}));body.append(node('div','wh-secondary','إجمالي المخزون: '+fmt(total)+' ريال'));npDonated(body,rs,total);return;}
     if(code==='WH03'&&isPie()){rs=itemRows(d);if(!rs.length){noData(body);return;}drawPie(rs.map(function(r){return r.name||'—';}),rs.map(function(r){return (Number(r.quantity)||0)*(Number(r.unitCost)||0);}),shape==='pie3dMulti',' ريال');body.append(node('div','wh-secondary','إجمالي القيمة: '+fmt(rs.reduce(function(a,r){return a+(Number(r.quantity)||0)*(Number(r.unitCost)||0);},0))+' ريال'));return;}
     if(code==='WH04'&&(shape==='statusDots'||shape==='statusSquares')){rs=warehouseRows(d);if(!rs.length){noData(body);return;}var target=Number(item.target)||90;drawStatuses(rs.map(function(r,i){var inspected=numeric(r.inspected),matched=numeric(r.matched),rate=inspected!==null&&inspected>0&&matched!==null?100*matched/inspected:null;return {name:warehouseName(r,i,current.period,true),items:[{label:'دقة الجرد',text:rate===null?'—':fmt(rate)+'%',good:rate===null?null:rate>=target}]};}),shape==='statusSquares');return;}
     if(code==='WH05'&&isPie()){rs=itemRows(d);if(!rs.length){noData(body);return;}drawPie(rs.map(function(r){return r.name||'—';}),rs.map(function(r){return (Number(r.quantity)||0)*(Number(r.unitCost)||0);}),shape==='pie3dMulti',' ريال');body.append(node('div','wh-secondary','إجمالي القيمة: '+fmt(rs.reduce(function(a,r){return a+(Number(r.quantity)||0)*(Number(r.unitCost)||0);},0))+' ريال'));return;}
@@ -17991,9 +17995,11 @@ window.LegalPanel = {
     if(code==='WH01'){
       rs=warehouseRows(d);if(!rs.length){noData(body);return;}
       var total=v||0;
-      if(shape==='pieFlat'||shape==='pie3dMulti'){var colors=['#2f6b91','#d3a128','#79acc0','#527c67','#bd6d5d','#8798a8'],chartTotal=rs.reduce(function(sum,r){return sum+Math.max(0,Number(r.value)||0);},0),cursor=0,segments=rs.map(function(r,i){var amount=Math.max(0,Number(r.value)||0),start=cursor;cursor+=chartTotal?amount*100/chartTotal:0;return colors[i%colors.length]+' '+start+'% '+cursor+'%';}).join(','),wrap=node('div',''),disk=node('div','');wrap.style.display='flex';wrap.style.flexDirection='column';wrap.style.alignItems='center';wrap.style.gap='6px';wrap.style.padding='2px 0';disk.style.position='relative';if(shape==='pie3dMulti'){disk.style.width='118px';disk.style.height='104px';var lower=node('div',''),upper=node('div','');[lower,upper].forEach(function(slice){slice.style.position='absolute';slice.style.inset='0';slice.style.borderRadius='50%';slice.style.background=chartTotal?'conic-gradient('+segments+')':'#e8eef3';slice.style.transform='perspective(600px) rotateX(58deg)';});lower.style.transform='perspective(600px) rotateX(58deg) translateY(12px)';lower.style.filter='brightness(.68)';upper.style.boxShadow='0 2px 7px #17324f22';disk.append(lower,upper);}else{disk.style.width='112px';disk.style.height='112px';disk.style.borderRadius='50%';disk.style.background=chartTotal?'conic-gradient('+segments+')':'#e8eef3';disk.style.boxShadow='0 2px 7px #17324f22';}wrap.appendChild(disk);var legend=node('div','');legend.style.display='flex';legend.style.flexWrap='wrap';legend.style.justifyContent='center';legend.style.gap='6px 12px';legend.style.direction='rtl';rs.forEach(function(r,i){var entry=node('span',''),dot=node('span','');entry.style.whiteSpace='nowrap';entry.style.fontSize='10px';entry.style.color='#71859a';dot.style.display='inline-block';dot.style.width='7px';dot.style.height='7px';dot.style.borderRadius='50%';dot.style.marginLeft='4px';dot.style.background=colors[i%colors.length];entry.append(dot,document.createTextNode((r.name||r.warehouse||'—')+' '+fmt(r.value)+' ريال'));legend.appendChild(entry);});wrap.appendChild(legend);body.appendChild(wrap);body.append(node('div','wh-secondary','إجمالي المخزون: '+fmt(total)+' ريال'));return;} if(shape==='columns'||shape==='stackedColumns'||shape==='stackedHorizontal'||shape==='horizontal')c.renderColumns(body,rs.map(function(r){return r.name||r.warehouse||'—';}),[{label:'قيمة المخزون',values:rs.map(function(r){return num(r.value);})}]);
+      if(shape==='pieFlat'||shape==='pie3dMulti'){var colors=['#2f6b91','#d3a128','#79acc0','#527c67','#bd6d5d','#8798a8'],chartTotal=rs.reduce(function(sum,r){return sum+Math.max(0,Number(r.value)||0);},0),cursor=0,segments=rs.map(function(r,i){var amount=Math.max(0,Number(r.value)||0),start=cursor;cursor+=chartTotal?amount*100/chartTotal:0;return colors[i%colors.length]+' '+start+'% '+cursor+'%';}).join(','),wrap=node('div',''),disk=node('div','');wrap.style.display='flex';wrap.style.flexDirection='column';wrap.style.alignItems='center';wrap.style.gap='6px';wrap.style.padding='2px 0';disk.style.position='relative';if(shape==='pie3dMulti'){disk.style.width='118px';disk.style.height='104px';var lower=node('div',''),upper=node('div','');[lower,upper].forEach(function(slice){slice.style.position='absolute';slice.style.inset='0';slice.style.borderRadius='50%';slice.style.background=chartTotal?'conic-gradient('+segments+')':'#e8eef3';slice.style.transform='perspective(600px) rotateX(58deg)';});lower.style.transform='perspective(600px) rotateX(58deg) translateY(12px)';lower.style.filter='brightness(.68)';upper.style.boxShadow='0 2px 7px #17324f22';disk.append(lower,upper);}else{disk.style.width='112px';disk.style.height='112px';disk.style.borderRadius='50%';disk.style.background=chartTotal?'conic-gradient('+segments+')':'#e8eef3';disk.style.boxShadow='0 2px 7px #17324f22';}wrap.appendChild(disk);var legend=node('div','');legend.style.display='flex';legend.style.flexWrap='wrap';legend.style.justifyContent='center';legend.style.gap='6px 12px';legend.style.direction='rtl';rs.forEach(function(r,i){var entry=node('span',''),dot=node('span','');entry.style.whiteSpace='nowrap';entry.style.fontSize='10px';entry.style.color='#71859a';dot.style.display='inline-block';dot.style.width='7px';dot.style.height='7px';dot.style.borderRadius='50%';dot.style.marginLeft='4px';dot.style.background=colors[i%colors.length];entry.append(dot,document.createTextNode((r.name||r.warehouse||'—')+' '+fmt(r.value)+' ريال'));legend.appendChild(entry);});wrap.appendChild(legend);body.appendChild(wrap);body.append(node('div','wh-secondary','إجمالي المخزون: '+fmt(total)+' ريال'));npDonated(body,rs,total);return;} if(shape==='columns'||shape==='stackedColumns'||shape==='stackedHorizontal'||shape==='horizontal')c.renderColumns(body,rs.map(function(r){return r.name||r.warehouse||'—';}),[{label:'قيمة المخزون',values:rs.map(function(r){return num(r.value);})}]);
       else table(body,['المستودع','قيمة المخزون','النسبة'],rs.map(function(r){return [r.name||r.warehouse,num(r.value),total?fmt(100*(Number(r.value)||0)/total)+'%':'—'];}));
-      body.append(node('div','wh-secondary','إجمالي المخزون: '+fmt(total)+' ريال'));return;
+      body.append(node('div','wh-secondary','إجمالي المخزون: '+fmt(total)+' ريال'));
+      npDonated(body,rs,total);
+      return;
     }
     if(code==='WH02'){var turnover=turnoverStats(d);if(turnover.value===null){noData(body);return;}c.addValue(body,turnover.value,'مرة خلال الفترة');body.append(node('div','hrd-caption','متوسط المخزون: '+fmt(turnover.average)+' ريال'));return;}
     if(code==='WH03'){
@@ -18015,7 +18021,7 @@ window.LegalPanel = {
       // للجمعيات (TN29): الإجمالي سطر مختصر حتى تتسع البطاقة لثلاثة أصناف ثم التنقل بين الصفحات.
       var npBad=window.KPI_SECTOR==='nonprofit';
       if(npBad)body.append(node('div','wh-secondary wh-np-summary','إجمالي القيمة: '+fmt(totalBad)+' ريال'));
-      table(body,['الصنف التالف أو المنتهي','المستودع','الكمية','القيمة'],rs.map(function(r,i){return [r.name,warehouseName(r,i,current.period,false),num(r.quantity),(Number(r.quantity)||0)*(Number(r.unitCost)||0)];}),{totals:npBad?[]:[[totalBad,'إجمالي القيمة']]});return;
+      table(body,['الصنف التالف أو المنتهي','المستودع','الكمية','القيمة'],rs.map(function(r,i){return [r.name,warehouseName(r,i,current.period,false),num(r.quantity),(Number(r.quantity)||0)*(Number(r.unitCost)||0)];}),{totals:npBad?[]:[[totalBad,'إجمالي القيمة']],maxPageSize:npBad?3:undefined});return;
     }
     if(code==='WH06'){var requestCount=num(d.requestCount);if(requestCount===null)requestCount=num(q.requestCount);var totalDays=num(d.totalDays);if(totalDays===null)totalDays=num(q.totalDays);if(v===null){noData(body);return;}c.addValue(body,v,'يوم');body.append(node('div','hrd-caption','الطلبات المصروفة: '+fmt(requestCount)+' | إجمالي الأيام: '+fmt(totalDays)));return;}
     if(code==='WH07'&&isPie()){var linked=num(record('WH06',current.period).requestCount);if(linked===null)linked=num(q.totalIncoming);var labels=['المنجز خلال المدة المحددة','المنجز مع تأخير','الطلبات المفتوحة'],values=[num(q.completedOnTime),num(q.completedLate),num(q.open)],parts=[];for(var pi=0;pi<labels.length;pi++)if(values[pi]!==null)parts.push({label:labels[pi],value:values[pi]});if(!parts.length){noData(body);return;}drawPie(parts.map(function(p){return p.label;}),parts.map(function(p){return p.value;}),shape==='pie3dMulti','');body.append(node('div','wh-secondary','إجمالي الطلبات الواردة: '+fmt(linked)));return;}
@@ -18373,8 +18379,13 @@ window.NpDomainBoard = function (prefix, title, mountId) {
       if (target === null || target <= 0) {
         c.addValue(body, val, 'حدّد المستهدف لعرض البطارية');
       } else {
+        // فحص 107 (TN33): مسافة تحت العنوان، والشرح القيمة وحدها في سطر واحد (المستهدف ظاهر أسفل البطاقة).
+        const first = body.childElementCount;
         c.renderBattery(body, val === null ? null : val / target * 100);
-        body.append(n('div', 'hrd-caption', c.format(val) + ' ' + unit + ' من المستهدف ' + c.format(target)));
+        if (body.children[first]) body.children[first].style.marginTop = '12px';
+        const cap = n('div', 'hrd-caption', c.format(val) + ' ' + unit);
+        cap.style.whiteSpace = 'nowrap';
+        body.append(cap);
       }
     }
     else if (shape === 'battery') c.renderBattery(body, val);
@@ -24963,7 +24974,7 @@ async function saveMonthsGrid() {
       return;
     }
     for (const p of used) {
-      if (g.numbers.some(f => !monthsGridFilled((row.vals[p] || {})[f.key]))) {
+      if (g.numbers.some(f => !f.optional && !monthsGridFilled((row.vals[p] || {})[f.key]))) {
         error('أكمل أرقام «' + name + '» لشهر ' + monthLabel(p) + '، أو اترك خاناته فارغة.');
         return;
       }
