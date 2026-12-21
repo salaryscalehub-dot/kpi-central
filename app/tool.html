@@ -2843,6 +2843,15 @@ body #pmDashboard .pm-project-name { margin-bottom: 2px; line-height: 1.35; }
 }
 .dashboard-surface .hrd-body:has(> .hrd-services) { justify-content: space-evenly; }
 </style>
+<style>
+/* TP8: العداد يتبع مساحة البطاقة فلا يدفع الرقم تحته فوق الخط الفاصل والمستهدف. */
+.dashboard-surface .hrd-body:has(> .dx-gauge) { justify-content: center; gap: 2px; }
+.dashboard-surface .dx-gauge { flex: 0 1 auto; min-height: 70px; height: auto; max-height: 145px; aspect-ratio: 220 / 145; width: auto; max-width: 100%; }
+@container dashboard-card (max-width: 260px) {
+  .dashboard-surface .dx-gauge { max-height: 112px; }
+  .dashboard-surface .hrd-body:has(> .dx-gauge) .dx-main { font-size: clamp(20px, 12cqw, 30px); line-height: 1.15; }
+}
+</style>
 
   <script>
 
