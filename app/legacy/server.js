@@ -3648,19 +3648,21 @@ function financeNonprofitSpecs_() {
     {
       indicatorCode: 'FI22',
       name: 'الاحتياطي النظامي',
-      type: 'إحصائية',
-      definition: 'الاحتياطي النظامي المطلوب والمحقق فعلياً.',
+      type: 'مؤشر أداء',
+      definition: 'نسبة الاحتياطي المحقق فعلياً من الاحتياطي المطلوب نظاماً.',
       purpose: 'متابعة تكوين الاحتياطي النظامي للجمعية.',
-      requiredData: 'الاحتياطي المطلوب نظاماً (اختياري)، والاحتياطي المحقق.',
-      formula: 'قيمتان مدخلتان مباشرة، تُعرضان رقمين.',
-      unit: 'ريال',
+      requiredData: 'الاحتياطي المطلوب نظاماً، والاحتياطي المحقق.',
+      formula: 'الاحتياطي المحقق ÷ الاحتياطي المطلوب نظاماً × 100، ويُعرض المبلغ المحقق.',
+      unit: '%',
       measurementBasis: 'الرصيد بنهاية شهر القياس.',
-      performanceDirection: 'none',
+      performanceDirection: 'higher',
       displayShape: 'number',
-      shapes: ['number'],
-      calculationConfig: { type: 'direct', numerator: 'achieved' },
+      shapes: ['number', 'battery', 'pie'],
+      // TN27: مؤشر أداء بنسبة ومستهدف، والحقلان إلزاميان.
+      calculationConfig: { type: 'ratio', numerator: 'achieved', denominator: 'required', multiplier: 100 },
+      requiredFields: ['required', 'achieved'],
       fields: [
-        ['required', 'الاحتياطي المطلوب نظاماً / ريال (اختياري)'],
+        ['required', 'الاحتياطي المطلوب نظاماً / ريال'],
         ['achieved', 'الاحتياطي المحقق / ريال']
       ],
       order: 14
@@ -5173,6 +5175,17 @@ function financeNormalizeEntry_(item, source, period) {
       ['FI01', 'FI02'].includes(item.indicatorCode)
     );
   });
+
+  // حقول إلزامية يعلنها المؤشر (FI22 للجمعيات، TN27).
+  (item.requiredFields || []).forEach(function (key) {
+    const field = (item.fields || []).find(function (f) { return f[0] === key; });
+    if (output[key] === null || output[key] === undefined) {
+      throw new Error('أكمل: ' + (field ? String(field[1]).replace(/ \/ ريال$/, '') : key));
+    }
+  });
+  if (item.indicatorCode === 'FI22' && item.requiredFields && output.required === 0) {
+    throw new Error('الاحتياطي المطلوب نظاماً أكبر من صفر.');
+  }
 
   const pairs = {
     FI06: ['completed', 'required'],
