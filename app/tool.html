@@ -2867,6 +2867,18 @@ body #bdDashboard .hrd-card .hrd-caption { font-size: 10px; line-height: 1.45; }
 body #bdDashboard .hrd-body:has(.hrd-bars) { justify-content: flex-end; }
 .dashboard-surface .hrd-bar span { white-space: nowrap; }
 </style>
+<style>
+/* TP10: العداد يأخذ ما يبقى من ارتفاع البطاقة بعد العنوان (حتى مع عنوان من ثلاثة أسطر)، والرسم يحفظ نسبته داخل المساحة. */
+.dashboard-surface .hrd-body:has(> .dx-gauge) { justify-content: flex-start; min-height: 0; overflow: hidden; }
+.dashboard-surface .dx-gauge { flex: 0 1 min(145px, 52cqw); min-height: 50px; max-height: 145px; height: auto; width: 100%; aspect-ratio: auto; }
+.dashboard-surface .hrd-body:has(> .dx-gauge) > :not(.dx-gauge) { flex-shrink: 0; }
+</style>
+<style>
+/* TP10: العداد داخل .dx-host؛ الحاوية تأخذ ما بقي من جسم البطاقة، والعداد يصغر ليتسع مع رقمه. */
+.dashboard-surface .hrd-body:has(> .dx-host > .dx-gauge) { justify-content: flex-start; overflow: hidden; }
+.dashboard-surface .dx-host:has(> .dx-gauge) { flex: 1 1 0; min-height: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; overflow: hidden; }
+.dashboard-surface .dx-host:has(> .dx-gauge) > :not(.dx-gauge) { flex-shrink: 0; }
+</style>
 
   <script>
 
