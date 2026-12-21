@@ -7,7 +7,7 @@
 <script src="config.js"></script>
 <script src="legacy/server.js?v=cee50d7173"></script>
 <script src="api.js?v=d1d3be7d83"></script>
-<script src="support.js?v=c385319e46" defer></script>
+<script src="support.js?v=5d093a8e5e" defer></script>
   <base target="_top">
 <script>
 (function(){
@@ -2715,6 +2715,65 @@ body.ud-monthly .app-main .dashboard-surface {
 .dashboard-surface .hrd-title button { position:relative; z-index:6; pointer-events:auto; }
 </style>
 
+<style>
+/* TP6: إصلاحات أشكال العرض (مراجعة quality check للمشاريع والاستراتيجية)، للقطاعين. */
+/* الرقم البارز لا ينكسر سطرين، ويصغر في البطاقة الضيقة. */
+.dashboard-surface .hrd-body > .hrd-value { white-space: nowrap; font-size: clamp(20px, 13cqw, 48px); }
+/* البطارية لا تنضغط إلى خط. */
+.dashboard-surface .hrd-battery { flex-shrink: 0; min-height: 30px; box-sizing: border-box; }
+/* الدائرة المصمتة: النسبة على لوحة بيضاء فوق الدائرة، فتُقرأ على أي لون. */
+.dashboard-surface .hrd-pie { width: clamp(72px, 46cqw, 104px); height: clamp(72px, 46cqw, 104px); font-size: clamp(13px, 9cqw, 20px); color: var(--hrd-ink); flex-shrink: 0; }
+.dashboard-surface .hrd-pie-label { background: rgba(255,255,255,.92); border-radius: 8px; padding: 1px 6px; line-height: 1.5; box-shadow: 0 1px 3px rgba(16,44,78,.18); white-space: nowrap; }
+/* الوجه التعبيري بلون واضح حين لا تقييم للمؤشر. */
+.dashboard-surface .hrd-face.is-neutral { color: #8a99a8; }
+/* القياس السابق والمستهدف في البطاقة الضيقة: سطران بدل التداخل. */
+@container dashboard-card (max-width: 190px) {
+  .dashboard-surface .hrd-target { flex-direction: column; align-items: stretch; gap: 4px; }
+  .dashboard-surface .hrd-bottom-target, .dashboard-surface .hrd-bottom-previous { text-align: right; flex: none; }
+  .dashboard-surface .hrd-previous-row { justify-content: flex-start; }
+  .dx-pie { height: 96px; }
+  .dx-legend { max-height: none; overflow: visible; }
+}
+/* الجداول: النص يلتف سطرين بدل القطع بنقاط، والعناوين كذلك. */
+.dashboard-surface .hrd-unit-table th, .dashboard-surface .hrd-unit-table td {
+  white-space: normal; overflow: hidden; text-overflow: clip; overflow-wrap: break-word; word-break: normal; line-height: 1.35; vertical-align: middle;
+}
+.dashboard-surface .hrd-unit-table td { display: table-cell; }
+.dashboard-surface .hrd-unit-table td .hrd-clamp { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+/* جدول كثير الأعمدة: عرض كامل بتمرير أفقي ظاهر بدل الخلايا المقطوعة. */
+.dashboard-surface .hrd-table-scroll { width: 100%; overflow-x: auto; flex-shrink: 0; scrollbar-width: thin; padding-bottom: 2px; }
+.dashboard-surface .hrd-table-scroll .hrd-unit-table { table-layout: auto; width: max-content; min-width: 100%; }
+.dashboard-surface .hrd-table-scroll .hrd-unit-table th, .dashboard-surface .hrd-table-scroll .hrd-unit-table td { white-space: nowrap; width: auto !important; padding-inline: 6px; }
+.dashboard-surface .hrd-table-scroll .hrd-unit-table td:first-child, .dashboard-surface .hrd-table-scroll .hrd-unit-table th:first-child { white-space: normal; min-width: 120px; max-width: 200px; }
+/* مفتاح لون حسب الحالة. */
+.dashboard-surface .pm-chart-swatch.is-status { background: linear-gradient(90deg, #16c653 0 33%, #f0c419 33% 66%, #f0323c 66%) !important; }
+/* المشاريع، الأعمدة: كل المشاريع داخل البطاقة، والرسم يملأ ارتفاعها. */
+body #pmDashboard .pm-chart-groups { gap: 6px; overflow: hidden; }
+body #pmDashboard .pm-chart-group { flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; }
+body #pmDashboard .pm-chart-bars { flex: 1 1 auto; height: auto; min-height: 110px; gap: 3px; }
+body #pmDashboard .pm-chart-column { width: auto; flex: 1 1 0; max-width: 42px; }
+body #pmDashboard .pm-chart-fill { width: 100%; max-width: 25px; }
+body #pmDashboard .pm-chart-value { font-size: 9.5px; white-space: nowrap; line-height: 1.2; }
+body #pmDashboard .pm-chart-name { font-size: 9.5px; line-height: 1.35; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; min-height: 3.9em; }
+/* المشاريع، الأشرطة الأفقية: عمودان في البطاقة العريضة فيظهر الكل. */
+body #pmDashboard .pm-bars { grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 6px 14px; align-content: start; overflow: hidden; }
+body #pmDashboard .pm-project { padding-bottom: 4px; }
+body #pmDashboard .pm-bar { margin: 2px 0; }
+body #pmDashboard .pm-project-name { margin-bottom: 2px; line-height: 1.35; }
+/* الاستراتيجية، المخاطر بالحلقة: الحلقة بجانب جدول المخاطر الحرجة والمرتفعة. */
+.dashboard-surface .stg-risk-split { flex: 1 1 0; min-height: 0; width: 100%; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.3fr); gap: 12px; align-items: stretch; }
+.dashboard-surface .stg-risk-split > div { min-width: 0; min-height: 0; display: flex; flex-direction: column; justify-content: center; gap: 6px; }
+@container dashboard-card (max-width: 380px) {
+  .dashboard-surface .stg-risk-split { grid-template-columns: minmax(0, 1fr); }
+  .dashboard-surface .stg-risk-split > .stg-risk-table { display: none; }
+}
+</style>
+<style>
+/* TP6: جدول بعمودين (البيان والقيمة): مساحة أكبر للبيان فيظهر الصفان معاً. */
+.dashboard-surface .hrd-unit-table:has(th:nth-child(2):last-child) th:first-child,
+.dashboard-surface .hrd-unit-table:has(th:nth-child(2):last-child) td:first-child { width: 62% !important; }
+</style>
+
   <script>
 
   window.DashboardLayout = (function () {
@@ -3049,7 +3108,7 @@ window.DashboardComponents=(function(){
     if (!missing(value)) {
       body.appendChild(node(
         'div',
-        'hrd-face',
+        'hrd-face is-' + (state || 'neutral'),
         state === 'red' ? '☹' : state === 'yellow' ? '😐' : '☺'
       ));
     }
@@ -3091,7 +3150,9 @@ window.DashboardComponents=(function(){
       return;
     }
 
-    const pie = node('div', 'hrd-pie', percent(value));
+    // TP6: النسبة على لوحة بيضاء فتُقرأ فوق الشريحة الداكنة.
+    const pie = node('div', 'hrd-pie');
+    pie.appendChild(node('span', 'hrd-pie-label', percent(value)));
     const angle = clamp(value);
 
     pie.style.background =
@@ -3175,7 +3236,14 @@ window.DashboardComponents=(function(){
     });
 
     totals.hidden = !totals.children.length;
-    body.append(table, controls, totals);
+    // TP6: الجدول كثير الأعمدة يُعرض كاملاً بتمرير أفقي بدل الخلايا المقطوعة.
+    const wide = config.headers.length > 5;
+    let tableHost = table;
+    if (wide) {
+      tableHost = node('div', 'hrd-table-scroll');
+      tableHost.appendChild(table);
+    }
+    body.append(tableHost, controls, totals);
 
     function pageCount() {
       return Math.max(
@@ -3271,14 +3339,14 @@ window.DashboardComponents=(function(){
         body.clientHeight <= 0
       ) return;
 
-      const firstRow = tbody.querySelector('tr');
-
-      const rowHeight = firstRow
-        ? Math.max(
-            24,
-            firstRow.getBoundingClientRect().height
-          )
-        : 28;
+      // TP6: الصفوف قد تلتف سطرين، فيُحسب أطولها.
+      const rowHeight = Math.max(
+        24,
+        ...Array.from(tbody.querySelectorAll('tr')).map(function (tr) {
+          return tr.getBoundingClientRect().height;
+        }),
+        tbody.querySelector('tr') ? 0 : 28
+      );
 
       const style = getComputedStyle(body);
       const gap = parseFloat(style.rowGap) || 0;
@@ -3297,6 +3365,7 @@ window.DashboardComponents=(function(){
       Array.from(body.children).forEach(function (child) {
         if (
           child !== table &&
+          child !== tableHost &&
           child !== controls &&
           !child.hidden
         ) {
@@ -3307,7 +3376,11 @@ window.DashboardComponents=(function(){
 
       reserved += gap * 2;
 
-      const capacity = Math.max(
+      // TP6: إن اتسعت الصفوف كلها فلا أزرار صفحات، فلا يُحجز مكانها.
+      const fitsAll =
+        Math.floor((body.clientHeight - reserved + 30) / rowHeight) >= units.length;
+
+      const capacity = fitsAll ? units.length : Math.max(
         1,
         Math.min(
           units.length,
@@ -3323,6 +3396,19 @@ window.DashboardComponents=(function(){
         pageIndex = Math.floor(firstVisible / pageSize);
 
         draw();
+        restart();
+      }
+
+      // TP6: تحقق فعلي من المساحة: إن اتسعت البطاقة لصف آخر (أو لكل الصفوف بلا أزرار) يُضاف.
+      while (pageSize < units.length) {
+        const before = pageSize;
+        pageSize += 1;
+        draw();
+        if (body.scrollHeight > body.clientHeight + 1) {
+          pageSize = before;
+          draw();
+          break;
+        }
         restart();
       }
     }
@@ -4367,7 +4453,7 @@ root.querySelectorAll('.dx-overlay-card').forEach(function (card) {
       }
 
       return [
-        ['onTrack', 'وفق المخطط', '#498775'],
+        ['onTrack', 'وفق الخطة', '#498775'],
         ['overdue', 'متأخر', '#bf9650'],
         ['stuck', 'متعثر', '#b87070']
       ].map(function (definition) {
@@ -4522,7 +4608,7 @@ host.append(chart);
           c.node(
             'b',
             '',
-            c.format(row.value) + ' — ' +
+            c.format(row.value) + ' · ' +
             c.format(row.value / total * 100) + '%'
           )
         );
@@ -13990,6 +14076,12 @@ window.ProjectsBoard = (function () {
     $('pmdDetail').hidden = false;
   }
 
+  function compact(value) {
+    if (c.number(value) === null) return '—';
+    const v = Number(value);
+    return Math.abs(v) < 100000 ? c.format(v) : new Intl.NumberFormat('en-US', { notation: 'compact', maximumFractionDigits: 2 }).format(v);
+  }
+
     function renderProjectColumns(body, rows, series, percentage) {
     const chart = n('div', 'pm-chart');
     const groups = n('div', 'pm-chart-groups');
@@ -14022,10 +14114,11 @@ window.ProjectsBoard = (function () {
           item.label + ': ' +
           (percentage ? c.percent(value) : c.format(value));
 
+        // TP6: المبالغ الكبيرة مختصرة فوق العمود (8.84M)، والرقم الكامل في التلميح.
         column.append(n(
           'div',
           'pm-chart-value',
-          percentage ? c.percent(value) : c.format(value)
+          percentage ? c.percent(value) : compact(value)
         ));
 
         const fill = n('div', 'pm-chart-fill');
@@ -14049,10 +14142,9 @@ window.ProjectsBoard = (function () {
         bars.append(column);
       });
 
-      group.append(
-        bars,
-        n('div', 'pm-chart-name', row.name || '—')
-      );
+      const name = n('div', 'pm-chart-name', row.name || '—');
+      name.title = row.name || '';
+      group.append(bars, name);
 
       groups.append(group);
     });
@@ -14064,7 +14156,9 @@ window.ProjectsBoard = (function () {
       const swatch = n('span', 'pm-chart-swatch');
 
       swatch.style.backgroundColor = item.color;
-      key.append(swatch, n('span', '', item.label));
+      // TP6: السلسلة الملونة حسب حالة المشروع لا تُعرض بلون واحد في المفتاح.
+      if (item.colorFor) swatch.classList.add('is-status');
+      key.append(swatch, n('span', '', item.colorFor ? item.label + ' (اللون حسب الحالة)' : item.label));
       legend.append(key);
     });
 
@@ -14236,6 +14330,13 @@ window.ProjectsBoard = (function () {
     });
 
     body.append(bars);
+  }
+
+  // TP6: رقم بكسور يُعرض بخانتين دائماً (1,317.20 لا 1,317.2)، ليتسق مع القياس السابق.
+  function fixed(value) {
+    if (c.number(value) === null) return '—';
+    const v = Number(value);
+    return Number.isInteger(v) ? c.format(v) : v.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
   }
 
   function renderBody(body, item, data, value) {
@@ -14492,12 +14593,17 @@ window.ProjectsBoard = (function () {
       );
 
     } else if (item.displayShape === 'table') {
+      // TP6: الوحدة في عنوان القيمة، والكسور بخانتين ثابتتين.
       c.renderPagedTable(body, {
-        headers: ['البيان', 'القيمة'],
-        rows: [[item.name, value]],
+        headers: ['البيان', item.unit ? 'القيمة / ' + item.unit : 'القيمة'],
+        formattedColumns: [1],
+        rows: [[item.name, fixed(value)]],
         totals: []
       });
 
+    } else if (item.unit !== '%' && c.number(value) !== null && !Number.isInteger(Number(value))) {
+      body.append(n('div', 'hrd-value', fixed(value)));
+      if (item.unit) body.append(n('div', 'hrd-caption', item.unit));
     } else {
       c.addValue(
         body,
@@ -14583,7 +14689,7 @@ window.ProjectsBoard = (function () {
 
       c.renderPreviousLine(previous, {
         text:
-          c.format(before) +
+          (item.unit === '%' ? c.format(before) : fixed(before)) +
           (before === null ? '' : suffix),
 
         current: current,
@@ -18950,14 +19056,21 @@ grid.replaceChildren();
             { label: 'منخفض', color: '#16c653' }
           ];
 
-          c.renderDonut(body, risks.length, levels.map(level => ({
+          // TP6: الحلقة بجانب جدول المخاطر الحرجة والمرتفعة بدل تكديسهما فيُقطع الجدول؛ وفي البطاقة الضيقة الحلقة وحدها.
+          const split = node('div', 'stg-risk-split');
+          const ring = node('div', 'stg-risk-ring');
+          const list = node('div', 'stg-risk-table');
+          split.append(ring, list);
+          body.append(split);
+
+          c.renderDonut(ring, risks.length, levels.map(level => ({
             label: level.label,
             value: risks.filter(risk => risk.severity === level.label).length,
             color: level.color
           })));
 
           addTable(
-            body,
+            list,
             ['الخطر', 'الخطورة', 'حالة المعالجة'],
             risks
               .filter(risk => ['حرج', 'مرتفع'].includes(risk.severity))
