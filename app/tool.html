@@ -5,7 +5,7 @@
 <!-- مولَّد آلياً بواسطة tools/port/build.mjs من legacy/dashboard — لا تعدّله يدوياً. -->
 <meta name="robots" content="noindex, nofollow">
 <script src="config.js"></script>
-<script src="legacy/server.js?v=1b3fc92843"></script>
+<script src="legacy/server.js?v=4b297fb143"></script>
 <script src="api.js?v=05041e0fa4"></script>
 <script src="support.js?v=5d093a8e5e" defer></script>
   <base target="_top">
@@ -15737,6 +15737,12 @@ window.ITBoard = (function() {
   .bd-config-row button {
     font-size: 11px;
   }
+
+  /* TM6: المراحل الثابتة كبقية الخانات المعطلة في الإعداد. */
+  .bd-config-row input:disabled {
+    background: #f1f4f7;
+    color: #5f6f80;
+  }
 </style>
 
 <div id="bdDashboardMount"></div>
@@ -15805,6 +15811,19 @@ window.BDModel = {
     const config = this.config(item);
     config.roster = config.roster || [];
 
+    // TM6: مراحل ثابتة (BD02 للجمعيات): تُعرض كما هي بلا إزالة ولا ترتيب ولا تعديل ولا إضافة.
+    const locked =
+      Array.isArray(item.lockedRoster);
+
+    if (
+      locked &&
+      JSON.stringify(config.roster.map(r => ({id: r.id, name: r.name}))) !==
+        JSON.stringify(item.lockedRoster)
+    ) {
+      config.roster = item.lockedRoster.map(r => Object.assign({}, r));
+      item.calculationConfig = JSON.stringify(config);
+    }
+
     const wrap =
       document.createElement('section');
 
@@ -15840,7 +15859,9 @@ window.BDModel = {
 
       title.textContent = team
         ? 'موظفو المبيعات ومستهدفاتهم بالريال'
-        : 'مراحل الفرص التجارية — بدون تصنيف';
+        : window.KPI_SECTOR === 'nonprofit'
+          ? 'مراحل طلبات المنح' // TM5
+          : 'مراحل الفرص التجارية — بدون تصنيف';
 
       wrap.append(title);
 
@@ -15867,6 +15888,7 @@ window.BDModel = {
 
         input.required = true;
         input.maxLength = 180;
+        input.disabled = locked;
 
         input.setAttribute(
           'aria-label',
@@ -15947,9 +15969,21 @@ window.BDModel = {
           draw();
         });
 
-        row.append(up, down, remove);
+        if (!locked) row.append(up, down, remove);
         list.append(row);
       });
+
+      if (locked) {
+        const note =
+          document.createElement('p');
+
+        note.className = 'fin-editor-note';
+        note.textContent =
+          'المراحل الأربع ثابتة، لأن «نسبة قبول طلبات المنح» تُحسب من مرحلتي «مقبولة» و«مرفوضة».';
+
+        wrap.append(note);
+        return;
+      }
 
       const add = button(
         team
