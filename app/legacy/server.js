@@ -8771,6 +8771,7 @@ function bdNonprofitSpecs_() {
 
     { indicatorCode: 'BD02', override: true,
       name: 'طلبات المنح حسب المرحلة',
+      unit: 'طلب / ريال', // TM5
       definition: 'توزيع عدد وقيمة طلبات المنح على مراحلها.',
       purpose: 'متابعة طلبات المنح حسب مراحلها.',
       formula: 'عرض العدد والقيمة لكل مرحلة وإجماليهما.',
@@ -8778,6 +8779,8 @@ function bdNonprofitSpecs_() {
       calculationConfig: JSON.stringify({
         roster: ['مقدمة', 'قيد الدراسة', 'مقبولة', 'مرفوضة'].map((stage, i) => ({ id: 'stage' + (i + 1), name: stage }))
       }),
+      // TM6: المراحل الأربع ثابتة (لا تُزال ولا تُرتَّب ولا تُعدَّل أسماؤها)، لأن BD03 تُحسب من «مقبولة» و«مرفوضة».
+      lockedRoster: ['مقدمة', 'قيد الدراسة', 'مقبولة', 'مرفوضة'].map((stage, i) => ({ id: 'stage' + (i + 1), name: stage })),
       listConfig: list('stages', [
         Object.assign(name('المرحلة'), { readOnly: true }),
         num('count', 'عدد الطلبات', true),
@@ -9298,8 +9301,11 @@ function saveBDSettings(payload) {
           return o;
         });
 
+        // TM6: المراحل الثابتة تُحفظ كما هي دائماً، أياً كان ما أُرسل.
         item.calculationConfig = JSON.stringify({
-          roster: clean
+          roster: Array.isArray(item.lockedRoster)
+            ? item.lockedRoster.map(r => ({id: r.id, name: r.name}))
+            : clean
         });
 
         if (item.indicatorCode === 'BD06') {
