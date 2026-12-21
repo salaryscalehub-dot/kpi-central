@@ -5,7 +5,7 @@
 <!-- مولَّد آلياً بواسطة tools/port/build.mjs من legacy/dashboard — لا تعدّله يدوياً. -->
 <meta name="robots" content="noindex, nofollow">
 <script src="config.js"></script>
-<script src="legacy/server.js?v=4e5e9f3c2b"></script>
+<script src="legacy/server.js?v=0c52d9930c"></script>
 <script src="api.js?v=d1d3be7d83"></script>
 <script src="support.js?v=c385319e46" defer></script>
   <base target="_top">
@@ -24176,6 +24176,9 @@ async function setupMonthsGrid() {
       Object.keys(entry).forEach(k => { if (!fieldKeys.includes(k) && row.extra[k] === undefined) row.extra[k] = entry[k]; });
     });
   });
+  // أسماء أساسية تُحذف ولا تُعدَّل (FI02 للجمعيات، TN26).
+  const coreKeys = (cfg.coreRows || []).map(monthsGridKey);
+  rows.forEach(r => { if (coreKeys.includes(monthsGridKey(r.keys[nameKey]))) r.lockName = true; });
   owner.grid = {
     months: months, rows: rows, originals: originals, cfg: cfg,
     keyFields: keyFields, monthFields: monthFields, nameKey: nameKey,
@@ -24188,7 +24191,7 @@ async function setupMonthsGrid() {
     cfg.suggestions.forEach(sugg => {
       const keys = {};
       keyFields.forEach(f => { keys[f.key] = sugg[f.key] === undefined || sugg[f.key] === null ? '' : sugg[f.key]; });
-      rows.push({ keys: keys, vals: {}, origs: {}, extra: {}, fixed: false });
+      rows.push({ keys: keys, vals: {}, origs: {}, extra: {}, fixed: false, lockName: coreKeys.includes(monthsGridKey(keys[nameKey])) });
     });
     owner.grid.suggested = true;
   }
@@ -24376,7 +24379,7 @@ function monthsGridEditor() {
         input.type = 'text';
         input.value = row.keys[f.key] || '';
         input.placeholder = label(f);
-        input.readOnly = (row.fixed || row.locked) && f.key === g.nameKey;
+        input.readOnly = (row.fixed || row.locked || row.lockName) && f.key === g.nameKey;
         input.oninput = () => { row.keys[f.key] = input.value; changed(); };
       }
       input.dataset.gridKey = f.key;
