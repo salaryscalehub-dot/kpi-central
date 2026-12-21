@@ -22490,10 +22490,16 @@ async function saveManagerTargets() {
 
 function settingsEditor(){const grid=$('udContent');grid.replaceChildren();const item=draft.item,newItem=draft.isNew;const help=node('p','fin-editor-note','تظهر التغييرات على البطاقة للمعاينة، وتُعتمد بعد الحفظ. بيانات الشهر للعرض فقط.');grid.append(help);const fieldsGrid=node('div','fin-editor-grid');grid.append(fieldsGrid);['name','definition','purpose','measurementBasis'].forEach((key,i)=>addSetting(fieldsGrid,['اسم المؤشر','التعريف','الهدف من القياس','أساس القياس'][i],key,i?'textarea':'text'));const typeControl=addSetting(fieldsGrid,'النوع','type','select',[['مؤشر أداء','مؤشر أداء'],['إحصائية','إحصائية']],!newItem);typeControl.input.onchange=()=>{if(newItem){item.performanceDirection=statistic(item)?'none':'higher';settingsEditor();board();}};const unitControl=addSetting(fieldsGrid,'وحدة القياس','unit','text',null,!newItem);unitControl.input.onchange=()=>{if(newItem){if(!allowed(item).includes(item.displayShape))item.displayShape=allowed(item)[0];customConfig();settingsEditor();board();}};addSetting(fieldsGrid,'شرح الاحتساب','formula','textarea',null,!newItem);addSetting(fieldsGrid,'اتجاه الأداء','performanceDirection','select',[['higher','الأعلى أفضل'],['lower','الأقل أفضل'],['none','دون تقييم']],!newItem&&!item.isCustom||statistic(item));if(item.indicatorCode==='HR10'){addSetting(fieldsGrid,'المستهدف المحلي / يوم','targetLocal','number');addSetting(fieldsGrid,'المستهدف الخارجي / يوم','targetExternal','number');}else addSetting(fieldsGrid,'المستهدف'+(item.evaluationUnit?' / '+item.evaluationUnit:''),
 'target','number',null,statistic(item)||item.indicatorCode==='BD06');
-addSetting(fieldsGrid,item.toleranceMode==='points'?'هامش السماح / نقطة مئوية':'هامش السماح %','tolerancePercent','number',null,statistic(item));const shapeOptions = newItem
-  ? Object.entries(shapes)
+addSetting(fieldsGrid,item.toleranceMode==='points'?'هامش السماح / نقطة مئوية':'هامش السماح %','tolerancePercent','number',null,statistic(item));// TM4: اسم القمع للجمعيات «قمع» بدل «قمع المبيعات».
+const shapeName = function (key) {
+  return key === 'funnel' && window.KPI_SECTOR === 'nonprofit'
+    ? 'قمع'
+    : shapes[key] || key;
+};
+const shapeOptions = newItem
+  ? Object.keys(shapes).map(function (key) { return [key, shapeName(key)]; })
   : allowed(item).map(function (key) {
-      return [key, shapes[key] || key];
+      return [key, shapeName(key)];
     });
 
 const shapeControl = addSetting(
