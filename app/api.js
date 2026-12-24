@@ -229,14 +229,8 @@
     // المستودعات والتبرعات العينية (TN15): يبقى WH01 وWH03 وWH04 وWH05.
     WH03: { texts: { unit: 'ريال', performanceDirection: 'lower',
       formula: 'إجمالي قيمة الأصناف الراكدة وبطيئة الحركة = مجموع (الكمية × تكلفة الوحدة)، ويُقارن بالمستهدف بالريال؛ والأقل أفضل.' } },
-    WH01: { texts: { name: 'قيمة المخزون مع التبرعات العينية الواردة', definition: 'إجمالي القيمة المالية للمخزون، ومنه التبرعات العينية الواردة، مع قيمة مخزون كل مستودع ونسبته من الإجمالي.',
-      // TN34: خانة اختيارية «منها تبرعات عينية» لكل مستودع.
-      requiredData: 'اسم المستودع، وقيمة المخزون، ومنها التبرعات العينية (اختياري).',
-      listConfig: { property: 'warehouses', maxRows: 300, fields: [
-        { key: 'name', label: 'اسم المستودع', type: 'text' },
-        { key: 'value', label: 'قيمة المخزون', type: 'number', integer: false },
-        { key: 'donated', label: 'منها تبرعات عينية (اختياري)', type: 'number', integer: false, optional: true }
-      ] } } },
+    // TN36: قيمة المخزون وحدها، والتبرعات العينية في مؤشر مستقل (WH21).
+    WH01: { texts: { name: 'قيمة المخزون وتوزيعه على المستودعات' } },
     WH02: { removed: true },
     WH06: { removed: true },
     WH07: { removed: true },
@@ -1013,7 +1007,7 @@
   L('(function () { var o = projectsSpecs_; projectsSpecs_ = function () { return window.__kpiNpSpecs(o.apply(this, arguments)); }; })();');
   L('(function () { var o = financeSpecs_; financeSpecs_ = function () { return window.__kpiNpSpecs(o.apply(this, arguments), financeNonprofitSpecs_); }; })();');
   L('(function () { var o = bdSpecs_; bdSpecs_ = function () { return window.__kpiNpSpecs(o.apply(this, arguments), bdNonprofitSpecs_); }; })();');
-  L('(function () { var o = warehouseSpecs_; warehouseSpecs_ = function () { return window.__kpiNpSpecs(o.apply(this, arguments)); }; })();');
+  L('(function () { var o = warehouseSpecs_; warehouseSpecs_ = function () { return window.__kpiNpSpecs(o.apply(this, arguments), warehouseNonprofitSpecs_); }; })();');
   L('(function () { var o = riskSpecs_; riskSpecs_ = function () { return window.__kpiNpSpecs(o.apply(this, arguments), riskNonprofitSpecs_); }; })();');
   // TN3: للجمعية فقط، يقبل التحقق عدد مجالاتها الأساسية بدل الـ11 (القطاع الخاص كما هو: __kpiNpDomainCount = 0).
   L('(function () { var v = validatePayload_; validatePayload_ = function (p) {' +
