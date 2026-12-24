@@ -2799,6 +2799,9 @@ body #pmDashboard .pm-project-name { margin-bottom: 2px; line-height: 1.35; }
 /* TP6: جدول بعمودين (البيان والقيمة): مساحة أكبر للبيان فيظهر الصفان معاً. */
 .dashboard-surface .hrd-unit-table:has(th:nth-child(2):last-child) th:first-child,
 .dashboard-surface .hrd-unit-table:has(th:nth-child(2):last-child) td:first-child { width: 62% !important; }
+/* TP18: جدول بثلاثة أعمدة: عمود الاسم أعرض (46%) فلا يلتف الاسم القصير سطرين في البطاقة العادية (فحص الجودة، البند 50). */
+.dashboard-surface .hrd-unit-table:has(th:nth-child(3):last-child) th:first-child,
+.dashboard-surface .hrd-unit-table:has(th:nth-child(3):last-child) td:first-child { width: 46% !important; }
 </style>
 <style>
 /* TP7: الأشرطة المتراكبة الأفقية تتوزع على طول البطاقة الطويلة بدل ترك ثلثيها فارغاً. */
