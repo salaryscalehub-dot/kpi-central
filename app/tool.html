@@ -15692,6 +15692,14 @@ window.ITBoard = (function() {
     font-size: 11px;
   }
 
+  /* TM9: للجمعيات عمود الأسماء بقدر أطولها، والأعمدة تأخذ الباقي. */
+  #bdDashboard .bd-bars-tight .bd-bar-row {
+    grid-template-columns:
+      fit-content(40%)
+      minmax(35px, 1fr)
+      auto;
+  }
+
   #bdDashboard .bd-track {
     height: 11px;
     border-radius: 3px;
@@ -16280,7 +16288,7 @@ window.BDBoard = (function() {
 
   function bars(body, list, colors) {
     const box =
-      n('div', 'bd-bars');
+      n('div', window.KPI_SECTOR === 'nonprofit' ? 'bd-bars bd-bars-tight' : 'bd-bars');
 
     const max = Math.max(
       0,
