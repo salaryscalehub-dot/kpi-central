@@ -5,7 +5,7 @@
 <!-- مولَّد آلياً بواسطة tools/port/build.mjs من legacy/dashboard — لا تعدّله يدوياً. -->
 <meta name="robots" content="noindex, nofollow">
 <script src="config.js"></script>
-<script src="legacy/server.js?v=fa6d5a5d60"></script>
+<script src="legacy/server.js?v=34c1f5fed5"></script>
 <script src="api.js?v=3a7826bbf2"></script>
 <script src="support.js?v=5d093a8e5e" defer></script>
   <base target="_top">
@@ -25017,6 +25017,21 @@ async function saveMonthsGrid() {
       if (g.numbers.some(f => !f.optional && !monthsGridFilled((row.vals[p] || {})[f.key]))) {
         error('أكمل أرقام «' + name + '» لشهر ' + monthLabel(p) + '، أو اترك خاناته فارغة.');
         return;
+      }
+    }
+  }
+  // TN38: التبرعات العينية في المستودع (WH21) لا تتجاوز قيمة مخزونه (WH01) للشهر نفسه.
+  if (active.code === 'D10' && code === 'WH21') {
+    for (const p of g.months) {
+      const stock = ((data(p, 'WH01') || {}).warehouses || []);
+      for (const row of g.rows) {
+        const v = (row.vals[p] || {}).value;
+        if (!monthsGridFilled(v)) continue;
+        const w = stock.find(r => r && monthsGridKey(r.name) === monthsGridKey(row.keys.name));
+        if (w && Number(v) > Number(w.value)) {
+          error('التبرعات العينية في «' + row.keys.name + '» لشهر ' + monthLabel(p) + ' أكبر من قيمة مخزونه (' + Number(w.value).toLocaleString('en-US') + ' ريال).');
+          return;
+        }
       }
     }
   }
