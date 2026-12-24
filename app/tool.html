@@ -17975,7 +17975,10 @@ window.LegalPanel = {
   function fmt(v){return c.format(v);}
   function esc(v){return String(v==null?'—':v);}
   function list(data,key){return Array.isArray(data&&data[key])?data[key]:[];}
-  function record(code,period){var month=current.months&&current.months[period||current.period]||{};return month[code]||{};}
+  function record(code,period){var month=current.months&&current.months[period||current.period]||{},rec=month[code]||{};
+    // TN37: صفوف WH21 وWH04 للجمعيات هي مستودعات «قيمة المخزون» (WH01) للشهر نفسه؛ ما حُذف منها لا يُعرض.
+    if(window.KPI_SECTOR==='nonprofit'&&(code==='WH21'||code==='WH04')&&Array.isArray(rec.warehouses)&&Array.isArray((month.WH01||{}).warehouses)){var key=function(n){return String(n||'').trim().normalize('NFC').replace(/\s+/g,' ').toLowerCase();},names=month.WH01.warehouses.map(function(r){return key(r&&(r.name||r.warehouse));});rec=Object.assign({},rec,{warehouses:rec.warehouses.filter(function(r){return r&&names.indexOf(key(r.name||r.warehouse))>=0;})});}
+    return rec;}
   function previousPeriod(p){var d=new Date(p+'-01T12:00:00Z');d.setUTCMonth(d.getUTCMonth()-1);return d.toISOString().slice(0,7);}
   function turnoverStats(d){var rows=Array.isArray(d&&d.summary)?d.summary:list(d,'warehouses'),q=d&&d.summary&&!Array.isArray(d.summary)?d.summary:d;var consumed=rows.length?rows.reduce(function(a,r){return a+(Number(r.consumedCost)||0);},0):(Number(q.consumedCost)||0);var opening=rows.length?rows.reduce(function(a,r){return a+(Number(r.openingValue)||0);},0):(Number(q.openingValue)||0);var closing=rows.length?rows.reduce(function(a,r){return a+(Number(r.closingValue)||0);},0):(Number(q.closingValue)||0);var average=(opening+closing)/2;return {consumed:consumed,average:average,value:average>0?consumed/average:null};}
   function metric(code,period){var d=record(code,period),q=d.summary||d,rs;
@@ -24658,6 +24661,8 @@ async function setupMonthsGrid() {
         row.origs[p] = copy(entry);
         return;
       }
+      // TN37: مستودع حُذف من WH01 في هذا الشهر لا يظهر في WH04/WH21، ويُحذف منهما عند الحفظ.
+      if (warehouseLinked && !warehouseNames(p).some(n => monthsGridKey(n) === monthsGridKey(entry.name))) return;
       let row = rows.find(r => !r.vals[p] && (
         (entry.id && r.extra.id === entry.id) ||
         (entry.projectId && code === 'PM01' && r.extra.projectId === entry.projectId) ||
