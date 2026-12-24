@@ -1803,6 +1803,11 @@
 /* RK21 للجمعيات (TN32): نسبة الإغلاق الإجمالية سطر مختصر فوق الجدول. */
 .dashboard-surface .rk-np-summary{margin:0 0 6px;font-size:14px;color:#1f4f7c}
 .dashboard-surface .rk-np-summary strong{font-size:18px}
+/* TN41: RK21 للجمعيات: سطر الإغلاق أكبر، والجدول (ثلاث جهات ثابتة) يملأ البطاقة. */
+.dashboard-surface .rk-np-fill .rk-np-summary{font-size:18px;margin:4px 0 8px}
+.dashboard-surface .rk-np-fill .rk-np-summary strong{font-size:26px}
+.dashboard-surface .rk-np-fill .rk-np-table{width:100%}
+.dashboard-surface .rk-np-fill .rk-np-table td{font-size:14px;padding-top:7px;padding-bottom:7px}
 /* FI01 للجمعيات بشكل الحلقة (TN30): حلقة أصغر ومفتاح أضيق ليتسع للبطاقة. */
 .dashboard-surface .fin-np-donut .hrd-services{gap:6px}
 .dashboard-surface .fin-np-donut .hrd-donut{width:66px}
@@ -18264,9 +18269,16 @@ document.getElementById('riskDashboardMount').innerHTML = DomainScreens.dashboar
     if(cfg.type==='ratio'){const bottom=num(d[cfg.denominator]);return bottom===null||bottom===0?null:top/bottom*Number(cfg.multiplier||1);}
     return top;
   }
+  // TN40: لون بطاقتي «نعم/لا» للجمعيات. RK28 أخضر إن نُشرت القوائم والتقرير معاً، وأحمر إن لم يُنشر أحدهما. RK07 أحمر إن تطلّب تدخلاً، وأخضر إن لم يتطلب.
+  function npYesNoState(code,month){
+    if(window.KPI_SECTOR!=='nonprofit')return 'neutral';
+    if(code==='RK28'){const d=data(month,'RK28');if(d.statements===false||d.annualReport===false)return 'red';return d.statements===true&&d.annualReport===true?'green':'neutral';}
+    if(code==='RK07'){const a=list(month,'RK07','answers')[0];return !a?'neutral':a.value==='yes'?'red':'green';}
+    return 'neutral';
+  }
   function npRender(body,item,month){
     const code=item.indicatorCode,d=data(month,code);
-    if(code==='RK21'){const rs=list(month,'RK21','sources');if(!rs.length){c.empty(body);return;}const v=npValue(item,month);const closeLine=n('div','hrd-caption rk-np-summary','نسبة الإغلاق الإجمالية: '),closeVal=n('strong','',c.percent(v));closeVal.dir='ltr';closeVal.style.unicodeBidi='isolate';closeLine.append(closeVal);body.append(closeLine);table(body,['المصدر','الإجمالي','المفتوحة','نسبة الإغلاق'],rs.map(r=>[r.name,r.total,r.open,Number(r.total)?c.percent((Number(r.total)-Number(r.open))/Number(r.total)*100):'—']),[],[3]);return;}
+    if(code==='RK21'){const rs=list(month,'RK21','sources');if(!rs.length){c.empty(body);return;}body.classList.add('rk-np-fill');/* TN41 */const v=npValue(item,month);const closeLine=n('div','hrd-caption rk-np-summary','نسبة الإغلاق الإجمالية: '),closeVal=n('strong','',c.percent(v));closeVal.dir='ltr';closeVal.style.unicodeBidi='isolate';closeLine.append(closeVal);body.append(closeLine);const tb=n('table','hrd-table rk-np-table'),th=document.createElement('thead'),hr=document.createElement('tr'),bd=document.createElement('tbody');['المصدر','الإجمالي','المفتوحة','نسبة الإغلاق'].forEach(h=>hr.append(n('th','',h)));th.append(hr);rs.forEach(r=>{const tr=document.createElement('tr');[r.name,c.missing(r.total)?'—':c.format(r.total),c.missing(r.open)?'—':c.format(r.open),Number(r.total)?c.percent((Number(r.total)-Number(r.open))/Number(r.total)*100):'—'].forEach(x=>tr.append(n('td','',x)));bd.append(tr);});tb.append(th,bd);body.append(tb);return;}
     if(code==='RK28'){if(!Object.keys(d).length){c.empty(body);return;}const yn=v=>v===true?'نعم':v===false?'لا':'—';[['القوائم المالية',d.statements],['التقرير السنوي',d.annualReport]].forEach(([label,v])=>{const row=n('div','risk-answer');row.style.cssText='font-size:22px;padding:6px 4px;display:flex;justify-content:space-between';row.append(n('span','',label),n('strong','',yn(v)));row.lastChild.style.color=v===true?'#16834a':v===false?'#b42318':'#8191a2';body.append(row);});return;}
     const v=npValue(item,month);
     if(code!=='RK25'&&!Object.keys(d).length){c.empty(body);return;}
@@ -18321,7 +18333,7 @@ if (['pie3dMulti', 'pieFlat'].includes(item.displayShape)) {
       const answer=list(month,'RK07','answers')[0],yes=answer&&answer.value==='yes',label=answer?(yes?'نعم':'لا'):'لا توجد بيانات';const el=n('div','risk-answer',label);el.style.color=answer?(yes?'#b42318':'#16834a'):'#8191a2';body.append(el);
     }
   }
-  function board(){c.reset();$('riskdGrid').replaceChildren();settings.filter(isEnabled).sort((a,b)=>Number(a.order||0)-Number(b.order||0)).forEach(item=>{const card=n('article','hrd-card'),title=n('div','hrd-title'),info=n('button','hrd-info','ⓘ'),body=n('div','hrd-body');card.dataset.code=item.indicatorCode;card.dataset.shape=item.displayShape||'';DomainScreens.applyLayout(card,item);info.type='button';info.setAttribute('aria-label','تفاصيل '+item.name);info.onclick=()=>{$('riskdDetailContent').replaceChildren(details(item));$('riskdDetailTitle').textContent=item.name;$('riskdDetail').hidden=false;};title.append(n('span','',item.name),info);card.append(title,body);const val=value(item,period);c.setCardStatus(card,item.type==='مؤشر أداء'?c.status(val,item):'neutral');render(body,item,period);if(item.type==='مؤشر أداء'){const foot=n('div','hrd-target'),target=n('div','hrd-bottom-target');const sfx=item.evaluationUnit&&item.evaluationUnit!=='%'?' '+item.evaluationUnit:'%';target.append(n('small','','المستهدف'),n('div','',c.missing(item.target)?'—':c.format(item.target)+sfx));foot.append(target);const old=value(item,offset(period,-1)),prev=n('div','hrd-bottom-previous');prev.append(n('small','','القياس السابق'));c.renderPreviousLine(prev,{text:c.missing(old)?'—':c.format(old)+sfx,current:val,previous:old,direction:'higher'});foot.append(prev);card.append(foot);} $('riskdGrid').append(card);
+  function board(){c.reset();$('riskdGrid').replaceChildren();settings.filter(isEnabled).sort((a,b)=>Number(a.order||0)-Number(b.order||0)).forEach(item=>{const card=n('article','hrd-card'),title=n('div','hrd-title'),info=n('button','hrd-info','ⓘ'),body=n('div','hrd-body');card.dataset.code=item.indicatorCode;card.dataset.shape=item.displayShape||'';DomainScreens.applyLayout(card,item);info.type='button';info.setAttribute('aria-label','تفاصيل '+item.name);info.onclick=()=>{$('riskdDetailContent').replaceChildren(details(item));$('riskdDetailTitle').textContent=item.name;$('riskdDetail').hidden=false;};title.append(n('span','',item.name),info);card.append(title,body);const val=value(item,period);c.setCardStatus(card,item.type==='مؤشر أداء'?c.status(val,item):npYesNoState(item.indicatorCode,period));render(body,item,period);if(item.type==='مؤشر أداء'){const foot=n('div','hrd-target'),target=n('div','hrd-bottom-target');const sfx=item.evaluationUnit&&item.evaluationUnit!=='%'?' '+item.evaluationUnit:'%';target.append(n('small','','المستهدف'),n('div','',c.missing(item.target)?'—':c.format(item.target)+sfx));foot.append(target);const old=value(item,offset(period,-1)),prev=n('div','hrd-bottom-previous');prev.append(n('small','','القياس السابق'));c.renderPreviousLine(prev,{text:c.missing(old)?'—':c.format(old)+sfx,current:val,previous:old,direction:'higher'});foot.append(prev);card.append(foot);} $('riskdGrid').append(card);
 
 });DomainScreens.fitGrid($('riskdGrid'),settings.filter(isEnabled));}
   $('riskdCloseDetail').onclick=()=>{$('riskdDetail').hidden=true;};$('riskdFullscreen').onclick=()=>document.fullscreenElement?document.exitFullscreen():root.requestFullscreen();$('riskdPeriod').onchange=function(){const p=this.value;if(window.UnifiedDomains&&typeof UnifiedDomains.selectMonth==='function')UnifiedDomains.selectMonth(p);else{period=p;board();}};
@@ -18336,6 +18348,8 @@ window.RiskPanel={open:function(mode){return UnifiedDomains.open('D12',mode);},r
   .np-dashboard .ben-pair { display:grid; gap:8px; margin:8px 0; }
   .np-dashboard .ben-pair-row { display:flex; justify-content:space-between; align-items:baseline; gap:10px; font-size:14px; }
   .np-dashboard .ben-pair-row strong { font-size:26px; color:#294b68; }
+  /* TM12: مفتاح الحلقة لا يُمرَّر إن اتسعت له البطاقة: حشو يحتوي ارتفاع الحروف العربية، فلا يزيد المحتوى على الإطار ببضع نقاط. */
+  .np-dashboard .hrd-services .hrd-service-list { padding-block:4px; }
 </style>
 <script>
 // لوحة عامة لمجالات الجمعيات بلا مقابل في القطاع الخاص (TN12 المستفيدون والتطوع D13، وTN15 الموارد والخدمات المشتركة D11).
@@ -18455,11 +18469,18 @@ window.NpDomainBoard = function (prefix, title, mountId) {
     }
     if (item.productOf) {
       c.addValue(body, val, item.unit || '');
-      // فحص 106 (TN32): الشرح سطر، والمعادلة سطر باتجاه ثابت لا تنكسر.
-      body.append(n('div', 'hrd-caption', item.productOf.caption));
-      const formula = n('div', 'hrd-caption', c.format(data(period, item.productOf.indicator)[item.productOf.field]) + ' × ' + c.format(d[item.productOf.factor]));
-      formula.dir = 'ltr';
+      // TM11: سطر واحد: «الساعات (60) × قيمة الساعة (50)»؛ كل رقم بجانب اسمه (بدل فحص 106، TN32).
+      const labels = item.productOf.labels || String(item.productOf.caption || '').split('×').map(x => x.trim());
+      const formula = n('div', 'hrd-caption');
+      formula.dir = 'rtl';
       formula.style.whiteSpace = 'nowrap';
+      const part = (label, v) => {
+        const num = n('bdi', '', c.format(v));
+        formula.append(document.createTextNode(label + ' ('), num, document.createTextNode(')'));
+      };
+      part(labels[0] || '', data(period, item.productOf.indicator)[item.productOf.field]);
+      formula.append(document.createTextNode(' × '));
+      part(labels[1] || '', d[item.productOf.factor]);
       body.append(formula);
       return;
     }
