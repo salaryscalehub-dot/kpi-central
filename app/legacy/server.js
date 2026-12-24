@@ -14552,11 +14552,34 @@ function saveWarehouseIndicatorData(payload) {
     if(!sheet){sheet=book.insertSheet('WarehouseData');sheet.getRange(1,1,1,4).setValues([['period','indicatorCode','dataJSON','updatedAt']]);}
     const last=sheet.getLastRow();let row=0;
     if(last>=2){const keys=sheet.getRange(2,1,last-1,2).getValues();for(let i=0;i<keys.length;i++)if(warehousePeriodKey_(keys[i][0])===period&&String(keys[i][1])===code){row=i+2;}}
+    // TN38: التبرعات العينية في المستودع (WH21) جزء من قيمة مخزونه (WH01) للشهر نفسه، فلا تتجاوزها.
+    if(code==='WH01'||code==='WH21'){
+      const other=warehouseStoredData_(sheet,period,code==='WH01'?'WH21':'WH01');
+      if(other)warehouseCheckInKind_(code==='WH01'?data:other,code==='WH21'?data:other,code);
+    }
     const values=["'"+period,code,JSON.stringify(data),new Date()];if(row)sheet.getRange(row,1,1,4).setValues([values]);else sheet.appendRow(values);
     return {ok:true,success:true,period:period,indicatorCode:code,data:data,updatedAt:new Date().toISOString()};
   } finally {lock.releaseLock();}
 }
 
+
+function warehouseStoredData_(sheet,period,code){
+  const last=sheet.getLastRow();if(last<2)return null;
+  const rows=sheet.getRange(2,1,last-1,3).getValues();let found=null;
+  rows.forEach(function(r){if(warehousePeriodKey_(r[0])===period&&String(r[1])===code)found=r[2];});
+  if(!found)return null;try{return JSON.parse(found);}catch(e){return null;}
+}
+function warehouseCheckInKind_(stock,inKind,savedCode){
+  const key=function(n){return String(n||'').trim().normalize('NFC').replace(/\s+/g,' ').toLowerCase();};
+  const values={};(Array.isArray(stock&&stock.warehouses)?stock.warehouses:[]).forEach(function(r){if(r)values[key(r.name)]=Number(r.value);});
+  (Array.isArray(inKind&&inKind.warehouses)?inKind.warehouses:[]).forEach(function(r){
+    if(!r||r.value===null||r.value===undefined||r.value==='')return;
+    const v=values[key(r.name)];if(!Number.isFinite(v))return;
+    if(Number(r.value)>v)throw new Error(savedCode==='WH21'
+      ?'التبرعات العينية في «'+r.name+'» ('+Number(r.value).toLocaleString('en-US')+' ريال) أكبر من قيمة مخزونه ('+v.toLocaleString('en-US')+' ريال).'
+      :'قيمة مخزون «'+r.name+'» ('+v.toLocaleString('en-US')+' ريال) أقل من التبرعات العينية فيه ('+Number(r.value).toLocaleString('en-US')+' ريال). عدّل التبرعات العينية أولاً.');
+  });
+}
 
 /* مؤشرات المستودعات الخاصة بالجمعيات (TN36): تضيفها طبقة الجمعيات (web/app/api.js) إلى warehouseSpecs_ للجمعية وحدها. */
 function warehouseNonprofitSpecs_(){
