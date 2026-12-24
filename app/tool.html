@@ -3589,7 +3589,8 @@ window.DashboardComponents=(function(){
       }
 
       // TP7: إن ظهرت الصفوف كلها وبقي في البطاقة الطويلة فراغ، تتسع الصفوف لتملأها (بحد معقول).
-      if (!shared && pageSize >= units.length) {
+      // TM8: للجمعيات لا تتسع الصفوف، فيبقى ارتفاعها بقدر محتواها.
+      if (!shared && pageSize >= units.length && window.KPI_SECTOR !== 'nonprofit') {
         const st = getComputedStyle(body);
         const visible = Array.from(body.children).filter(function (child) {
           return !child.hidden && child.getClientRects().length;
@@ -16793,7 +16794,8 @@ window.BDBoard = (function() {
           ' ريال'
         ));
 
-        c.renderPagedTable(body, {
+        // TM7: للجمعيات، شكل الأعمدة بلا جدول تحته.
+        if (window.KPI_SECTOR !== 'nonprofit') c.renderPagedTable(body, {
           headers: [
             'الموظف',
             'المستهدف',
@@ -16849,6 +16851,16 @@ window.BDBoard = (function() {
     }
 
     if (code === 'BD08') {
+      // TM8: للجمعيات، عدد الجهات وقيمة الالتزامات رقمان كبيران.
+      if (window.KPI_SECTOR === 'nonprofit') {
+        c.renderMetricRows(body, [
+          {value: value, label: 'جهة جديدة'},
+          {value: d.amount, label: 'ريال قيمة الالتزامات'}
+        ]);
+
+        return;
+      }
+
       c.addValue(
         body,
         value,
