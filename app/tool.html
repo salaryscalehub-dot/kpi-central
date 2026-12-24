@@ -2807,6 +2807,9 @@ body #pmDashboard .pm-project-name { margin-bottom: 2px; line-height: 1.35; }
 /* TP18: جدول بثلاثة أعمدة: عمود الاسم أعرض (46%) فلا يلتف الاسم القصير سطرين في البطاقة العادية (فحص الجودة، البند 50). */
 .dashboard-surface .hrd-unit-table:has(th:nth-child(3):last-child) th:first-child,
 .dashboard-surface .hrd-unit-table:has(th:nth-child(3):last-child) td:first-child { width: 46% !important; }
+/* TP19: الجدول ذو الأعمدة الثلاثة يوزّع العرض بحسب المحتوى: الأرقام كاملة لا تُقص (البند 51)، وعمود الاسم يأخذ ما بقي حتى 46%. */
+.dashboard-surface .hrd-unit-table:has(th:nth-child(3):last-child) { table-layout: auto; width: 100%; }
+.dashboard-surface .hrd-unit-table:has(th:nth-child(3):last-child) td:not(:first-child) { white-space: nowrap; }
 </style>
 <style>
 /* TP7: الأشرطة المتراكبة الأفقية تتوزع على طول البطاقة الطويلة بدل ترك ثلثيها فارغاً. */
@@ -2925,7 +2928,11 @@ body #bdDashboard .hrd-body:has(> .bd-funnel) > .hrd-caption { flex-shrink: 0; }
 @container dashboard-card (max-width: 299.98px) {
   .dashboard-surface .hrd-services { flex-direction: column; flex-wrap: nowrap; justify-content: center; }
   .dashboard-surface .hrd-services > .hrd-service-list { flex: 0 1 auto; min-height: 0; }
+  /* TP20: في البطاقة الضيقة تصغر الحلقة قبل المفتاح، فتظهر الفئات كلها ما أمكن. */
+  .dashboard-surface .hrd-services > .hrd-donut { flex-shrink: 12; min-height: 52px; }
 }
+/* TP20: حشو يحتوي ارتفاع الحروف العربية، فلا يظهر شريط تمرير والمفتاح يتسع (كما في TM12 للجمعيات). */
+.dashboard-surface .hrd-services .hrd-service-list { padding-block: 4px; }
 .dashboard-surface .hrd-service-row { line-height: 1.35; }
 /* TP13: أسماء الأعمدة لا تنكسر داخل الكلمة. */
 .dashboard-surface .hrd-bar-labels span { overflow-wrap: normal; word-break: normal; hyphens: none; }
