@@ -15692,6 +15692,43 @@ window.ITBoard = (function() {
     font-size: 11px;
   }
 
+  /* TM10: BD08 للجمعيات: رقمان كبيران يصغر خطهما بطول النص (88% من عرض البطاقة). */
+  #bdDashboard .bd-np-metrics {
+    display: grid;
+    gap: 10px;
+    width: 100%;
+  }
+
+  #bdDashboard .bd-np-metric {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 2px;
+    min-width: 0;
+  }
+
+  #bdDashboard .bd-np-number {
+    font-size: min(32px, calc(88cqw / var(--chars) / 0.6));
+    font-weight: 600;
+    line-height: 1.15;
+    direction: ltr;
+    unicode-bidi: isolate;
+    white-space: nowrap;
+    font-variant-numeric: tabular-nums;
+    color: var(--hrd-ink);
+  }
+
+  /* TM10: للجمعيات تتوزع الأعمدة على ارتفاع البطاقة بدل تكدسها في وسطها (فحص الجودة، البند 49). */
+  #bdDashboard .bd-bars-tight {
+    flex: 1 1 auto;
+    align-content: space-evenly;
+    max-height: 260px;
+  }
+
+  #bdDashboard .bd-bars-tight .bd-track {
+    height: 14px;
+  }
+
   /* TM9: للجمعيات عمود الأسماء بقدر أطولها، والأعمدة تأخذ الباقي. */
   #bdDashboard .bd-bars-tight .bd-bar-row {
     grid-template-columns:
@@ -16861,10 +16898,27 @@ window.BDBoard = (function() {
     if (code === 'BD08') {
       // TM8: للجمعيات، عدد الجهات وقيمة الالتزامات رقمان كبيران.
       if (window.KPI_SECTOR === 'nonprofit') {
-        c.renderMetricRows(body, [
-          {value: value, label: 'جهة جديدة'},
-          {value: d.amount, label: 'ريال قيمة الالتزامات'}
-        ]);
+        // TM10: الرقم فوق وصفه، ويصغر خطه بطول نصه فيتسع للبطاقة (فحص الجودة، البند 48).
+        const group = n('div', 'bd-np-metrics');
+
+        [
+          [value, 'جهة جديدة'],
+          [d.amount, 'ريال قيمة الالتزامات']
+        ].forEach(([v, label]) => {
+          const text = c.format(v);
+          const row = n('div', 'bd-np-metric');
+          const num = n('strong', 'bd-np-number', text);
+
+          num.style.setProperty(
+            '--chars',
+            Math.max(3, String(text).length)
+          );
+
+          row.append(num, n('span', 'hrd-caption', label));
+          group.append(row);
+        });
+
+        body.append(group);
 
         return;
       }
