@@ -14539,12 +14539,12 @@ function getWarehouseData() {
 function saveWarehouseIndicatorData(payload) {
   if(!payload||payload.domainCode!=='D10')throw new Error('المجال غير صالح.');
   const code=String(payload.indicatorCode||'');
-  if(!/^WH0[1-9]$/.test(code))throw new Error('رمز مؤشر المستودعات غير صالح.');
+  if(!/^WH(0[1-9]|21)$/.test(code))throw new Error('رمز مؤشر المستودعات غير صالح.');
   const period=String(payload.period||'');
   if(!financeEntryPeriods_().includes(period))throw new Error('الإدخال متاح للشهر الحالي والسابق فقط.');
   const data=payload.data; if(!data||typeof data!=='object'||Array.isArray(data))throw new Error('بيانات المؤشر غير صالحة.');
-  // TN34: التبرعات العينية (إن أُدخلت) لا تتجاوز قيمة مخزون المستودع.
-  if(code==='WH01'&&Array.isArray(data.warehouses))data.warehouses.forEach(function(r){var d=r&&r.donated,v=r&&r.value;if(d===null||d===undefined||d==='')return;if(!Number.isFinite(Number(d))||Number(d)<0)throw new Error('أدخل قيمة صحيحة للتبرعات العينية في: '+(r.name||'المستودع'));if(Number.isFinite(Number(v))&&Number(d)>Number(v))throw new Error('التبرعات العينية لا تتجاوز قيمة مخزون المستودع: '+(r.name||''));});
+  // TN36: التبرعات العينية في المستودعات (WH21 للجمعيات): قيمة غير سالبة لكل مستودع.
+  if(code==='WH21'&&Array.isArray(data.warehouses))data.warehouses.forEach(function(r){var v=r&&r.value;if(v===null||v===undefined||v==='')return;if(!Number.isFinite(Number(v))||Number(v)<0)throw new Error('أدخل قيمة صحيحة للتبرعات العينية في: '+(r.name||'المستودع'));});
   const lock=tenantLock_('data-D10');lock.waitLock(30000);
   try {
     const book=SpreadsheetApp.openById(APP_CONFIG.SPREADSHEET_ID);
@@ -14557,6 +14557,21 @@ function saveWarehouseIndicatorData(payload) {
   } finally {lock.releaseLock();}
 }
 
+
+/* مؤشرات المستودعات الخاصة بالجمعيات (TN36): تضيفها طبقة الجمعيات (web/app/api.js) إلى warehouseSpecs_ للجمعية وحدها. */
+function warehouseNonprofitSpecs_(){
+ return [{
+  indicatorCode:'WH21', name:'التبرعات العينية في المستودعات', type:'إحصائية', unit:'ريال',
+  definition:'قيمة ما في كل مستودع من تبرعات عينية، وإجماليها ونسبتها من قيمة المخزون.',
+  purpose:'معرفة حجم المخزون الذي مصدره التبرعات العينية وتوزيعه على المستودعات.',
+  requiredData:'لكل مستودع من مستودعات «قيمة المخزون»: قيمة ما فيه من تبرعات عينية بالريال.',
+  formula:'الإجمالي = مجموع قيم التبرعات العينية في المستودعات؛ ونسبتها = الإجمالي ÷ قيمة المخزون × 100.',
+  measurementBasis:'الرصيد بنهاية شهر القياس.', performanceDirection:'none',
+  displayShape:'columns', shapes:['columns','table','pieFlat'],
+  listConfig:{property:'warehouses',maxRows:300,fields:[{key:'name',label:'اسم المستودع',type:'text'},{key:'value',label:'قيمة التبرعات العينية',type:'number',integer:false}]},
+  domainCode:'D10', enabled:true, isCustom:false, displayUnits:1, displayOrientation:'horizontal', target:'', tolerancePercent:0, order:2, customFields:'[]'
+ }];
+}
 
 /* تعريفات مجال المستودعات والمخزون D10 */
 function warehouseSpecs_(){
