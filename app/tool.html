@@ -18478,16 +18478,18 @@ window.NpDomainBoard = function (prefix, title, mountId) {
       c.addValue(body, val, item.unit || '');
       // TM11: سطر واحد: «الساعات (60) × قيمة الساعة (50)»؛ كل رقم بجانب اسمه (بدل فحص 106، TN32).
       const labels = item.productOf.labels || String(item.productOf.caption || '').split('×').map(x => x.trim());
+      // TM13 (فحص 52): كل جزء «الاسم (الرقم)» لا ينكسر، ويلتف السطر بين الجزأين فقط إن ضاقت البطاقة.
       const formula = n('div', 'hrd-caption');
       formula.dir = 'rtl';
-      formula.style.whiteSpace = 'nowrap';
-      const part = (label, v) => {
-        const num = n('bdi', '', c.format(v));
-        formula.append(document.createTextNode(label + ' ('), num, document.createTextNode(')'));
+      const part = (prefix, label, v) => {
+        const span = n('span');
+        span.style.whiteSpace = 'nowrap';
+        span.append(document.createTextNode(prefix + label + ' ('), n('bdi', '', c.format(v)), document.createTextNode(')'));
+        formula.append(span);
       };
-      part(labels[0] || '', data(period, item.productOf.indicator)[item.productOf.field]);
-      formula.append(document.createTextNode(' × '));
-      part(labels[1] || '', d[item.productOf.factor]);
+      part('', labels[0] || '', data(period, item.productOf.indicator)[item.productOf.field]);
+      formula.append(document.createTextNode(' '));
+      part('× ', labels[1] || '', d[item.productOf.factor]);
       body.append(formula);
       return;
     }
