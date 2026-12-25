@@ -2809,7 +2809,8 @@ body #pmDashboard .pm-project-name { margin-bottom: 2px; line-height: 1.35; }
 .dashboard-surface .hrd-unit-table:has(th:nth-child(3):last-child) td:first-child { width: 46% !important; }
 /* TP19: الجدول ذو الأعمدة الثلاثة يوزّع العرض بحسب المحتوى: الأرقام كاملة لا تُقص (البند 51)، وعمود الاسم يأخذ ما بقي حتى 46%. */
 .dashboard-surface .hrd-unit-table:has(th:nth-child(3):last-child) { table-layout: auto; width: 100%; }
-.dashboard-surface .hrd-unit-table:has(th:nth-child(3):last-child) td:not(:first-child) { white-space: nowrap; }
+/* TP21: منع الالتفاف للأرقام وحدها، فالنص (كحالة المعالجة في ST04) يلتف ولا يتجاوز البطاقة (البند 53). */
+.dashboard-surface .hrd-unit-table:has(th:nth-child(3):last-child) td.hrd-num { white-space: nowrap; }
 </style>
 <style>
 /* TP7: الأشرطة المتراكبة الأفقية تتوزع على طول البطاقة الطويلة بدل ترك ثلثيها فارغاً. */
@@ -3470,7 +3471,9 @@ window.DashboardComponents=(function(){
                 )
               : format(value);
 
-          const cell = node('td', optional.includes(column) ? 'hrd-opt' : '', text);
+          // TP21: الخلية الرقمية (أرقام وفواصل ونسبة) لا تلتف، والنص يلتف (البند 53).
+          const numeric = column > 0 && /^[\s\d.,٫٬%\-+−—()]+$/.test(text) && /\d/.test(text);
+          const cell = node('td', [optional.includes(column) ? 'hrd-opt' : '', numeric ? 'hrd-num' : ''].filter(Boolean).join(' '), text);
                     cell.title = text;
 
           if (
