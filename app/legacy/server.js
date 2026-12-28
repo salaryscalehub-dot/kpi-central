@@ -16909,6 +16909,55 @@ function shapeLinks_() {
     // ===== نهاية SH-FI =====
 
     // ===== SH-IT: تقنية المعلومات =====
+    IT02: {
+      shapes: ['lollipop', 'stack100', 'rose', 'changeArrow'],
+      data: {
+        value: { sum: ['categories', 'count'] },
+        unit: 'تذكرة',
+        rows: { list: 'categories', value: 'count' }
+      }
+    },
+    IT03: {
+      shapes: ['pill', 'tickRing', 'bullet'],
+      data: {
+        value: { ratio: ['onTime', 'closed'] },
+        rows: { fields: [['onTime', 'ضمن المدة', '#508c99'], [{ diff: ['closed', 'onTime'] }, 'بعد المدة', '#bf9650']] }
+      }
+    },
+    IT04: { shapes: ['bullet', 'changeArrow'], data: { value: { div: ['totalHours', 'closed'] } } },
+    IT05: {
+      shapes: ['lollipop', 'bullet', 'changeArrow'],
+      data: {
+        value: { sum: ['systems', 'hours'] },
+        rows: { list: 'systems', value: 'hours', note: 'ساعات التوقف غير المخطط' }
+      }
+    },
+    IT06: {
+      shapes: ['statusFiles', 'tickRing', 'bullet'],
+      data: {
+        value: { ratio: ['successful', 'scheduled'] },
+        rows: { fields: [['successful', 'ناجحة', '#508c99'], [{ diff: ['scheduled', 'successful'] }, 'غير ناجحة', '#bf9650']] }
+      }
+    },
+    IT07: {
+      shapes: ['statusFiles', 'changeArrow'],
+      data: {
+        value: 'incidents',
+        rows: { fields: [['incidents', 'الحوادث خلال الشهر', '#508c99'], ['open', 'المفتوحة بنهاية الشهر', '#bf9650']] }
+      }
+    },
+    IT08: {
+      shapes: ['statusBadges', 'statusFiles', 'bullet'],
+      data: {
+        value: { ratio: [{ count: 'projects', where: { status: 'onTrack' } }, { count: 'projects' }] },
+        rows: { list: 'projects', by: 'status', values: [['onTrack', 'وفق المخطط', '#498775'], ['overdue', 'متأخر', '#bf9650'], ['stuck', 'متعثر', '#b87070']] },
+        byShape: {
+          statusBadges: { rows: { list: 'projects', status: 'status', statuses: [['onTrack', 'وفق المخطط', '#498775'], ['overdue', 'متأخر', '#bf9650'], ['stuck', 'متعثر', '#b87070']] } }
+        }
+      }
+    },
+    IT09: { shapes: ['stars', 'tickRing', 'bullet'], data: { value: 'satisfaction' } },
+    IT10: { shapes: ['spanTree', 'bullet'], data: { value: { div: ['users', 'support'] }, unit: 'مستخدم / موظف' } },
     // ===== نهاية SH-IT =====
 
     // ===== SH-PM: المشاريع / البرامج والمشاريع =====
