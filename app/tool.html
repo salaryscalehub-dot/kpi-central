@@ -5,7 +5,7 @@
 <!-- مولَّد آلياً بواسطة tools/port/build.mjs من legacy/dashboard — لا تعدّله يدوياً. -->
 <meta name="robots" content="noindex, nofollow">
 <script src="config.js"></script>
-<script src="legacy/server.js?v=76c9ca58d0"></script>
+<script src="legacy/server.js?v=4238f22f26"></script>
 <script src="api.js?v=3a7826bbf2"></script>
 <script src="support.js?v=5d093a8e5e" defer></script>
   <base target="_top">
@@ -5605,6 +5605,41 @@ function shapeLinks_() {
     // ===== نهاية SH-HR =====
 
     // ===== SH-AD: الشؤون الإدارية =====
+    AD01: {
+      shapes: ['pill', 'tickRing', 'statusFiles', 'bullet'],
+      data: {
+        value: { ratio: ['completed', 'received'] },
+        rows: { fields: [['completed', 'منجزة', '#508c99'], ['pending', 'مفتوحة', '#b7c5d3']] }
+      }
+    },
+    AD02: { shapes: ['bullet', 'changeArrow'], data: { value: 'cost' } },
+    AD03: {
+      shapes: ['tickRing', 'pill', 'waffle', 'bullet'],
+      data: {
+        value: { ratio: ['onTime', 'completed'] },
+        rows: { fields: [['onTime', 'ضمن المدة', '#508c99'], [{ diff: ['completed', 'onTime'] }, 'بعد المدة', '#bf9650']] }
+      }
+    },
+    AD04: { shapes: ['tickRing', 'waffle', 'flag', 'bullet'], data: { value: { ratio: ['onTime', 'scheduled'] } } },
+    AD05: {
+      shapes: ['pill', 'tickRing', 'statusFiles', 'bullet'],
+      data: {
+        value: { ratio: ['completed', 'received'] },
+        rows: { fields: [['completed', 'منجزة', '#508c99'], ['pending', 'مفتوحة', '#b7c5d3']] }
+      }
+    },
+    AD07: {
+      shapes: ['statusFiles', 'halfDonut', 'stack100'],
+      data: { rows: { fields: [['valid', 'سارية', '#498775'], ['expiring', 'خلال 30 يوماً', '#bf9650'], ['expired', 'منتهية', '#b87070']] } }
+    },
+    AD08: { shapes: ['changeArrow'], data: { value: 'amount', unit: 'ريال' } },
+    AD09: {
+      shapes: ['pill', 'bullet', 'tickRing'],
+      data: {
+        value: { ratio: ['onTime', 'completed'] },
+        rows: { fields: [['onTime', 'ضمن المدة', '#508c99'], [{ diff: ['completed', 'onTime'] }, 'بعد المدة', '#bf9650']] }
+      }
+    },
     // ===== نهاية SH-AD =====
 
     // ===== SH-PU: المشتريات =====
@@ -5961,7 +5996,7 @@ window.DashboardShapeLibrary = (function () {
     tickRing(t) {
       const v = t.m.value;
       if (!has(v) || v < 0) return false;
-      const size = Math.max(90, Math.min(t.w, t.h - 6, 240)), r = size / 2, s = t.svg(size, size), on = Math.min(100, v) / 100 * 60;
+      const size = Math.max(64, Math.min(t.w, t.h - 6, 240)), r = size / 2, s = t.svg(size, size), on = Math.min(100, v) / 100 * 60;
       for (let i = 0; i < 60; i++) {
         const a = polar(r, r, r - 3, i * 6 - 90), b = polar(r, r, r * .78, i * 6 - 90);
         t.add(s, 'path', { d: 'M' + a.join(' ') + 'L' + b.join(' '), stroke: i < on ? MAIN : '#d8e1e8', 'stroke-width': Math.max(2.5, size / 52), 'stroke-linecap': 'round' });
@@ -6420,7 +6455,12 @@ window.DashboardShapeLibrary = (function () {
       size = w + 'x' + h;
       host.replaceChildren();
       // المضيف يتمدد مع البطاقة لا مع محتواه، فقياسه ثابت أثناء الرسم.
-      if (!draw[shape](tools(c, host, m, { w: w, h: h }))) { host.replaceChildren(); c.empty(host); }
+      if (!draw[shape](tools(c, host, m, { w: w, h: h }))) {
+        host.replaceChildren();
+        // أصفار مسجلة ليست نقص بيانات.
+        if (m.rows.length && m.rows.every(r => r.value === 0)) host.append(c.node('div', 'hrd-empty', 'كل القيم المسجلة صفر'));
+        else c.empty(host);
+      }
     };
     paint();
     if (typeof ResizeObserver === 'function') {

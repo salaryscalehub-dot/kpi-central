@@ -16808,6 +16808,41 @@ function shapeLinks_() {
     // ===== نهاية SH-HR =====
 
     // ===== SH-AD: الشؤون الإدارية =====
+    AD01: {
+      shapes: ['pill', 'tickRing', 'statusFiles', 'bullet'],
+      data: {
+        value: { ratio: ['completed', 'received'] },
+        rows: { fields: [['completed', 'منجزة', '#508c99'], ['pending', 'مفتوحة', '#b7c5d3']] }
+      }
+    },
+    AD02: { shapes: ['bullet', 'changeArrow'], data: { value: 'cost' } },
+    AD03: {
+      shapes: ['tickRing', 'pill', 'waffle', 'bullet'],
+      data: {
+        value: { ratio: ['onTime', 'completed'] },
+        rows: { fields: [['onTime', 'ضمن المدة', '#508c99'], [{ diff: ['completed', 'onTime'] }, 'بعد المدة', '#bf9650']] }
+      }
+    },
+    AD04: { shapes: ['tickRing', 'waffle', 'flag', 'bullet'], data: { value: { ratio: ['onTime', 'scheduled'] } } },
+    AD05: {
+      shapes: ['pill', 'tickRing', 'statusFiles', 'bullet'],
+      data: {
+        value: { ratio: ['completed', 'received'] },
+        rows: { fields: [['completed', 'منجزة', '#508c99'], ['pending', 'مفتوحة', '#b7c5d3']] }
+      }
+    },
+    AD07: {
+      shapes: ['statusFiles', 'halfDonut', 'stack100'],
+      data: { rows: { fields: [['valid', 'سارية', '#498775'], ['expiring', 'خلال 30 يوماً', '#bf9650'], ['expired', 'منتهية', '#b87070']] } }
+    },
+    AD08: { shapes: ['changeArrow'], data: { value: 'amount', unit: 'ريال' } },
+    AD09: {
+      shapes: ['pill', 'bullet', 'tickRing'],
+      data: {
+        value: { ratio: ['onTime', 'completed'] },
+        rows: { fields: [['onTime', 'ضمن المدة', '#508c99'], [{ diff: ['completed', 'onTime'] }, 'بعد المدة', '#bf9650']] }
+      }
+    },
     // ===== نهاية SH-AD =====
 
     // ===== SH-PU: المشتريات =====
