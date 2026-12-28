@@ -1191,14 +1191,14 @@ function getIndicatorSettingsCore_(domainCode) {
 
           if (code === 'LG01' || code === 'LG02') {
             result.shapes = ['table'];
-            result.displayShape = 'table';
+            if (!shapeLinked_(code).includes(result.displayShape)) result.displayShape = 'table';
           }
 
                    if (code === 'LG07') {
             result.shapes = ['donut'];
 
             if (
-              !['donut', 'pie3dMulti'].includes(result.displayShape)
+              !['donut', 'pie3dMulti'].concat(shapeLinked_(code)).includes(result.displayShape)
             ) {
               result.displayShape = 'donut';
             }
@@ -1230,7 +1230,7 @@ function indicatorDefaults_(item) {
     item.performanceDirection = 'higher';
     item.shapes = ['donut'];
 
-    if (!['donut', 'pie3dMulti'].includes(item.displayShape)) {
+    if (!['donut', 'pie3dMulti'].concat(shapeLinked_(code)).includes(item.displayShape)) {
       item.displayShape = 'donut';
     }
   }
@@ -1241,7 +1241,7 @@ function indicatorDefaults_(item) {
   item.unit = '%';
 
   if (
-    !['donut', 'pie3dMulti', 'pieFlat'].includes(
+    !['donut', 'pie3dMulti', 'pieFlat'].concat(shapeLinked_(item.indicatorCode)).includes(
       item.displayShape
     )
   ) {
@@ -1255,7 +1255,7 @@ function indicatorDefaults_(item) {
   item.unit = '%';
 
   if (
-    !['donut', 'pie3dMulti', 'pieFlat'].includes(
+    !['donut', 'pie3dMulti', 'pieFlat'].concat(shapeLinked_(item.indicatorCode)).includes(
       item.displayShape
     )
   ) {
@@ -1343,7 +1343,7 @@ function saveIndicatorSettingsCore_(payload) {
   item.unit = '%';
 
   if (
-    !['donut', 'pie3dMulti', 'pieFlat'].includes(
+    !['donut', 'pie3dMulti', 'pieFlat'].concat(shapeLinked_(item.indicatorCode)).includes(
       item.displayShape
     )
   ) {
@@ -10583,7 +10583,7 @@ function dashboardShapeOptions_(item) {
     extra = ['overlayBars', 'overlayColumns'];
   }
 
-  return Array.from(new Set(base.concat(extra)));
+  return Array.from(new Set(base.concat(extra, shapeLinked_(code))));
 }
 
 /* الأسماء المشتركة بين أشهر الإدخال */
@@ -12216,7 +12216,7 @@ function saveStrategyCardSettings(payload) {
     ST07: ['overlayBars', 'overlayColumns', 'table']
   };
 
-  if (!supportedShapes[indicatorCode].includes(displayShape)) {
+  if (!supportedShapes[indicatorCode].concat(shapeLinked_(indicatorCode)).includes(displayShape)) {
     throw new Error('شكل العرض المختار غير متاح لهذا المؤشر.');
   }
 
@@ -13986,7 +13986,7 @@ function npDomainApplySpec_(toolCode, result) {
   result.unit = result.unit || spec.unit;
   result.performanceDirection = spec.type === 'إحصائية' ? 'none' : (result.performanceDirection === 'lower' || result.performanceDirection === 'higher' ? result.performanceDirection : spec.performanceDirection);
   result.derived = false;
-  if (!spec.shapes.includes(result.displayShape)) result.displayShape = spec.displayShape;
+  if (!spec.shapes.concat(shapeLinked_(spec.indicatorCode)).includes(result.displayShape)) result.displayShape = spec.displayShape;
   return result;
 }
 
@@ -14218,7 +14218,7 @@ function riskNonprofitApply_(result) {
     if ((result[key] === undefined || result[key] === null || String(result[key]).trim() === '') && spec[key]) result[key] = spec[key];
   });
   if (spec.type === 'إحصائية') result.performanceDirection = 'none';
-  if (!spec.shapes.includes(result.displayShape)) result.displayShape = spec.displayShape;
+  if (!spec.shapes.concat(shapeLinked_(spec.indicatorCode)).includes(result.displayShape)) result.displayShape = spec.displayShape;
   return result;
 }
 
@@ -14329,7 +14329,7 @@ function riskNormalizeSettings_(result) {
           : ['table'];
 
     if (item.indicatorCode === 'RK05') {
-      if (!['stackedColumns', 'table'].includes(item.displayShape)) item.displayShape = 'stackedColumns';
+      if (!['stackedColumns', 'table'].concat(shapeLinked_(item.indicatorCode)).includes(item.displayShape)) item.displayShape = 'stackedColumns';
       item.definition = 'إجمالي الملاحظات الحرجة والمتوسطة والعادية لكل إدارة، دون عرض تفاصيل الملاحظات.';
       item.purpose = 'مقارنة الإدارات من حيث عدد الملاحظات الحرجة والمتوسطة والعادية.';
       item.requiredData = 'اسم الإدارة؛ عدد الملاحظات الحرجة؛ عدد الملاحظات المتوسطة؛ عدد الملاحظات العادية.';
@@ -14340,7 +14340,7 @@ function riskNormalizeSettings_(result) {
     if (item.indicatorCode === 'RK06') {
       item.derived = false;
       item.dependencies = ['RK05'];
-      if (!['stackedColumns', 'table'].includes(item.displayShape)) item.displayShape = 'stackedColumns';
+      if (!['stackedColumns', 'table'].concat(shapeLinked_(item.indicatorCode)).includes(item.displayShape)) item.displayShape = 'stackedColumns';
       item.type = 'مؤشر أداء';
       item.performanceDirection = 'higher';
       item.unit = 'ملاحظة / %';
@@ -14355,7 +14355,7 @@ function riskNormalizeSettings_(result) {
       item.dependencies = ['RK05'];
       item.performanceDirection = 'higher';
       item.unit = 'ملاحظة / %';
-      if (!['stackedColumns', 'table'].includes(item.displayShape)) item.displayShape = 'stackedColumns';
+      if (!['stackedColumns', 'table'].concat(shapeLinked_(item.indicatorCode)).includes(item.displayShape)) item.displayShape = 'stackedColumns';
       item.requiredData = 'اسم الإدارة وإجمالي الملاحظات من RK05؛ وعدد الملاحظات قيد المعالجة فقط.';
       item.formula = 'المعالجة = إجمالي الملاحظات − قيد المعالجة؛ نسبة المعالجة = المعالجة ÷ الإجمالي × 100.';
       item.measurementBasis = 'إجمالي الملاحظات حسب الإدارة من RK05، وعدد الملاحظات قيد المعالجة في نهاية الشهر.';
@@ -16755,6 +16755,99 @@ function saveExecutiveRotation(minutes) {
 
 if (typeof authInstall_ === 'function') {
   authInstall_(['sendSeniorSetupLink', 'getExecutiveRotation', 'saveExecutiveRotation']);
+}
+
+
+// ---- ShapeLinks.js ----
+// ملف ربط الأشكال (SH): الأشكال الجديدة المتاحة لكل مؤشر، ومن أين يقرأ الشكل قيمه.
+// نسخة واحدة يقرؤها الخادم (فحص الحفظ) والصفحة (قائمة الأشكال والرسم)؛ tools/port/build.mjs يضعها في الاثنين.
+// لكل مجال جزؤه: لا تعدّل محادثة إلا الجزء الذي يحمل رمزها. الشرح في docs/SHAPES_LIBRARY.md، القسم الرابع.
+// مثال:
+//   HR05: { shapes: ['waffle', 'peopleRow'], data: { value: { ratio: ['saudiHeadcount', 'totalHeadcount'] } } },
+function shapeLinks_() {
+  return {
+    // ===== SH-HR: الموارد البشرية =====
+    HR01: {
+      shapes: ['butterfly', 'lollipop', 'changeArrow'],
+      data: {
+        value: { sum: ['units', 'headcount'] },
+        unit: 'موظف',
+        rows: { list: 'units', value: 'headcount', second: 'grossPayroll', valueLabel: 'الموظفون', secondLabel: 'الرواتب / ريال' }
+      }
+    },
+    HR02: {
+      shapes: ['pill', 'butterfly'],
+      data: {
+        rows: { list: 'units', value: 'hires', second: 'leavers', valueLabel: 'التعيينات', secondLabel: 'المغادرون', sameScale: true },
+        byShape: { pill: { rows: { fields: [[{ sum: ['units', 'hires'] }, 'التعيينات'], [{ sum: ['units', 'leavers'] }, 'المغادرون']] } } }
+      }
+    },
+    HR03: { shapes: ['changeArrow'], data: { value: 'increaseAmount', unit: 'ريال' } },
+    HR04: { shapes: ['bullet'], data: { value: { ratio: ['leavers', { div: [{ add: ['openingHeadcount', 'closingHeadcount'] }, 2] }] } } },
+    HR05: {
+      shapes: ['peopleRow', 'waffle', 'pill', 'bullet'],
+      data: {
+        value: { ratio: ['saudiHeadcount', 'totalHeadcount'] },
+        rows: { fields: [['saudiHeadcount', 'سعوديون'], [{ diff: ['totalHeadcount', 'saudiHeadcount'] }, 'غير سعوديين']] }
+      }
+    },
+    HR06: { shapes: ['stars', 'tickRing', 'bullet'], data: { value: 'satisfactionPercent' } },
+    HR07: { shapes: ['bullet'], data: { value: 'overtimeAmount', unit: 'ريال' } },
+    HR08: { shapes: ['tickRing', 'waffle', 'bullet'], data: { value: { ratio: ['compliantCases', 'requiredCases'] } } },
+    HR09: { shapes: ['spanTree', 'bullet'], data: { value: { div: ['executiveHeadcount', 'supervisoryHeadcount'] }, unit: 'موظف لكل مشرف', decimals: 1 } },
+    HR11: {
+      shapes: ['stack100', 'statusFiles', 'tickRing', 'bullet'],
+      data: {
+        value: { ratio: [{ add: ['onTimeRequests', 'lateRequests'] }, 'receivedRequests'] },
+        rows: { fields: [['onTimeRequests', 'في الموعد', '#508c99'], ['lateRequests', 'متأخر', '#bf9650'], ['pendingRequests', 'معلق', '#b7c5d3']] }
+      }
+    },
+    HR12: { shapes: ['stars', 'tickRing', 'bullet'], data: { value: 'satisfactionPercent' } },
+    HR13: { shapes: ['liquid', 'flag', 'waffle'], data: { value: { ratio: ['digitizedProcedures', 'eligibleProcedures'] } } },
+    HR14: { shapes: ['spanTree', 'bullet'], data: { value: { div: ['totalHeadcount', 'hrServiceHeadcount'] }, unit: 'موظف لكل مختص', decimals: 1 } },
+    // ===== نهاية SH-HR =====
+
+    // ===== SH-AD: الشؤون الإدارية =====
+    // ===== نهاية SH-AD =====
+
+    // ===== SH-PU: المشتريات =====
+    // ===== نهاية SH-PU =====
+
+    // ===== SH-FI: الشؤون المالية / الاستدامة المالية =====
+    // ===== نهاية SH-FI =====
+
+    // ===== SH-IT: تقنية المعلومات =====
+    // ===== نهاية SH-IT =====
+
+    // ===== SH-PM: المشاريع / البرامج والمشاريع =====
+    // ===== نهاية SH-PM =====
+
+    // ===== SH-BD: المبيعات / تنمية الموارد المالية =====
+    // ===== نهاية SH-BD =====
+
+    // ===== SH-LG: الشؤون القانونية =====
+    // ===== نهاية SH-LG =====
+
+    // ===== SH-ST: الاستراتيجية =====
+    // ===== نهاية SH-ST =====
+
+    // ===== SH-WH: المستودعات =====
+    // ===== نهاية SH-WH =====
+
+    // ===== SH-RK: المخاطر / الحوكمة والامتثال =====
+    // ===== نهاية SH-RK =====
+
+    // ===== SH-SS: الموارد والخدمات المشتركة =====
+    // ===== نهاية SH-SS =====
+
+    // ===== SH-BN: المستفيدون والتطوع =====
+    // ===== نهاية SH-BN =====
+  };
+}
+
+function shapeLinked_(code) {
+  const link = shapeLinks_()[code];
+  return link && Array.isArray(link.shapes) ? link.shapes : [];
 }
 
 
