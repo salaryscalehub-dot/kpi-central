@@ -17097,6 +17097,62 @@ function shapeLinks_() {
     // ===== نهاية SH-PM =====
 
     // ===== SH-BD: المبيعات / تنمية الموارد المالية =====
+    // BD03 وBD09 وBD22 بلا أشكال جديدة: تُحسب من سجل مؤشر آخر (BD03 في الجمعيات من مراحل BD02، والأخيران من مبيعات BD01).
+    // BD05 تصنيفان مستقلان لا يُجمعان ولا يُرتّبان معاً، وBD24 تواريخ؛ فيبقيان كما هما.
+    // BD01: بلا ميزان، لأنه يُقص في بطاقة 1×1 للجمعيات (العنوان ثلاثة أسطر).
+    BD01: { shapes: ['bullet', 'flag', 'changeArrow'], data: { value: 'sales', unit: 'ريال' } },
+    // «العدد» و«القيمة» لا «الفرص»: هي في الجمعيات طلبات منح.
+    BD02: {
+      shapes: ['butterfly', 'stack100', 'lollipop'],
+      data: {
+        unit: '',
+        rows: { list: 'stages', value: 'count', second: 'amount', valueLabel: 'العدد', secondLabel: 'القيمة / ريال' },
+        byShape: { lollipop: { unit: 'ريال', rows: { list: 'stages', value: 'amount', note: 'قيمة كل مرحلة بالريال' } } }
+      }
+    },
+    // «عملاء جدد» و«عملاء حاليون» تصيران «متبرعون جدد» و«متبرعون متكررون» في الجمعيات من طبقة تسميات البطاقة نفسها (api.js).
+    BD04: { shapes: ['pill'], data: { unit: 'ريال', rows: { fields: [['newSales', 'عملاء جدد', '#508c99'], ['existingSales', 'عملاء حاليون', '#b7c5d3']] } } },
+    // الحلقة لتحقيق الفريق كله (رقم المؤشر)، وبقية الأشكال لكل موظف.
+    BD06: {
+      shapes: ['bullet', 'deviation', 'lollipop', 'tickRing'],
+      data: {
+        value: { sumRatio: ['employees', 'sales', 'target'] },
+        unit: '%',
+        byShape: {
+          bullet: { unit: 'ريال', rows: { list: 'employees', value: 'sales', target: 'target' } },
+          deviation: { unit: 'ريال', rows: { list: 'employees', value: 'sales', target: 'target' } },
+          lollipop: { rows: { list: 'employees', value: { ratio: ['sales', 'target'] }, note: 'نسبة تحقيق كل موظف لمستهدفه' } }
+        }
+      }
+    },
+    // القيمة المرجحة = القيمة × الاحتمال ÷ 100، وتُكتب: (القيمة × (الاحتمال + 1) − القيمة) ÷ 100، ليبقى الاحتمال الصفري صفراً لا قيمة ناقصة.
+    BD07: {
+      shapes: ['butterfly', 'lollipop', 'stack100'],
+      data: {
+        unit: 'ريال',
+        rows: { list: 'opportunities', value: { div: [{ diff: [{ div: ['amount', { div: [1, { add: ['probability', 1] }] }] }, 'amount'] }, 100] }, note: 'القيمة المرجحة بالريال = القيمة × الاحتمال' },
+        byShape: { butterfly: { rows: { list: 'opportunities', value: 'amount', second: 'probability', valueLabel: 'القيمة / ريال', secondLabel: 'الاحتمال %' } } }
+      }
+    },
+    // العدد هو أساس التقييم والمستهدف. «عميل جديد» تصير «جهة جديدة» في الجمعيات.
+    BD08: { shapes: ['bullet', 'flag', 'changeArrow'], data: { value: 'customers', unit: 'عميل جديد' } },
+    // للجمعيات وحدها: BD21 وBD23.
+    BD21: {
+      shapes: ['peopleRow', 'pill', 'tickRing', 'bullet'],
+      data: {
+        value: { ratio: ['returningDonors', 'previousDonors'] },
+        rows: { fields: [['returningDonors', 'تبرعوا مجدداً', '#508c99'], [{ diff: ['previousDonors', 'returningDonors'] }, 'لم يتبرعوا مجدداً', '#b7c5d3']] }
+      }
+    },
+    // بلا أشكال الأجزاء: نسبها من مجموع الخمسة، ونسبة الأداة من التبرعات كلها.
+    BD23: {
+      shapes: ['lollipop', 'changeArrow'],
+      data: {
+        value: { sum: ['donors', 'amount'] },
+        rows: { list: 'donors', value: 'amount', note: 'قيمة المنح بالريال' },
+        byShape: { changeArrow: { rows: null } }
+      }
+    },
     // ===== نهاية SH-BD =====
 
     // ===== SH-LG: الشؤون القانونية =====

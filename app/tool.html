@@ -5,7 +5,7 @@
 <!-- مولَّد آلياً بواسطة tools/port/build.mjs من legacy/dashboard — لا تعدّله يدوياً. -->
 <meta name="robots" content="noindex, nofollow">
 <script src="config.js"></script>
-<script src="legacy/server.js?v=5193a1dc47"></script>
+<script src="legacy/server.js?v=3b2d82818f"></script>
 <script src="api.js?v=3a7826bbf2"></script>
 <script src="support.js?v=5d093a8e5e" defer></script>
   <base target="_top">
@@ -5894,6 +5894,62 @@ function shapeLinks_() {
     // ===== نهاية SH-PM =====
 
     // ===== SH-BD: المبيعات / تنمية الموارد المالية =====
+    // BD03 وBD09 وBD22 بلا أشكال جديدة: تُحسب من سجل مؤشر آخر (BD03 في الجمعيات من مراحل BD02، والأخيران من مبيعات BD01).
+    // BD05 تصنيفان مستقلان لا يُجمعان ولا يُرتّبان معاً، وBD24 تواريخ؛ فيبقيان كما هما.
+    // BD01: بلا ميزان، لأنه يُقص في بطاقة 1×1 للجمعيات (العنوان ثلاثة أسطر).
+    BD01: { shapes: ['bullet', 'flag', 'changeArrow'], data: { value: 'sales', unit: 'ريال' } },
+    // «العدد» و«القيمة» لا «الفرص»: هي في الجمعيات طلبات منح.
+    BD02: {
+      shapes: ['butterfly', 'stack100', 'lollipop'],
+      data: {
+        unit: '',
+        rows: { list: 'stages', value: 'count', second: 'amount', valueLabel: 'العدد', secondLabel: 'القيمة / ريال' },
+        byShape: { lollipop: { unit: 'ريال', rows: { list: 'stages', value: 'amount', note: 'قيمة كل مرحلة بالريال' } } }
+      }
+    },
+    // «عملاء جدد» و«عملاء حاليون» تصيران «متبرعون جدد» و«متبرعون متكررون» في الجمعيات من طبقة تسميات البطاقة نفسها (api.js).
+    BD04: { shapes: ['pill'], data: { unit: 'ريال', rows: { fields: [['newSales', 'عملاء جدد', '#508c99'], ['existingSales', 'عملاء حاليون', '#b7c5d3']] } } },
+    // الحلقة لتحقيق الفريق كله (رقم المؤشر)، وبقية الأشكال لكل موظف.
+    BD06: {
+      shapes: ['bullet', 'deviation', 'lollipop', 'tickRing'],
+      data: {
+        value: { sumRatio: ['employees', 'sales', 'target'] },
+        unit: '%',
+        byShape: {
+          bullet: { unit: 'ريال', rows: { list: 'employees', value: 'sales', target: 'target' } },
+          deviation: { unit: 'ريال', rows: { list: 'employees', value: 'sales', target: 'target' } },
+          lollipop: { rows: { list: 'employees', value: { ratio: ['sales', 'target'] }, note: 'نسبة تحقيق كل موظف لمستهدفه' } }
+        }
+      }
+    },
+    // القيمة المرجحة = القيمة × الاحتمال ÷ 100، وتُكتب: (القيمة × (الاحتمال + 1) − القيمة) ÷ 100، ليبقى الاحتمال الصفري صفراً لا قيمة ناقصة.
+    BD07: {
+      shapes: ['butterfly', 'lollipop', 'stack100'],
+      data: {
+        unit: 'ريال',
+        rows: { list: 'opportunities', value: { div: [{ diff: [{ div: ['amount', { div: [1, { add: ['probability', 1] }] }] }, 'amount'] }, 100] }, note: 'القيمة المرجحة بالريال = القيمة × الاحتمال' },
+        byShape: { butterfly: { rows: { list: 'opportunities', value: 'amount', second: 'probability', valueLabel: 'القيمة / ريال', secondLabel: 'الاحتمال %' } } }
+      }
+    },
+    // العدد هو أساس التقييم والمستهدف. «عميل جديد» تصير «جهة جديدة» في الجمعيات.
+    BD08: { shapes: ['bullet', 'flag', 'changeArrow'], data: { value: 'customers', unit: 'عميل جديد' } },
+    // للجمعيات وحدها: BD21 وBD23.
+    BD21: {
+      shapes: ['peopleRow', 'pill', 'tickRing', 'bullet'],
+      data: {
+        value: { ratio: ['returningDonors', 'previousDonors'] },
+        rows: { fields: [['returningDonors', 'تبرعوا مجدداً', '#508c99'], [{ diff: ['previousDonors', 'returningDonors'] }, 'لم يتبرعوا مجدداً', '#b7c5d3']] }
+      }
+    },
+    // بلا أشكال الأجزاء: نسبها من مجموع الخمسة، ونسبة الأداة من التبرعات كلها.
+    BD23: {
+      shapes: ['lollipop', 'changeArrow'],
+      data: {
+        value: { sum: ['donors', 'amount'] },
+        rows: { list: 'donors', value: 'amount', note: 'قيمة المنح بالريال' },
+        byShape: { changeArrow: { rows: null } }
+      }
+    },
     // ===== نهاية SH-BD =====
 
     // ===== SH-LG: الشؤون القانونية =====
@@ -6318,14 +6374,14 @@ window.DashboardShapeLibrary = (function () {
     flag(t) {
       const m = t.m;
       if (!has(m.value) || !has(m.target) || m.target <= 0) return false;
-      const share = m.value / m.target * 100, w = Math.min(t.w, 420), y = 44, x0 = w - 10, x1 = 26;
+      const share = m.value / m.target * 100, w = Math.min(t.w, 420), high = Math.max(32, Math.min(t.h - 66, 60)), slim = high < 48, y = slim ? high - 8 : Math.min(44, high - 10), cloth = Math.min(14, y - (slim ? 11 : 12)), x0 = w - 10, x1 = 26;
       t.main(m.value);
-      const s = t.svg(w, 60), x = x0 - (x0 - x1) * Math.max(0, Math.min(100, share)) / 100;
-      t.add(s, 'path', { d: 'M' + x0 + ' ' + y + 'H' + x1, stroke: TRACK, 'stroke-width': 12, 'stroke-linecap': 'round' });
-      if (share > 0) t.add(s, 'path', { d: 'M' + x0 + ' ' + y + 'H' + x, stroke: MAIN, 'stroke-width': 12, 'stroke-linecap': 'round' });
+      const s = t.svg(w, high), x = x0 - (x0 - x1) * Math.max(0, Math.min(100, share)) / 100;
+      t.add(s, 'path', { d: 'M' + x0 + ' ' + y + 'H' + x1, stroke: TRACK, 'stroke-width': slim ? 8 : 12, 'stroke-linecap': 'round' });
+      if (share > 0) t.add(s, 'path', { d: 'M' + x0 + ' ' + y + 'H' + x, stroke: MAIN, 'stroke-width': slim ? 8 : 12, 'stroke-linecap': 'round' });
       t.add(s, 'path', { d: 'M' + x1 + ' ' + (y + 6) + 'V6', stroke: INK, 'stroke-width': 2.5, 'stroke-linecap': 'round' });
-      t.add(s, 'path', { d: 'M' + x1 + ' 6h22l-6 7 6 7h-22Z', fill: share >= 100 ? GOOD : '#bf9650' });
-      t.add(s, 'circle', { cx: x, cy: y, r: 8, fill: '#fff', stroke: INK, 'stroke-width': 3 });
+      t.add(s, 'path', { d: 'M' + x1 + ' 6h22l-6 ' + cloth / 2 + ' 6 ' + cloth / 2 + 'h-22Z', fill: share >= 100 ? GOOD : '#bf9650' });
+      t.add(s, 'circle', { cx: x, cy: y, r: slim ? 5 : 8, fill: '#fff', stroke: INK, 'stroke-width': 3 });
       t.el('div', 'sl-note', 'تحقق ' + t.c.format(Math.round(share * 10) / 10) + '% من المستهدف (' + t.show(m.target) + ')');
       return true;
     },
@@ -6404,7 +6460,8 @@ window.DashboardShapeLibrary = (function () {
       const m = t.m;
       if (!has(m.value) || !has(m.previous)) return false;
       const d = m.value - m.previous, good = m.neutral || d === 0 ? null : (d < 0) === m.lower, color = good === null ? '#788ca3' : good ? GOOD : BAD;
-      const size = Math.max(46, Math.min(t.h - 90, 96)), s = t.svg(size, size), h = size / 2;
+      const wide = widthOf(t.host, (d > 0 ? '+' : '') + t.c.format(d) + t.sfx + ' عن الشهر السابق (' + t.show(m.previous) + ')') * 1.08 > t.w;
+      const size = Math.max(18, Math.min(t.h - (wide ? 82 : 66), 96)), s = t.svg(size, size), h = size / 2;
       t.add(s, 'circle', { cx: h, cy: h, r: h, fill: color, opacity: .14 });
       t.add(s, 'path', { d: d === 0 ? 'M-9-4H9M-9 4H9' : 'M0 11V-11M-8-3L0-11L8-3', transform: 'translate(' + h + ' ' + h + ') scale(' + size / 40 + ' ' + (d < 0 ? -1 : 1) * size / 40 + ')', stroke: color, 'stroke-width': 3, 'stroke-linecap': 'round', 'stroke-linejoin': 'round', fill: 'none' });
       t.main(m.value);
