@@ -5,7 +5,7 @@
 <!-- مولَّد آلياً بواسطة tools/port/build.mjs من legacy/dashboard — لا تعدّله يدوياً. -->
 <meta name="robots" content="noindex, nofollow">
 <script src="config.js"></script>
-<script src="legacy/server.js?v=9a8db1de74"></script>
+<script src="legacy/server.js?v=aa2dea4f24"></script>
 <script src="api.js?v=3a7826bbf2"></script>
 <script src="support.js?v=5d093a8e5e" defer></script>
   <base target="_top">
@@ -5706,6 +5706,55 @@ function shapeLinks_() {
     // ===== نهاية SH-FI =====
 
     // ===== SH-IT: تقنية المعلومات =====
+    IT02: {
+      shapes: ['lollipop', 'stack100', 'rose', 'changeArrow'],
+      data: {
+        value: { sum: ['categories', 'count'] },
+        unit: 'تذكرة',
+        rows: { list: 'categories', value: 'count' }
+      }
+    },
+    IT03: {
+      shapes: ['pill', 'tickRing', 'bullet'],
+      data: {
+        value: { ratio: ['onTime', 'closed'] },
+        rows: { fields: [['onTime', 'ضمن المدة', '#508c99'], [{ diff: ['closed', 'onTime'] }, 'بعد المدة', '#bf9650']] }
+      }
+    },
+    IT04: { shapes: ['bullet', 'changeArrow'], data: { value: { div: ['totalHours', 'closed'] } } },
+    IT05: {
+      shapes: ['lollipop', 'bullet', 'changeArrow'],
+      data: {
+        value: { sum: ['systems', 'hours'] },
+        rows: { list: 'systems', value: 'hours', note: 'ساعات التوقف غير المخطط' }
+      }
+    },
+    IT06: {
+      shapes: ['statusFiles', 'tickRing', 'bullet'],
+      data: {
+        value: { ratio: ['successful', 'scheduled'] },
+        rows: { fields: [['successful', 'ناجحة', '#508c99'], [{ diff: ['scheduled', 'successful'] }, 'غير ناجحة', '#bf9650']] }
+      }
+    },
+    IT07: {
+      shapes: ['statusFiles', 'changeArrow'],
+      data: {
+        value: 'incidents',
+        rows: { fields: [['incidents', 'الحوادث خلال الشهر', '#508c99'], ['open', 'المفتوحة بنهاية الشهر', '#bf9650']] }
+      }
+    },
+    IT08: {
+      shapes: ['statusBadges', 'statusFiles', 'bullet'],
+      data: {
+        value: { ratio: [{ count: 'projects', where: { status: 'onTrack' } }, { count: 'projects' }] },
+        rows: { list: 'projects', by: 'status', values: [['onTrack', 'وفق المخطط', '#498775'], ['overdue', 'متأخر', '#bf9650'], ['stuck', 'متعثر', '#b87070']] },
+        byShape: {
+          statusBadges: { rows: { list: 'projects', status: 'status', statuses: [['onTrack', 'وفق المخطط', '#498775'], ['overdue', 'متأخر', '#bf9650'], ['stuck', 'متعثر', '#b87070']] } }
+        }
+      }
+    },
+    IT09: { shapes: ['stars', 'tickRing', 'bullet'], data: { value: 'satisfaction' } },
+    IT10: { shapes: ['spanTree', 'bullet'], data: { value: { div: ['users', 'support'] }, unit: 'مستخدم / موظف' } },
     // ===== نهاية SH-IT =====
 
     // ===== SH-PM: المشاريع / البرامج والمشاريع =====
@@ -6516,8 +6565,13 @@ window.DashboardShapeLibrary = (function () {
       // المضيف يتمدد مع البطاقة لا مع محتواه، فقياسه ثابت أثناء الرسم.
       if (!draw[shape](tools(c, host, m, { w: w, h: h }))) {
         host.replaceChildren();
-        // أصفار مسجلة ليست نقص بيانات.
-        if (m.rows.length && m.rows.every(r => r.value === 0)) host.append(c.node('div', 'hrd-empty', 'كل القيم المسجلة صفر'));
+        // القيمة مسجلة والشكل لا يُرسم: يُكتب السبب، لا «لم تُدخل بيانات».
+        const why = m.rows.length && m.rows.every(r => r.value === 0) ? 'كل القيم المسجلة صفر'
+          : !has(m.value) ? ''
+          : ['bullet', 'flag', 'thermo'].includes(shape) && !has(m.target) ? 'هذا الشكل يحتاج مستهدفاً، ولم يُحدد بعد'
+          : shape === 'changeArrow' && !has(m.previous) ? 'لا توجد قيمة مسجلة للشهر السابق'
+          : '';
+        if (why) host.append(c.node('div', 'hrd-empty', why));
         else c.empty(host);
       }
     };
