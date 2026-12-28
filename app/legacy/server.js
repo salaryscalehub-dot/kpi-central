@@ -17212,6 +17212,48 @@ function shapeLinks_() {
     // ===== نهاية SH-LG =====
 
     // ===== SH-ST: الاستراتيجية =====
+    // السجل هو الشهر كله (whole). وST01–ST03 بلا أشكال هنا: نتيجتها من أوزان الأهداف واتجاه مؤشراتها، وهما في إعداد الخطة لا في سجل الشهر.
+    // الأعداد بـcount: الشهر المسجل بلا مخاطر أو مبادرات صفر كما تعرضه الأداة، والشهر غير المسجل «لم تُدخل بيانات».
+    ST04: {
+      shapes: ['statusFiles', 'riskPyramid', 'statusBadges', 'stack100', 'changeArrow'],
+      data: {
+        whole: true,
+        value: { count: 'risks' },
+        unit: 'خطر',
+        rows: { fields: [[{ count: 'risks', where: { severity: 'حرج' } }, 'حرج', '#d93025'], [{ count: 'risks', where: { severity: 'مرتفع' } }, 'مرتفع', '#ef7d22'], [{ count: 'risks', where: { severity: 'متوسط' } }, 'متوسط', '#f0c419'], [{ count: 'risks', where: { severity: 'منخفض' } }, 'منخفض', '#16c653']] },
+        byShape: {
+          statusBadges: { rows: { list: 'risks', status: 'severity', statuses: [['حرج', 'حرج', '#d93025'], ['مرتفع', 'مرتفع', '#ef7d22'], ['متوسط', 'متوسط', '#f0c419'], ['منخفض', 'منخفض', '#16c653']] } },
+          // السهم بلا بنود، فلا تحل رسالة «كل القيم صفر» محل رسالة غياب الشهر السابق.
+          changeArrow: { rows: null }
+        }
+      }
+    },
+    ST05: {
+      shapes: ['statusBadges', 'statusFiles', 'stack100'],
+      data: {
+        whole: true,
+        rows: { fields: [[{ count: 'initiatives', where: { status: 'وفق الخطة' } }, 'وفق الخطة', '#498775'], [{ count: 'initiatives', where: { status: 'متأخرة' } }, 'متأخرة', '#bf9650'], [{ count: 'initiatives', where: { status: 'متعثر' } }, 'متعثر', '#b87070']] },
+        byShape: {
+          statusBadges: { rows: { list: 'initiatives', status: 'status', statuses: [['وفق الخطة', 'وفق الخطة', '#498775'], ['متأخرة', 'متأخرة', '#bf9650'], ['متعثر', 'متعثر', '#b87070']] } }
+        }
+      }
+    },
+    ST06: {
+      shapes: ['deviation', 'lollipop'],
+      data: { whole: true, unit: '%', rows: { list: 'initiatives', value: 'actualProgress', target: 'plannedProgress', note: 'نسبة الإنجاز الفعلي' } }
+    },
+    ST07: {
+      shapes: ['butterfly', 'deviation', 'lollipop'],
+      data: {
+        whole: true,
+        unit: 'ريال',
+        rows: { list: 'initiatives', value: 'budget', second: 'expenditure', valueLabel: 'الموازنة / ريال', secondLabel: 'المصروفات / ريال', sameScale: true },
+        byShape: {
+          deviation: { rows: { list: 'initiatives', value: 'expenditure', target: 'budget' } },
+          lollipop: { unit: '%', rows: { list: 'initiatives', value: { ratio: ['expenditure', 'budget'] }, note: 'نسبة المصروفات من الموازنة' } }
+        }
+      }
+    },
     // ===== نهاية SH-ST =====
 
     // ===== SH-WH: المستودعات =====
