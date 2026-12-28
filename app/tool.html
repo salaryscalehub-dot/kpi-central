@@ -5,7 +5,7 @@
 <!-- مولَّد آلياً بواسطة tools/port/build.mjs من legacy/dashboard — لا تعدّله يدوياً. -->
 <meta name="robots" content="noindex, nofollow">
 <script src="config.js"></script>
-<script src="legacy/server.js?v=1f444204b7"></script>
+<script src="legacy/server.js?v=44dc70c2c1"></script>
 <script src="api.js?v=3a7826bbf2"></script>
 <script src="support.js?v=5d093a8e5e" defer></script>
   <base target="_top">
@@ -6173,6 +6173,68 @@ function shapeLinks_() {
     // ===== نهاية SH-RK =====
 
     // ===== SH-SS: الموارد والخدمات المشتركة =====
+    // SS07 أسماء وتواريخ انتهاء بلا قيم، فيبقى جدولاً.
+    // SS02 وSS03 وSS08 بلا أشكال جديدة حتى قرار المدير: سطر «القياس السابق» يظهر مع الشكل الجديد بقيمة واحدة من قيمها أو بوحدة مختلطة.
+    SS01: {
+      shapes: ['butterfly', 'lollipop', 'peopleRow', 'changeArrow'],
+      data: {
+        value: { sum: ['units', 'headcount'] },
+        unit: 'موظف',
+        rows: { list: 'units', value: 'headcount', second: 'grossPayroll', valueLabel: 'الموظفون', secondLabel: 'الرواتب / ريال', note: 'عدد الموظفين في كل وحدة' },
+        // السهم وصف الأشخاص للإجمالي، فبلا بنود.
+        byShape: { peopleRow: { rows: null }, changeArrow: { rows: null } }
+      }
+    },
+    SS04: { shapes: ['liquid', 'flag', 'waffle'], data: { value: { ratio: ['digitizedProcedures', 'eligibleProcedures'] } } },
+    SS05: { shapes: ['bullet', 'changeArrow'], data: { value: 'overtimeAmount' } },
+    SS06: { shapes: ['bullet', 'changeArrow'], data: { value: 'cost' } },
+    // السهم لعدد المخالفات (count): الشهر المسجل بلا مخالفات صفر كما تعرضه الأداة.
+    SS09: {
+      shapes: ['lollipop', 'stack100', 'changeArrow'],
+      data: {
+        value: { count: 'violations' },
+        unit: 'مخالفة',
+        byShape: {
+          lollipop: { unit: 'ريال', rows: { list: 'violations', value: 'amount', note: 'قيمة الغرامات بالريال' } },
+          stack100: { unit: 'ريال', rows: { list: 'violations', value: 'amount' } }
+        }
+      }
+    },
+    // إحصائية بلا مستهدف: الموازنة مخطط، فالانحراف عنها يصلح ولا يصلح شريط الهدف. وإن تجاوزت المشتريات الموازنة لا تُرسم الكبسولة.
+    SS10: {
+      shapes: ['pill', 'deviation', 'changeArrow'],
+      data: {
+        value: 'amount',
+        unit: 'ريال',
+        byShape: {
+          pill: { rows: { fields: [['amount', 'المشتريات / ريال', '#508c99'], [{ diff: ['budget', 'amount'] }, 'المتبقي من الموازنة / ريال', '#b7c5d3']] } },
+          deviation: { rows: { fields: [['amount', 'المشتريات عن الموازنة / ريال', '', 'budget']] } }
+        }
+      }
+    },
+    SS11: {
+      shapes: ['waffle', 'tickRing', 'statusFiles', 'bullet'],
+      data: {
+        value: { ratio: ['compliantOrders', 'eligibleOrders'] },
+        rows: { fields: [['compliantOrders', 'أوامر مستوفية', '#508c99'], [{ diff: ['eligibleOrders', 'compliantOrders'] }, 'غير مستوفية', '#bf9650']] }
+      }
+    },
+    // بلا أشكال الأجزاء: نسبها من مجموع الأصناف الخمسة، لا من المشتريات كلها.
+    SS12: { shapes: ['lollipop'], data: { rows: { list: 'items', value: 'value', note: 'القيم بالريال' } } },
+    SS13: {
+      shapes: ['pill', 'tickRing', 'bullet'],
+      data: {
+        value: { ratio: ['paidAgainstDue', 'dueTotal'] },
+        rows: { fields: [['paidAgainstDue', 'المسدد / ريال', '#508c99'], [{ diff: ['dueTotal', 'paidAgainstDue'] }, 'غير المسدد / ريال', '#bf9650']] }
+      }
+    },
+    SS14: {
+      shapes: ['statusFiles', 'tickRing', 'bullet'],
+      data: {
+        value: { ratio: ['successful', 'scheduled'] },
+        rows: { fields: [['successful', 'ناجحة', '#508c99'], [{ diff: ['scheduled', 'successful'] }, 'غير ناجحة', '#bf9650']] }
+      }
+    },
     // ===== نهاية SH-SS =====
 
     // ===== SH-BN: المستفيدون والتطوع =====
