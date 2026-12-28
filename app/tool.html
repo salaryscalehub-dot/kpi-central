@@ -5,7 +5,7 @@
 <!-- مولَّد آلياً بواسطة tools/port/build.mjs من legacy/dashboard — لا تعدّله يدوياً. -->
 <meta name="robots" content="noindex, nofollow">
 <script src="config.js"></script>
-<script src="legacy/server.js?v=aa6888bdb9"></script>
+<script src="legacy/server.js?v=5193a1dc47"></script>
 <script src="api.js?v=3a7826bbf2"></script>
 <script src="support.js?v=5d093a8e5e" defer></script>
   <base target="_top">
@@ -5703,6 +5703,74 @@ function shapeLinks_() {
     // ===== نهاية SH-PU =====
 
     // ===== SH-FI: الشؤون المالية / الاستدامة المالية =====
+    // FI01–FI04 وFI24 بلا أشكال جديدة حتى قرار عبدالرحمن: بنيتها تختلف بين القطاعين بالرمز نفسه، أو تُحسب من سجل أكثر من مؤشر.
+    // FI05 تاريخ، فيبقى كما هو.
+    FI06: {
+      shapes: ['pill', 'tickRing', 'bullet'],
+      data: {
+        value: { ratio: ['completed', 'required'] },
+        rows: { fields: [['completed', 'حسابات مكتملة التسوية', '#508c99'], [{ diff: ['required', 'completed'] }, 'حسابات لم تكتمل', '#bf9650']] }
+      }
+    },
+    // الرصيد قد يكون سالباً: المصاصة تذكر عدد السالب، والشريط المكدّس يكتب رسالة بدل الرسم، والسهم للإجمالي كله.
+    FI07: {
+      shapes: ['lollipop', 'stack100', 'changeArrow'],
+      data: {
+        value: { sum: ['accounts', 'balance'] },
+        rows: { list: 'accounts', value: 'balance', note: 'الأرصدة بالريال' },
+        // السهم بلا بنود، فلا تحل رسالة «كل القيم صفر» محل رسالة غياب الشهر السابق.
+        byShape: { changeArrow: { rows: null } }
+      }
+    },
+    FI08: {
+      shapes: ['pill', 'flag', 'tickRing', 'bullet'],
+      data: {
+        value: { ratio: ['collected', 'due'] },
+        unit: '%',
+        rows: { fields: [['collected', 'محصل / ريال', '#508c99'], [{ diff: ['due', 'collected'] }, 'متبقي / ريال', '#bf9650']] }
+      }
+    },
+    // درجات لون واحد من الفاتح إلى الداكن: كلما طال التأخير زاد اللون.
+    FI09: {
+      shapes: ['stack100', 'halfDonut', 'changeArrow'],
+      data: {
+        value: { add: ['notDue', 'days1to30', 'days31to60', 'days61to90', 'over90'] },
+        rows: { fields: [['notDue', 'غير مستحق', '#c3d5dc'], ['days1to30', '1–30 يوماً', '#8fb3bd'], ['days31to60', '31–60 يوماً', '#5b919e'], ['days61to90', '61–90 يوماً', '#3a6c7e'], ['over90', 'أكثر من 90 يوماً', '#243f58']] },
+        byShape: { changeArrow: { rows: null } }
+      }
+    },
+    FI10: { shapes: ['bullet', 'changeArrow'], data: { value: { div: ['totalDays', 'requests'] } } },
+    // القيمة هي الرصيد المتبقي = قيم القروض − المسدد منها، كما في الأداة.
+    FI11: {
+      shapes: ['stack100', 'lollipop', 'pill', 'changeArrow'],
+      data: {
+        value: { diff: [{ sum: ['loans', 'loanAmount'] }, { sum: ['loans', 'paid'] }] },
+        byShape: {
+          stack100: { rows: { list: 'loans', parts: [['paid', 'المسدد / ريال', '#508c99'], [{ diff: ['loanAmount', 'paid'] }, 'المتبقي / ريال', '#c98a1f']] } },
+          lollipop: { rows: { list: 'loans', value: { diff: ['loanAmount', 'paid'] }, note: 'الرصيد المتبقي من كل قرض بالريال' } },
+          pill: { rows: { fields: [[{ sum: ['loans', 'paid'] }, 'المسدد / ريال', '#508c99'], [{ diff: [{ sum: ['loans', 'loanAmount'] }, { sum: ['loans', 'paid'] }] }, 'المتبقي / ريال', '#c98a1f']] } }
+        }
+      }
+    },
+    FI12: {
+      shapes: ['pill', 'bullet'],
+      data: {
+        value: { ratio: ['administrativePayroll', 'totalPayroll'] },
+        rows: { fields: [['administrativePayroll', 'إداريون / ريال', '#508c99'], [{ diff: ['totalPayroll', 'administrativePayroll'] }, 'غيرهم / ريال', '#b7c5d3']] }
+      }
+    },
+    // للجمعيات وحدها: FI21 وFI22 وFI23.
+    FI21: { shapes: ['flag', 'bullet', 'changeArrow'], data: { value: 'months' } },
+    // المحقق قد يتجاوز المطلوب، فلا كبسولة ولا مربعات مئة.
+    FI22: { shapes: ['liquid', 'thermo', 'bullet'], data: { value: { ratio: ['achieved', 'required'] } } },
+    FI23: {
+      shapes: ['lollipop', 'stack100', 'changeArrow'],
+      data: {
+        value: { sum: ['items', 'value'] },
+        rows: { list: 'items', value: 'value', note: 'قيمة كل صنف بالريال' },
+        byShape: { changeArrow: { rows: null } }
+      }
+    },
     // ===== نهاية SH-FI =====
 
     // ===== SH-IT: تقنية المعلومات =====
@@ -6175,6 +6243,8 @@ window.DashboardShapeLibrary = (function () {
   const legendHeight = (t, list) => list.reduce((a, r) => a + (widthOf(t.host, r.label) > t.w - 88 ? 32 : 20), 0);
   // أجزاء موجبة بألوان ثابتة؛ وما زاد على الحد يُجمع في «أخرى».
   function parts(m, max) {
+    // جزء سالب: لا نسبة صحيحة من الإجمالي، فلا يُرسم الشكل ويُكتب السبب.
+    if (m.rows.some(r => r.value < 0)) return [];
     let rows = m.rows.filter(r => r.value > 0);
     if (rows.length > max) {
       const sorted = rows.slice().sort((a, b) => b.value - a.value);
@@ -6385,7 +6455,8 @@ window.DashboardShapeLibrary = (function () {
       if (!rows.length) return false;
       const max = t.pct && rows[0].value <= 100 ? 100 : rows[0].value || 1;
       const note = (t.m.data.rows || {}).note;
-      paged(t, rows, 46, (note ? 24 : 0) + (t.m.skipped ? 24 : 0), (box, r) => {
+      const below = t.m.rows.filter(r => r.value < 0).length;
+      paged(t, rows, 46, (note ? 24 : 0) + (t.m.skipped ? 24 : 0) + (below ? 24 : 0), (box, r) => {
         const e = t.el('div', 'sl-row', undefined, box);
         line(t, e, r.label, t.show(r.value));
         const track = t.el('div', 'sl-track', undefined, e), fill = t.el('i', '', undefined, track), dot = t.el('i', '', undefined, track), at = r.value / max * 100;
@@ -6395,6 +6466,7 @@ window.DashboardShapeLibrary = (function () {
       });
       if (note) t.el('div', 'sl-note', note);
       lacking(t, t.m.skipped);
+      if (below) t.el('div', 'sl-note', 'قيم سالبة لم تُعرض: ' + below);
       return true;
     },
 
@@ -6480,7 +6552,7 @@ window.DashboardShapeLibrary = (function () {
         const color = i => spec.parts[i][2] || COLORS[i % COLORS.length];
         const rows = t.m.rows.filter(r => r.parts.every(p => has(p.value) && p.value >= 0));
         if (!rows.length) return false;
-        paged(t, rows, 38, t.m.rows.length > rows.length ? 48 : 26, (box, r) => {
+        paged(t, rows, 38, t.m.rows.length + t.m.skipped > rows.length ? 48 : 26, (box, r) => {
           const e = t.el('div', 'sl-row', undefined, box), list = r.parts.map((p, i) => Object.assign({}, p, { color: color(i) }));
           line(t, e, r.label, t.fmt(list.reduce((a, p) => a + p.value, 0)));
           bar(e, list, 13);
@@ -6488,20 +6560,21 @@ window.DashboardShapeLibrary = (function () {
         const key = t.el('div', 'sl-line');
         key.style.cssText = 'flex-wrap:wrap;justify-content:center;gap:4px 10px';
         spec.parts.forEach((p, i) => { const x = t.el('span', 'sl-line', undefined, key), d = t.el('span', 'sl-dot', undefined, x); d.style.background = color(i); t.el('span', 'sl-note', p[1], x); });
-        lacking(t, t.m.rows.length - rows.length);
+        lacking(t, t.m.rows.length + t.m.skipped - rows.length);
         return true;
       }
       const list = parts(t.m, 6);
       if (!list.length) return false;
       bar(t.host, list, 30);
       t.legend(list, true);
+      lacking(t, t.m.skipped);
       return true;
     },
 
     halfDonut(t) {
       const list = parts(t.m, 5);
       if (!list.length) return false;
-      const total = list.reduce((a, r) => a + r.value, 0), w = Math.max(110, Math.min(t.w, (t.h - legendHeight(t, list) - 24) * 2, 300)), th = w * .15, R = w / 2 - th / 2 - 2, y = w / 2, s = t.svg(w, w / 2 + 8);
+      const total = list.reduce((a, r) => a + r.value, 0), w = Math.max(110, Math.min(t.w, (t.h - legendHeight(t, list) - 24 - (t.m.skipped ? 24 : 0)) * 2, 300)), th = w * .15, R = w / 2 - th / 2 - 2, y = w / 2, s = t.svg(w, w / 2 + 8);
       let a = 0;
       list.forEach(r => {
         const b = a - r.value / total * 180, gap = list.length > 1 ? 1 : 0;
@@ -6511,6 +6584,7 @@ window.DashboardShapeLibrary = (function () {
       t.add(s, 'text', { x: w / 2, y: y - 14, 'text-anchor': 'middle', style: 'font-size:' + Math.round(w / 9) + 'px;font-weight:800;fill:' + INK }, t.fmt(total));
       t.add(s, 'text', { x: w / 2, y: y + 3, 'text-anchor': 'middle' }, 'الإجمالي');
       t.legend(list, true);
+      lacking(t, t.m.skipped);
       return true;
     },
 
@@ -6528,7 +6602,7 @@ window.DashboardShapeLibrary = (function () {
     rose(t) {
       const list = parts(t.m, t.h < 300 ? (t.w < 200 ? 4 : t.w < 260 ? 5 : 6) : 8); // الباقي في «أخرى»
       if (list.length < 3) return false;
-      const size = Math.max(70, Math.min(t.w, t.h - (t.w < 260 ? legendHeight(t, list) : Math.ceil(list.length / 2) * 20) - 14, 240)), r = size / 2, max = Math.max.apply(null, list.map(x => x.value)), step = 360 / list.length, s = t.svg(size, size);
+      const size = Math.max(70, Math.min(t.w, t.h - (t.w < 260 ? legendHeight(t, list) : Math.ceil(list.length / 2) * 20) - 14 - (t.m.skipped ? 24 : 0), 240)), r = size / 2, max = Math.max.apply(null, list.map(x => x.value)), step = 360 / list.length, s = t.svg(size, size);
       list.forEach((x, i) => {
         // المساحة تتناسب مع القيمة، لذلك نصف القطر هو الجذر.
         const R = (r - 2) * Math.sqrt(x.value / max), a = -90 - i * step, b = a - step, p = polar(r, r, R, a), q = polar(r, r, R, b);
@@ -6537,6 +6611,7 @@ window.DashboardShapeLibrary = (function () {
       const key = t.legend(list, true);
       if (t.w >= 260) key.style.gridTemplateColumns = 'repeat(2,minmax(0,1fr))';
       key.style.columnGap = '10px';
+      lacking(t, t.m.skipped);
       return true;
     },
 
@@ -6738,6 +6813,7 @@ window.DashboardShapeLibrary = (function () {
         host.replaceChildren();
         // القيمة مسجلة والشكل لا يُرسم: يُكتب السبب، لا «لم تُدخل بيانات».
         const why = m.rows.length && m.rows.every(r => r.value === 0) ? 'كل القيم المسجلة صفر'
+          : ['pill', 'stack100', 'halfDonut', 'rose', 'lollipop'].includes(shape) && m.rows.some(r => r.value < 0) ? 'لا يُرسم هذا الشكل مع القيم السالبة'
           : !has(m.value) ? ''
           : ['bullet', 'flag', 'thermo'].includes(shape) && !has(m.target) ? 'هذا الشكل يحتاج مستهدفاً، ولم يُحدد بعد'
           : shape === 'changeArrow' && !has(m.previous) ? 'لا توجد قيمة مسجلة للشهر السابق'

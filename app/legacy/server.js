@@ -16906,6 +16906,74 @@ function shapeLinks_() {
     // ===== نهاية SH-PU =====
 
     // ===== SH-FI: الشؤون المالية / الاستدامة المالية =====
+    // FI01–FI04 وFI24 بلا أشكال جديدة حتى قرار عبدالرحمن: بنيتها تختلف بين القطاعين بالرمز نفسه، أو تُحسب من سجل أكثر من مؤشر.
+    // FI05 تاريخ، فيبقى كما هو.
+    FI06: {
+      shapes: ['pill', 'tickRing', 'bullet'],
+      data: {
+        value: { ratio: ['completed', 'required'] },
+        rows: { fields: [['completed', 'حسابات مكتملة التسوية', '#508c99'], [{ diff: ['required', 'completed'] }, 'حسابات لم تكتمل', '#bf9650']] }
+      }
+    },
+    // الرصيد قد يكون سالباً: المصاصة تذكر عدد السالب، والشريط المكدّس يكتب رسالة بدل الرسم، والسهم للإجمالي كله.
+    FI07: {
+      shapes: ['lollipop', 'stack100', 'changeArrow'],
+      data: {
+        value: { sum: ['accounts', 'balance'] },
+        rows: { list: 'accounts', value: 'balance', note: 'الأرصدة بالريال' },
+        // السهم بلا بنود، فلا تحل رسالة «كل القيم صفر» محل رسالة غياب الشهر السابق.
+        byShape: { changeArrow: { rows: null } }
+      }
+    },
+    FI08: {
+      shapes: ['pill', 'flag', 'tickRing', 'bullet'],
+      data: {
+        value: { ratio: ['collected', 'due'] },
+        unit: '%',
+        rows: { fields: [['collected', 'محصل / ريال', '#508c99'], [{ diff: ['due', 'collected'] }, 'متبقي / ريال', '#bf9650']] }
+      }
+    },
+    // درجات لون واحد من الفاتح إلى الداكن: كلما طال التأخير زاد اللون.
+    FI09: {
+      shapes: ['stack100', 'halfDonut', 'changeArrow'],
+      data: {
+        value: { add: ['notDue', 'days1to30', 'days31to60', 'days61to90', 'over90'] },
+        rows: { fields: [['notDue', 'غير مستحق', '#c3d5dc'], ['days1to30', '1–30 يوماً', '#8fb3bd'], ['days31to60', '31–60 يوماً', '#5b919e'], ['days61to90', '61–90 يوماً', '#3a6c7e'], ['over90', 'أكثر من 90 يوماً', '#243f58']] },
+        byShape: { changeArrow: { rows: null } }
+      }
+    },
+    FI10: { shapes: ['bullet', 'changeArrow'], data: { value: { div: ['totalDays', 'requests'] } } },
+    // القيمة هي الرصيد المتبقي = قيم القروض − المسدد منها، كما في الأداة.
+    FI11: {
+      shapes: ['stack100', 'lollipop', 'pill', 'changeArrow'],
+      data: {
+        value: { diff: [{ sum: ['loans', 'loanAmount'] }, { sum: ['loans', 'paid'] }] },
+        byShape: {
+          stack100: { rows: { list: 'loans', parts: [['paid', 'المسدد / ريال', '#508c99'], [{ diff: ['loanAmount', 'paid'] }, 'المتبقي / ريال', '#c98a1f']] } },
+          lollipop: { rows: { list: 'loans', value: { diff: ['loanAmount', 'paid'] }, note: 'الرصيد المتبقي من كل قرض بالريال' } },
+          pill: { rows: { fields: [[{ sum: ['loans', 'paid'] }, 'المسدد / ريال', '#508c99'], [{ diff: [{ sum: ['loans', 'loanAmount'] }, { sum: ['loans', 'paid'] }] }, 'المتبقي / ريال', '#c98a1f']] } }
+        }
+      }
+    },
+    FI12: {
+      shapes: ['pill', 'bullet'],
+      data: {
+        value: { ratio: ['administrativePayroll', 'totalPayroll'] },
+        rows: { fields: [['administrativePayroll', 'إداريون / ريال', '#508c99'], [{ diff: ['totalPayroll', 'administrativePayroll'] }, 'غيرهم / ريال', '#b7c5d3']] }
+      }
+    },
+    // للجمعيات وحدها: FI21 وFI22 وFI23.
+    FI21: { shapes: ['flag', 'bullet', 'changeArrow'], data: { value: 'months' } },
+    // المحقق قد يتجاوز المطلوب، فلا كبسولة ولا مربعات مئة.
+    FI22: { shapes: ['liquid', 'thermo', 'bullet'], data: { value: { ratio: ['achieved', 'required'] } } },
+    FI23: {
+      shapes: ['lollipop', 'stack100', 'changeArrow'],
+      data: {
+        value: { sum: ['items', 'value'] },
+        rows: { list: 'items', value: 'value', note: 'قيمة كل صنف بالريال' },
+        byShape: { changeArrow: { rows: null } }
+      }
+    },
     // ===== نهاية SH-FI =====
 
     // ===== SH-IT: تقنية المعلومات =====
