@@ -17267,6 +17267,70 @@ function shapeLinks_() {
     // ===== نهاية SH-WH =====
 
     // ===== SH-RK: المخاطر / الحوكمة والامتثال =====
+    // العدّ (count) لا by: السجل الفارغ المسجل صفر كما تعرضه الأداة، لا «لم تُدخل بيانات».
+    RK01: {
+      shapes: ['riskPyramid', 'statusFiles', 'statusBadges', 'pill', 'changeArrow'],
+      data: {
+        value: { count: 'risks' },
+        rows: {
+          fields: [
+            [{ count: 'risks', where: { severity: 'critical' } }, 'حرجة', '#c94b4b'],
+            [{ count: 'risks', where: { severity: 'high' } }, 'مرتفعة', '#e47a33'],
+            [{ count: 'risks', where: { severity: 'medium' } }, 'متوسطة', '#d5a524'],
+            [{ count: 'risks', where: { severity: 'low' } }, 'منخفضة', '#16a34a']
+          ]
+        },
+        byShape: {
+          statusBadges: { rows: { list: 'risks', status: 'status', statuses: [['open', 'مفتوحة', '#bf9650'], ['closed', 'مغلقة', '#788ca3']] } },
+          pill: { rows: { fields: [[{ count: 'risks', where: { status: 'open' } }, 'مفتوحة', '#bf9650'], [{ diff: [{ count: 'risks' }, { count: 'risks', where: { status: 'open' } }] }, 'مغلقة', '#b7c5d3']] } },
+          // السهم بلا بنود، فلا تحل رسالة «كل القيم صفر» محل رسالة غياب الشهر السابق.
+          changeArrow: { rows: null }
+        }
+      }
+    },
+    RK02: { shapes: ['lollipop', 'stack100'], data: { rows: { list: 'violations', value: 'fineAmount', note: 'مبالغ الغرامات بالريال' } } },
+    // نسبة المعالجة = (مجموع الملاحظات − مجموع قيد المعالجة) ÷ مجموع الملاحظات، لكل الإدارات معاً.
+    RK03: {
+      shapes: ['tickRing', 'bullet', 'pill', 'lollipop', 'changeArrow'],
+      data: {
+        value: { ratio: [{ diff: [{ sum: ['departments', 'total'] }, { sum: ['departments', 'inProgress'] }] }, { sum: ['departments', 'total'] }] },
+        unit: '%',
+        byShape: {
+          pill: { rows: { fields: [[{ diff: [{ sum: ['departments', 'total'] }, { sum: ['departments', 'inProgress'] }] }, 'مكتملة', '#2f855a'], [{ sum: ['departments', 'inProgress'] }, 'قيد المعالجة', '#e0a51b']] } },
+          lollipop: { unit: '', rows: { list: 'departments', value: 'inProgress', note: 'عدد الملاحظات قيد المعالجة' } }
+        }
+      }
+    },
+    RK05: {
+      shapes: ['stack100', 'halfDonut', 'statusFiles', 'lollipop', 'changeArrow'],
+      data: {
+        value: { add: [{ sum: ['departments', 'critical'] }, { sum: ['departments', 'medium'] }, { sum: ['departments', 'normal'] }] },
+        rows: { fields: [[{ sum: ['departments', 'critical'] }, 'حرجة', '#d94a4a'], [{ sum: ['departments', 'medium'] }, 'متوسطة', '#e1aa13'], [{ sum: ['departments', 'normal'] }, 'عادية', '#a7d7f3']] },
+        byShape: {
+          stack100: { rows: { list: 'departments', parts: [['critical', 'حرجة', '#d94a4a'], ['medium', 'متوسطة', '#e1aa13'], ['normal', 'عادية', '#a7d7f3']] } },
+          lollipop: { rows: { list: 'departments', value: { add: ['critical', 'medium', 'normal'] }, note: 'إجمالي الملاحظات في كل إدارة' } },
+          changeArrow: { rows: null }
+        }
+      }
+    },
+    // نسبة الإغلاق الإجمالية للمصادر الثلاثة. الشريط المكدّس بالأعداد، فالمصدر بلا ملاحظات يظهر صفراً.
+    RK21: {
+      shapes: ['stack100', 'pill', 'tickRing', 'bullet', 'changeArrow'],
+      data: {
+        value: { ratio: [{ diff: [{ sum: ['sources', 'total'] }, { sum: ['sources', 'open'] }] }, { sum: ['sources', 'total'] }] },
+        unit: '%',
+        byShape: {
+          stack100: { unit: '', rows: { list: 'sources', parts: [[{ diff: ['total', 'open'] }, 'مغلقة', '#2f855a'], ['open', 'مفتوحة', '#e0a51b']] } },
+          pill: { rows: { fields: [[{ diff: [{ sum: ['sources', 'total'] }, { sum: ['sources', 'open'] }] }, 'مغلقة', '#2f855a'], [{ sum: ['sources', 'open'] }, 'مفتوحة', '#e0a51b']] } }
+        }
+      }
+    },
+    RK22: { shapes: ['waffle', 'pill', 'bullet', 'changeArrow'], data: { value: { ratio: ['met', 'total'] }, byShape: { pill: { rows: { fields: [['met', 'مستوفاة', '#508c99'], [{ diff: ['total', 'met'] }, 'غير مستوفاة', '#bf9650']] } } } } },
+    RK23: { shapes: ['waffle', 'pill', 'bullet', 'changeArrow'], data: { value: { ratio: ['met', 'total'] }, byShape: { pill: { rows: { fields: [['met', 'مستوفاة', '#508c99'], [{ diff: ['total', 'met'] }, 'غير مستوفاة', '#bf9650']] } } } } },
+    RK24: { shapes: ['waffle', 'pill', 'bullet', 'changeArrow'], data: { value: { ratio: ['met', 'total'] }, byShape: { pill: { rows: { fields: [['met', 'مستوفاة', '#508c99'], [{ diff: ['total', 'met'] }, 'غير مستوفاة', '#bf9650']] } } } } },
+    RK26: { shapes: ['liquid', 'flag', 'pill', 'changeArrow'], data: { value: { ratio: ['uploaded', 'required'] }, byShape: { pill: { rows: { fields: [['uploaded', 'مرفوعة', '#508c99'], [{ diff: ['required', 'uploaded'] }, 'غير مرفوعة', '#bf9650']] } } } } },
+    RK27: { shapes: ['peopleRow', 'flag', 'bullet', 'changeArrow'], data: { value: 'members' } },
+    RK29: { shapes: ['pill', 'bullet', 'changeArrow'], data: { value: { ratio: ['updated', 'mandatory'] }, byShape: { pill: { rows: { fields: [['updated', 'محدّثة', '#508c99'], [{ diff: ['mandatory', 'updated'] }, 'غير محدّثة', '#bf9650']] } } } } },
     // ===== نهاية SH-RK =====
 
     // ===== SH-SS: الموارد والخدمات المشتركة =====
