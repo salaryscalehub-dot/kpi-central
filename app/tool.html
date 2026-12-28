@@ -5,7 +5,7 @@
 <!-- مولَّد آلياً بواسطة tools/port/build.mjs من legacy/dashboard — لا تعدّله يدوياً. -->
 <meta name="robots" content="noindex, nofollow">
 <script src="config.js"></script>
-<script src="legacy/server.js?v=aa2dea4f24"></script>
+<script src="legacy/server.js?v=8a246c80f0"></script>
 <script src="api.js?v=3a7826bbf2"></script>
 <script src="support.js?v=5d093a8e5e" defer></script>
   <base target="_top">
@@ -5764,6 +5764,59 @@ function shapeLinks_() {
     // ===== نهاية SH-BD =====
 
     // ===== SH-LG: الشؤون القانونية =====
+    // «مغلقة» هي كل قضية ليست قائمة، كما تعرضها الأداة في الجدول.
+    LG01: {
+      shapes: ['statusBadges', 'pill', 'halfDonut', 'lollipop'],
+      data: {
+        rows: { list: 'companyCases', value: 'claimAmount', note: 'مبالغ المطالبات بالريال' },
+        byShape: {
+          statusBadges: { rows: { list: 'companyCases', status: 'status', statuses: [['open', 'قائمة', '#508c99'], ['closed', 'مغلقة', '#788ca3'], ['', 'مغلقة', '#788ca3']] } },
+          pill: { rows: { fields: [[{ count: 'companyCases', where: { status: 'open' } }, 'قائمة', '#508c99'], [{ diff: [{ count: 'companyCases' }, { count: 'companyCases', where: { status: 'open' } }] }, 'مغلقة', '#b7c5d3']] } },
+          halfDonut: {
+            rows: {
+              fields: [
+                [{ count: 'companyCases', where: { status: 'open' } }, 'قائمة', '#508c99'],
+                [{ count: 'companyCases', where: { status: 'closed', outcome: 'لصالح الشركة' } }, 'مغلقة لصالح الشركة', '#5b6bc4'],
+                [{ count: 'companyCases', where: { status: 'closed', outcome: 'ضد الشركة' } }, 'مغلقة ضد الشركة', '#a65aa8'],
+                [{ count: 'companyCases', where: { status: 'closed', outcome: 'تسوية' } }, 'مغلقة بتسوية', '#8a7a1a'],
+                [{ diff: [{ count: 'companyCases' }, { add: [{ count: 'companyCases', where: { status: 'open' } }, { count: 'companyCases', where: { status: 'closed', outcome: 'لصالح الشركة' } }, { count: 'companyCases', where: { status: 'closed', outcome: 'ضد الشركة' } }, { count: 'companyCases', where: { status: 'closed', outcome: 'تسوية' } }] }] }, 'مغلقة بلا نتيجة مسجلة', '#c3cfda']
+              ]
+            }
+          }
+        }
+      }
+    },
+    LG02: {
+      shapes: ['statusBadges', 'pill', 'halfDonut', 'lollipop'],
+      data: {
+        rows: { list: 'againstCases', value: 'claimAmount', note: 'مبالغ المطالبات بالريال' },
+        byShape: {
+          statusBadges: { rows: { list: 'againstCases', status: 'status', statuses: [['open', 'قائمة', '#508c99'], ['closed', 'مغلقة', '#788ca3'], ['', 'مغلقة', '#788ca3']] } },
+          pill: { rows: { fields: [[{ count: 'againstCases', where: { status: 'open' } }, 'قائمة', '#508c99'], [{ diff: [{ count: 'againstCases' }, { count: 'againstCases', where: { status: 'open' } }] }, 'مغلقة', '#b7c5d3']] } },
+          halfDonut: {
+            rows: {
+              fields: [
+                [{ count: 'againstCases', where: { status: 'open' } }, 'قائمة', '#508c99'],
+                [{ count: 'againstCases', where: { status: 'closed', outcome: 'لصالح الشركة' } }, 'مغلقة لصالح الشركة', '#5b6bc4'],
+                [{ count: 'againstCases', where: { status: 'closed', outcome: 'ضد الشركة' } }, 'مغلقة ضد الشركة', '#a65aa8'],
+                [{ count: 'againstCases', where: { status: 'closed', outcome: 'تسوية' } }, 'مغلقة بتسوية', '#8a7a1a'],
+                [{ diff: [{ count: 'againstCases' }, { add: [{ count: 'againstCases', where: { status: 'open' } }, { count: 'againstCases', where: { status: 'closed', outcome: 'لصالح الشركة' } }, { count: 'againstCases', where: { status: 'closed', outcome: 'ضد الشركة' } }, { count: 'againstCases', where: { status: 'closed', outcome: 'تسوية' } }] }] }, 'مغلقة بلا نتيجة مسجلة', '#c3cfda']
+              ]
+            }
+          }
+        }
+      }
+    },
+    LG06: { shapes: ['bullet', 'changeArrow'], data: { value: { div: ['totalReviewDays', 'reviewCount'] }, unit: 'يوم عمل' } },
+    LG07: {
+      shapes: ['statusFiles', 'pill', 'tickRing', 'bullet'],
+      data: {
+        value: { ratio: ['completed', 'received'] },
+        rows: { fields: [['received', 'واردة', '#294b68'], ['completed', 'منجزة', '#508c99'], ['open', 'مفتوحة', '#bf9650']] },
+        byShape: { pill: { rows: { fields: [['completed', 'منجزة', '#508c99'], ['open', 'مفتوحة', '#b7c5d3']] } } }
+      }
+    },
+    LG09: { shapes: ['lollipop', 'stack100'], data: { rows: { list: 'violations', value: 'fineAmount', note: 'قيمة الغرامات بالريال' } } },
     // ===== نهاية SH-LG =====
 
     // ===== SH-ST: الاستراتيجية =====
@@ -5922,13 +5975,16 @@ window.DashboardShapeLibrary = (function () {
     const flows = !data.flows || !record ? [] : data.flows.fields
       ? data.flows.fields.map(f => ({ from: f[1], to: f[2], value: read(f[0], record, item) }))
       : (Array.isArray(record[data.flows.list]) ? record[data.flows.list] : []).map(r => ({ from: String(r[data.flows.from] || '—'), to: String(r[data.flows.to] || '—'), value: num(r[data.flows.value]) }));
+    const rows = rowsOf(data.rows, record, item, helpers), listed = record && data.rows && data.rows.list && Array.isArray(record[data.rows.list]) ? record[data.rows.list].length : rows.length;
     return {
       item: item, record: record, data: data, history: history,
+      // بنود في السجل بلا قيمة، فلا تُرسم ويُكتب عددها.
+      skipped: data.rows && data.rows.by ? 0 : listed - rows.length,
       value: read(data.value, record, item),
       previous: data.value ? read(data.value, recordOf(data, state, item.indicatorCode, monthBack(state.period, 1)), item) : null,
       target: statistic ? null : (data.target ? read(data.target, record, item) : num(item.target)),
       unit: data.unit !== undefined ? data.unit : String(item.unit || ''),
-      rows: rowsOf(data.rows, record, item, helpers),
+      rows: rows,
       flows: flows.filter(f => f.value !== null && f.value > 0),
       lower: item.performanceDirection === 'lower',
       neutral: statistic || !['higher', 'lower'].includes(item.performanceDirection)
@@ -6215,7 +6271,7 @@ window.DashboardShapeLibrary = (function () {
       if (!rows.length) return false;
       const max = t.pct && rows[0].value <= 100 ? 100 : rows[0].value || 1;
       const note = (t.m.data.rows || {}).note;
-      paged(t, rows, 38, note ? 20 : 0, (box, r) => {
+      paged(t, rows, 38, (note ? 20 : 0) + (t.m.skipped ? 22 : 0), (box, r) => {
         const e = t.el('div', 'sl-row', undefined, box);
         line(t, e, r.label, t.show(r.value));
         const track = t.el('div', 'sl-track', undefined, e), fill = t.el('i', '', undefined, track), dot = t.el('i', '', undefined, track), at = r.value / max * 100;
@@ -6224,6 +6280,7 @@ window.DashboardShapeLibrary = (function () {
         dot.style.cssText = 'width:14px;height:14px;border-radius:50%;inset-inline-start:calc(' + at + '% - ' + (at > 0 ? 2 : 0) + 'px);background:' + MAIN;
       });
       if (note) t.el('div', 'sl-note', note);
+      lacking(t, t.m.skipped);
       return true;
     },
 
