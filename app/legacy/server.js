@@ -16967,6 +16967,59 @@ function shapeLinks_() {
     // ===== نهاية SH-BD =====
 
     // ===== SH-LG: الشؤون القانونية =====
+    // «مغلقة» هي كل قضية ليست قائمة، كما تعرضها الأداة في الجدول.
+    LG01: {
+      shapes: ['statusBadges', 'pill', 'halfDonut', 'lollipop'],
+      data: {
+        rows: { list: 'companyCases', value: 'claimAmount', note: 'مبالغ المطالبات بالريال' },
+        byShape: {
+          statusBadges: { rows: { list: 'companyCases', status: 'status', statuses: [['open', 'قائمة', '#508c99'], ['closed', 'مغلقة', '#788ca3'], ['', 'مغلقة', '#788ca3']] } },
+          pill: { rows: { fields: [[{ count: 'companyCases', where: { status: 'open' } }, 'قائمة', '#508c99'], [{ diff: [{ count: 'companyCases' }, { count: 'companyCases', where: { status: 'open' } }] }, 'مغلقة', '#b7c5d3']] } },
+          halfDonut: {
+            rows: {
+              fields: [
+                [{ count: 'companyCases', where: { status: 'open' } }, 'قائمة', '#508c99'],
+                [{ count: 'companyCases', where: { status: 'closed', outcome: 'لصالح الشركة' } }, 'مغلقة لصالح الشركة', '#5b6bc4'],
+                [{ count: 'companyCases', where: { status: 'closed', outcome: 'ضد الشركة' } }, 'مغلقة ضد الشركة', '#a65aa8'],
+                [{ count: 'companyCases', where: { status: 'closed', outcome: 'تسوية' } }, 'مغلقة بتسوية', '#8a7a1a'],
+                [{ diff: [{ count: 'companyCases' }, { add: [{ count: 'companyCases', where: { status: 'open' } }, { count: 'companyCases', where: { status: 'closed', outcome: 'لصالح الشركة' } }, { count: 'companyCases', where: { status: 'closed', outcome: 'ضد الشركة' } }, { count: 'companyCases', where: { status: 'closed', outcome: 'تسوية' } }] }] }, 'مغلقة بلا نتيجة مسجلة', '#c3cfda']
+              ]
+            }
+          }
+        }
+      }
+    },
+    LG02: {
+      shapes: ['statusBadges', 'pill', 'halfDonut', 'lollipop'],
+      data: {
+        rows: { list: 'againstCases', value: 'claimAmount', note: 'مبالغ المطالبات بالريال' },
+        byShape: {
+          statusBadges: { rows: { list: 'againstCases', status: 'status', statuses: [['open', 'قائمة', '#508c99'], ['closed', 'مغلقة', '#788ca3'], ['', 'مغلقة', '#788ca3']] } },
+          pill: { rows: { fields: [[{ count: 'againstCases', where: { status: 'open' } }, 'قائمة', '#508c99'], [{ diff: [{ count: 'againstCases' }, { count: 'againstCases', where: { status: 'open' } }] }, 'مغلقة', '#b7c5d3']] } },
+          halfDonut: {
+            rows: {
+              fields: [
+                [{ count: 'againstCases', where: { status: 'open' } }, 'قائمة', '#508c99'],
+                [{ count: 'againstCases', where: { status: 'closed', outcome: 'لصالح الشركة' } }, 'مغلقة لصالح الشركة', '#5b6bc4'],
+                [{ count: 'againstCases', where: { status: 'closed', outcome: 'ضد الشركة' } }, 'مغلقة ضد الشركة', '#a65aa8'],
+                [{ count: 'againstCases', where: { status: 'closed', outcome: 'تسوية' } }, 'مغلقة بتسوية', '#8a7a1a'],
+                [{ diff: [{ count: 'againstCases' }, { add: [{ count: 'againstCases', where: { status: 'open' } }, { count: 'againstCases', where: { status: 'closed', outcome: 'لصالح الشركة' } }, { count: 'againstCases', where: { status: 'closed', outcome: 'ضد الشركة' } }, { count: 'againstCases', where: { status: 'closed', outcome: 'تسوية' } }] }] }, 'مغلقة بلا نتيجة مسجلة', '#c3cfda']
+              ]
+            }
+          }
+        }
+      }
+    },
+    LG06: { shapes: ['bullet', 'changeArrow'], data: { value: { div: ['totalReviewDays', 'reviewCount'] }, unit: 'يوم عمل' } },
+    LG07: {
+      shapes: ['statusFiles', 'pill', 'tickRing', 'bullet'],
+      data: {
+        value: { ratio: ['completed', 'received'] },
+        rows: { fields: [['received', 'واردة', '#294b68'], ['completed', 'منجزة', '#508c99'], ['open', 'مفتوحة', '#bf9650']] },
+        byShape: { pill: { rows: { fields: [['completed', 'منجزة', '#508c99'], ['open', 'مفتوحة', '#b7c5d3']] } } }
+      }
+    },
+    LG09: { shapes: ['lollipop', 'stack100'], data: { rows: { list: 'violations', value: 'fineAmount', note: 'قيمة الغرامات بالريال' } } },
     // ===== نهاية SH-LG =====
 
     // ===== SH-ST: الاستراتيجية =====
