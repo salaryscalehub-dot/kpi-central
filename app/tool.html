@@ -5,7 +5,7 @@
 <!-- مولَّد آلياً بواسطة tools/port/build.mjs من legacy/dashboard — لا تعدّله يدوياً. -->
 <meta name="robots" content="noindex, nofollow">
 <script src="config.js"></script>
-<script src="legacy/server.js?v=34c1f5fed5"></script>
+<script src="legacy/server.js?v=76c9ca58d0"></script>
 <script src="api.js?v=3a7826bbf2"></script>
 <script src="support.js?v=5d093a8e5e" defer></script>
   <base target="_top">
@@ -4300,7 +4300,7 @@ overlayColumns: 'أشرطة مقارنة متراكبة عمودية',
 
   function options(item, base) {
     return Array.from(new Set(
-      (base || []).concat(extras(item.indicatorCode))
+      (base || []).concat(extras(item.indicatorCode), DashboardShapeLibrary.linked(item.indicatorCode))
     ));
   }
 
@@ -5258,7 +5258,12 @@ const reserved = legendHeight +
       const code = item.indicatorCode;
       const shape = item.displayShape;
 
-      if (!extras(code).includes(shape)) return;
+      // SH: شكل متاح للمؤشر من ملف الربط؛ يُرسم من المكتبة، وأشكال الأداة الثلاثة برسمها نفسه.
+      const linkedShape = !extras(code).includes(shape) &&
+        DashboardShapeLibrary.linked(code).includes(shape) &&
+        (DashboardShapeLibrary.has(shape) || ['gauge', 'pieFlat', 'pie3dMulti'].includes(shape));
+
+      if (!linkedShape && !extras(code).includes(shape)) return;
 
       const card = Array.from(
         root.querySelectorAll('.hrd-card')
@@ -5271,6 +5276,22 @@ const reserved = legendHeight +
       const body = card.querySelector('.hrd-body');
 
       if (!body) return;
+
+      if (linkedShape) {
+        body.replaceChildren();
+        const model = DashboardShapeLibrary.model(item, state, { categories: categories, entries: entries });
+
+        if (DashboardShapeLibrary.has(shape)) {
+          root._dxOverlayCleanups.push(DashboardShapeLibrary.mount(body, shape, model, c));
+          return;
+        }
+
+        const linkedHost = c.node('div', 'dx-host');
+        body.append(linkedHost);
+        if (shape === 'gauge') gauge(linkedHost, model.value, item);
+        else pie(linkedHost, model.rows, shape === 'pie3dMulti');
+        return;
+      }
 
             let data = month[code] || {};
 
@@ -5509,6 +5530,909 @@ if (code === 'RK01') {
 })();
 </script>
 
+
+  <style>
+  .sl-host { flex: 1 1 0; align-self: stretch; width: 100%; height: 100%; min-width: 0; min-height: 0; display: flex; flex-direction: column; align-items: stretch; justify-content: center; gap: 6px; overflow: hidden; color: #25405a; }
+  .sl-host svg { display: block; margin: 0 auto; max-width: 100%; flex: 0 0 auto; direction: ltr; }
+  .sl-host svg text { font-family: inherit; font-size: 11px; fill: #5b6f84; }
+  .sl-main { text-align: center; font-weight: 800; font-size: 26px; line-height: 1.15; color: #294b68; white-space: nowrap; flex: 0 0 auto; }
+  .sl-main bdi, .sl-num { direction: ltr; unicode-bidi: isolate; white-space: nowrap; }
+  .sl-main small { font-size: 12px; font-weight: 600; color: #68809a; margin-inline-start: 4px; }
+  .sl-note { text-align: center; font-size: 11px; line-height: 1.45; color: #68809a; flex: 0 0 auto; }
+  .sl-legend { display: grid; gap: 3px; font-size: 11px; line-height: 1.4; flex: 0 0 auto; }
+  .sl-legend > div { display: flex; align-items: center; gap: 6px; min-width: 0; }
+  .sl-name { flex: 1 1 auto; min-width: 0; overflow: hidden; overflow-wrap: anywhere; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-height: 1.3; font-size: 11px; }
+  .sl-num { flex: 0 0 auto; font-weight: 700; font-size: 11px; color: #294b68; }
+  .sl-dot { flex: 0 0 9px; width: 9px; height: 9px; border-radius: 3px; }
+  .sl-rows { display: grid; gap: 8px; flex: 0 1 auto; min-height: 0; }
+  .sl-row { display: grid; gap: 3px; min-width: 0; }
+  .sl-line { display: flex; align-items: center; gap: 6px; min-width: 0; }
+  .sl-track { position: relative; height: 12px; border-radius: 6px; background: #e6ecf1; }
+  .sl-track > i { position: absolute; inset-block: 0; inset-inline-start: 0; border-radius: 6px; background: #508c99; }
+  .sl-track > b { position: absolute; inset-block: -4px; width: 3px; border-radius: 2px; background: #25405a; }
+  .sl-badge { flex: 0 0 auto; padding: 2px 9px; border-radius: 10px; font-size: 10.5px; font-weight: 700; color: #25405a; border: 1px solid; }
+  .sl-pager { display: flex; justify-content: center; align-items: center; gap: 8px; font-size: 11px; color: #68809a; flex: 0 0 auto; }
+  .sl-pager button { min-width: 24px; height: 22px; padding: 0 6px; border: 1px solid #cfd9e2; border-radius: 6px; background: #fff; color: #294b68; cursor: pointer; }
+  .sl-pager button:disabled { opacity: .4; cursor: default; }
+</style>
+<script>
+// ملف ربط الأشكال (SH): الأشكال الجديدة المتاحة لكل مؤشر، ومن أين يقرأ الشكل قيمه.
+// نسخة واحدة يقرؤها الخادم (فحص الحفظ) والصفحة (قائمة الأشكال والرسم)؛ tools/port/build.mjs يضعها في الاثنين.
+// لكل مجال جزؤه: لا تعدّل محادثة إلا الجزء الذي يحمل رمزها. الشرح في docs/SHAPES_LIBRARY.md، القسم الرابع.
+// مثال:
+//   HR05: { shapes: ['waffle', 'peopleRow'], data: { value: { ratio: ['saudiHeadcount', 'totalHeadcount'] } } },
+function shapeLinks_() {
+  return {
+    // ===== SH-HR: الموارد البشرية =====
+    HR01: {
+      shapes: ['butterfly', 'lollipop', 'changeArrow'],
+      data: {
+        value: { sum: ['units', 'headcount'] },
+        unit: 'موظف',
+        rows: { list: 'units', value: 'headcount', second: 'grossPayroll', valueLabel: 'الموظفون', secondLabel: 'الرواتب / ريال' }
+      }
+    },
+    HR02: {
+      shapes: ['pill', 'butterfly'],
+      data: {
+        rows: { list: 'units', value: 'hires', second: 'leavers', valueLabel: 'التعيينات', secondLabel: 'المغادرون', sameScale: true },
+        byShape: { pill: { rows: { fields: [[{ sum: ['units', 'hires'] }, 'التعيينات'], [{ sum: ['units', 'leavers'] }, 'المغادرون']] } } }
+      }
+    },
+    HR03: { shapes: ['changeArrow'], data: { value: 'increaseAmount', unit: 'ريال' } },
+    HR04: { shapes: ['bullet'], data: { value: { ratio: ['leavers', { div: [{ add: ['openingHeadcount', 'closingHeadcount'] }, 2] }] } } },
+    HR05: {
+      shapes: ['peopleRow', 'waffle', 'pill', 'bullet'],
+      data: {
+        value: { ratio: ['saudiHeadcount', 'totalHeadcount'] },
+        rows: { fields: [['saudiHeadcount', 'سعوديون'], [{ diff: ['totalHeadcount', 'saudiHeadcount'] }, 'غير سعوديين']] }
+      }
+    },
+    HR06: { shapes: ['stars', 'tickRing', 'bullet'], data: { value: 'satisfactionPercent' } },
+    HR07: { shapes: ['bullet'], data: { value: 'overtimeAmount', unit: 'ريال' } },
+    HR08: { shapes: ['tickRing', 'waffle', 'bullet'], data: { value: { ratio: ['compliantCases', 'requiredCases'] } } },
+    HR09: { shapes: ['spanTree', 'bullet'], data: { value: { div: ['executiveHeadcount', 'supervisoryHeadcount'] }, unit: 'موظف لكل مشرف', decimals: 1 } },
+    HR11: {
+      shapes: ['stack100', 'statusFiles', 'tickRing', 'bullet'],
+      data: {
+        value: { ratio: [{ add: ['onTimeRequests', 'lateRequests'] }, 'receivedRequests'] },
+        rows: { fields: [['onTimeRequests', 'في الموعد', '#508c99'], ['lateRequests', 'متأخر', '#bf9650'], ['pendingRequests', 'معلق', '#b7c5d3']] }
+      }
+    },
+    HR12: { shapes: ['stars', 'tickRing', 'bullet'], data: { value: 'satisfactionPercent' } },
+    HR13: { shapes: ['liquid', 'flag', 'waffle'], data: { value: { ratio: ['digitizedProcedures', 'eligibleProcedures'] } } },
+    HR14: { shapes: ['spanTree', 'bullet'], data: { value: { div: ['totalHeadcount', 'hrServiceHeadcount'] }, unit: 'موظف لكل مختص', decimals: 1 } },
+    // ===== نهاية SH-HR =====
+
+    // ===== SH-AD: الشؤون الإدارية =====
+    // ===== نهاية SH-AD =====
+
+    // ===== SH-PU: المشتريات =====
+    // ===== نهاية SH-PU =====
+
+    // ===== SH-FI: الشؤون المالية / الاستدامة المالية =====
+    // ===== نهاية SH-FI =====
+
+    // ===== SH-IT: تقنية المعلومات =====
+    // ===== نهاية SH-IT =====
+
+    // ===== SH-PM: المشاريع / البرامج والمشاريع =====
+    // ===== نهاية SH-PM =====
+
+    // ===== SH-BD: المبيعات / تنمية الموارد المالية =====
+    // ===== نهاية SH-BD =====
+
+    // ===== SH-LG: الشؤون القانونية =====
+    // ===== نهاية SH-LG =====
+
+    // ===== SH-ST: الاستراتيجية =====
+    // ===== نهاية SH-ST =====
+
+    // ===== SH-WH: المستودعات =====
+    // ===== نهاية SH-WH =====
+
+    // ===== SH-RK: المخاطر / الحوكمة والامتثال =====
+    // ===== نهاية SH-RK =====
+
+    // ===== SH-SS: الموارد والخدمات المشتركة =====
+    // ===== نهاية SH-SS =====
+
+    // ===== SH-BN: المستفيدون والتطوع =====
+    // ===== نهاية SH-BN =====
+  };
+}
+
+function shapeLinked_(code) {
+  const link = shapeLinks_()[code];
+  return link && Array.isArray(link.shapes) ? link.shapes : [];
+}
+
+// مكتبة رسم الأشكال الجديدة (SH). ترسم من «نموذج» موحد (قيمة، مستهدف، تاريخ، بنود)، ولا تحسب مؤشراً ولا تحكم على حالته:
+// الحالة من c.status، والقيم من سجل الشهر كما يصفها ملف الربط ShapeLinks.js.
+window.DashboardShapeLibrary = (function () {
+  const links = typeof shapeLinks_ === 'function' ? shapeLinks_() : {};
+  const names = {
+    bullet: 'شريط الهدف', flag: 'شريط الراية', waffle: 'مربعات المئة', tickRing: 'حلقة الشرطات',
+    liquid: 'الدائرة السائلة', thermo: 'ميزان الحرارة', stars: 'النجوم',
+    sparkline: 'خط الاتجاه المصغّر', trendTarget: 'الخط مع الهدف', changeArrow: 'سهم التغيّر',
+    dotMotion: 'نقاط الحركة', deviation: 'الانحراف عن الخطة',
+    lollipop: 'المصاصة', tubes: 'الأنابيب', arcs3: 'الأقواس الثلاثة', radar: 'الرادار', butterfly: 'الفراشة',
+    stack100: 'الشريط المكدّس', halfDonut: 'نصف الحلقة', pill: 'الكبسولة', rose: 'الوردة',
+    flowFunnel: 'القمع الأفقي', sankey: 'مخطط التدفق',
+    statusBadges: 'شارات الحالة', statusFiles: 'ملفات الحالة', riskMatrix: 'مصفوفة المخاطر',
+    riskPyramid: 'هرم المخاطر', spanTree: 'شجرة الإشراف', peopleRow: 'صف الأشخاص'
+  };
+  // ترتيب مفحوص لعمى الألوان: كل لونين متجاورين يُميَّزان.
+  const COLORS = ['#008ca1', '#c98a1f', '#5b6bc4', '#2f9e6b', '#a65aa8', '#cf5a44', '#3d7fc4', '#8a7a1a'];
+  const TRACK = '#e6ecf1', INK = '#294b68', MAIN = '#508c99';
+  const GOOD = '#498775', BAD = '#b85656';
+  const PERSON = 'M12 2a4.2 4.2 0 1 1 0 8.4A4.2 4.2 0 0 1 12 2Zm0 10c4.4 0 7 2.6 7 6.6V24H5v-5.4C5 14.6 7.6 12 12 12Z';
+
+  const linked = code => links[code] && Array.isArray(links[code].shapes) ? links[code].shapes : [];
+  const num = v => v === '' || v === null || v === undefined || typeof v === 'boolean' || !Number.isFinite(Number(v)) ? null : Number(v);
+
+  // ===== قراءة القيم =====
+  // وصف القيمة: 'حقل' أو {ratio:[أ,ب]} أو {sum:[قائمة,حقل]} أو {sumRatio:[قائمة,أ,ب]} أو {diff:[أ,ب]} أو {count:قائمة, where:{حقل:قيمة}} أو {config:true}
+  // وأيضاً {div:[أ,ب]} بلا ضرب في 100، و{add:[أ,ب,…]}، ورقم ثابت، و{item:'حقل'} من إعداد المؤشر نفسه.
+  function read(spec, record, item) {
+    if (typeof spec === 'number') return spec;
+    if (spec && spec.item) return item ? num(item[spec.item]) : null;
+    if (!spec || !record) return null;
+    if (typeof spec === 'string') return num(record[spec]);
+    const list = key => Array.isArray(record[key]) && record[key].length ? record[key] : null;
+    // قيمة ناقصة واحدة تجعل المجموع غير متاح، كما في بقية الأداة.
+    const total = (rows, key) => {
+      if (!rows) return null;
+      const values = rows.map(row => num(row[key]));
+      return values.includes(null) ? null : values.reduce((a, b) => a + b, 0);
+    };
+    const divide = (a, b) => a === null || b === null || b === 0 ? null : a / b * 100;
+    if (spec.ratio) return divide(read(spec.ratio[0], record, item), read(spec.ratio[1], record, item));
+    if (spec.div) {
+      const a = read(spec.div[0], record, item), b = read(spec.div[1], record, item);
+      return a === null || b === null || b === 0 ? null : a / b;
+    }
+    if (spec.add) {
+      const values = spec.add.map(x => read(x, record, item));
+      return values.includes(null) ? null : values.reduce((a, b) => a + b, 0);
+    }
+    if (spec.sum) return total(list(spec.sum[0]), spec.sum[1]);
+    if (spec.sumRatio) return divide(total(list(spec.sumRatio[0]), spec.sumRatio[1]), total(list(spec.sumRatio[0]), spec.sumRatio[2]));
+    if (spec.diff) {
+      const a = read(spec.diff[0], record, item), b = read(spec.diff[1], record, item);
+      return a === null || b === null ? null : a - b;
+    }
+    if (spec.count) {
+      if (!Array.isArray(record[spec.count])) return null;
+      const where = Object.entries(spec.where || {});
+      return record[spec.count].filter(row => where.every(([k, v]) => String(row[k]) === String(v))).length;
+    }
+    // طريقة الاحتساب المحفوظة في المؤشر، بقاعدة customCalcValue نفسها.
+    if (spec.config) {
+      let config = item.calculationConfig || {};
+      if (typeof config === 'string') { try { config = JSON.parse(config || '{}'); } catch (e) { config = {}; } }
+      if (!config.numerator) return num(record.__calculatedValue);
+      const a = num(record[config.numerator]), b = num(record[config.denominator]), k = Number(config.multiplier || 1);
+      if (a === null) return null;
+      return config.type === 'ratio' ? (b === null || b === 0 ? null : a / b * k) : a * k;
+    }
+    return null;
+  }
+
+  function monthBack(period, i) {
+    const d = new Date(period + '-01T12:00:00Z');
+    d.setUTCMonth(d.getUTCMonth() - i);
+    return d.toISOString().slice(0, 7);
+  }
+
+  function monthName(period) {
+    return new Intl.DateTimeFormat('ar-SA-u-ca-gregory-nu-latn', { month: 'short' }).format(new Date(period + '-15T12:00:00Z'));
+  }
+
+  // سجل المؤشر في شهر: month[code]، أو سجل مؤشر آخر (source)، أو الشهر كله (whole)، أو قائمة المشاريع (roster).
+  function recordOf(data, state, code, period) {
+    const month = (state.months || {})[period] || {};
+    if (data.whole) return month;
+    if (data.roster) return ProjectsRoster.card(state.months, period, code);
+    return month[data.source || code] || null;
+  }
+
+  function rowsOf(spec, record, item, helpers) {
+    if (!spec) return [];
+    if (spec === 'categories') return helpers.categories(item, record || {}).filter(r => r.value !== null);
+    if (spec === 'entries') return helpers.entries(item, record || {}).filter(r => r.value !== null);
+    if (!record) return [];
+    // أجزاء إجمالي واحد: جزء ناقص يعني أن الإجمالي غير معروف، فلا يُرسم الباقي كأنه الكل.
+    if (spec.fields) {
+      const rows = spec.fields.map(f => ({ label: f[1], value: read(f[0], record, item), color: f[2], target: f[3] === undefined ? null : read(f[3], record, item) }));
+      return rows.some(r => r.value === null) ? [] : rows;
+    }
+    const list = Array.isArray(record[spec.list]) ? record[spec.list] : [];
+    if (spec.by) {
+      return list.length ? spec.values.map(v => ({ label: v[1], color: v[2], value: list.filter(row => String(row[spec.by]) === String(v[0])).length })) : [];
+    }
+    return list.map(row => {
+      const status = spec.status ? (spec.statuses || []).find(s => String(s[0]) === String(row[spec.status])) : null;
+      return {
+        label: String(row[spec.label || 'name'] || '—'),
+        value: spec.value ? read(spec.value, row, item) : null,
+        second: spec.second ? read(spec.second, row, item) : null,
+        target: spec.target ? read(spec.target, row, item) : null,
+        parts: (spec.parts || []).map(p => ({ label: p[1], value: read(p[0], row, item), color: p[2] })),
+        state: spec.status ? (status ? { label: status[1], color: status[2] } : { label: String(row[spec.status] || '—'), color: '#9fb4c6' }) : null
+      };
+    }).filter(r => spec.status || r.value !== null || r.parts.some(p => p.value !== null));
+  }
+
+  function model(item, state, helpers) {
+    const link = links[item.indicatorCode] || {}, base = link.data || {};
+    // byShape: وصف مختلف لشكل بعينه من أشكال المؤشر.
+    const data = Object.assign({}, base, (base.byShape || {})[item.displayShape]);
+    const record = recordOf(data, state, item.indicatorCode, state.period);
+    const statistic = String(item.type || '').startsWith('إحصائية');
+    const history = [];
+    if (data.value) {
+      for (let i = 11; i >= 0; i--) {
+        const period = monthBack(state.period, i);
+        history.push({ period: period, label: monthName(period), value: read(data.value, recordOf(data, state, item.indicatorCode, period), item) });
+      }
+      while (history.length > 1 && history[0].value === null) history.shift();
+    }
+    const flows = !data.flows || !record ? [] : data.flows.fields
+      ? data.flows.fields.map(f => ({ from: f[1], to: f[2], value: read(f[0], record, item) }))
+      : (Array.isArray(record[data.flows.list]) ? record[data.flows.list] : []).map(r => ({ from: String(r[data.flows.from] || '—'), to: String(r[data.flows.to] || '—'), value: num(r[data.flows.value]) }));
+    return {
+      item: item, record: record, data: data, history: history,
+      value: read(data.value, record, item),
+      previous: data.value ? read(data.value, recordOf(data, state, item.indicatorCode, monthBack(state.period, 1)), item) : null,
+      target: statistic ? null : (data.target ? read(data.target, record, item) : num(item.target)),
+      unit: data.unit !== undefined ? data.unit : String(item.unit || ''),
+      rows: rowsOf(data.rows, record, item, helpers),
+      flows: flows.filter(f => f.value !== null && f.value > 0),
+      lower: item.performanceDirection === 'lower',
+      neutral: statistic || !['higher', 'lower'].includes(item.performanceDirection)
+    };
+  }
+
+  // ===== أدوات الرسم =====
+  function tools(c, host, m, box) {
+    const pct = m.unit === '%';
+    const sfx = pct ? '%' : '';
+    // من مليون فأكثر مختصر كما في بقية الأداة (TP9).
+    const fmt = v => has(v) && Math.abs(v) >= 1000000 ? new Intl.NumberFormat('en-US', { notation: 'compact', maximumFractionDigits: 2 }).format(v) : c.format(has(v) && m.data.decimals !== undefined ? Number(v.toFixed(m.data.decimals)) : v);
+    const show = v => fmt(v) + (v === null ? '' : sfx);
+    const el = (tag, cls, text, parent) => {
+      // النسبة داخل جملة عربية تبقى بترتيبها: 85%.
+      if (cls === 'sl-note' && text) text = text.replace(/[\d.,]+%/g, '\u2066$&\u2069');
+      const e = c.node(tag, cls || '', text); (parent || host).append(e); return e; };
+    const svg = (w, h, label) => {
+      const s = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+      s.setAttribute('width', w); s.setAttribute('height', h); s.setAttribute('viewBox', '0 0 ' + w + ' ' + h);
+      s.setAttribute('role', 'img'); s.setAttribute('aria-label', label || m.item.name || '');
+      host.append(s);
+      return s;
+    };
+    const add = (parent, tag, attrs, text) => {
+      const e = document.createElementNS('http://www.w3.org/2000/svg', tag);
+      Object.entries(attrs || {}).forEach(([k, v]) => e.setAttribute(k, v));
+      if (text !== undefined) e.textContent = text;
+      parent.append(e);
+      return e;
+    };
+    // نافذة قصّ بلا معرّفات (id): شاشة العرض تنسخ البطاقة، والمعرّف المنسوخ قد يشير إلى الأصل المخفي فيضيع القصّ.
+    const windowOf = (parent, x, y, w, h) => add(parent, 'svg', { x: x, y: y, width: w, height: h, viewBox: [x, y, w, h].join(' '), style: 'overflow:hidden;margin:0;max-width:none' });
+    const tip = (e, text) => { add(e, 'title', {}, text); return e; };
+    const main = (v, unit) => {
+      const e = el('div', 'sl-main');
+      e.append(c.node('bdi', '', show(v)));
+      const u = unit === undefined ? (pct ? '' : m.unit) : unit;
+      if (u) e.append(c.node('small', '', u));
+      return e;
+    };
+    const legend = (rows, share) => {
+      const box = el('div', 'sl-legend'), total = rows.reduce((a, r) => a + r.value, 0);
+      rows.forEach(r => {
+        const line = c.node('div'), dot = c.node('span', 'sl-dot');
+        dot.style.background = r.color;
+        line.append(dot, c.node('span', 'sl-name', r.label), c.node('span', 'sl-num',
+          fmt(r.value) + (share && total ? ' · ' + c.format(r.value / total * 100) + '%' : '')));
+        box.append(line);
+      });
+      return box;
+    };
+    // اسم مختصر داخل SVG حتى لا يخرج عن مساحته.
+    const cut = (text, px) => fit(host, text, px);
+    return { c, host, m, pct, sfx, fmt, show, el, svg, add, windowOf, tip, main, legend, cut, w: box.w, h: box.h };
+  }
+
+  // قياس عرض النص بخط البطاقة نفسه، والقصّ عند الحاجة فقط (علامة الاتجاه تبقي النقاط في آخر الكلمة العربية).
+  const ruler = document.createElement('canvas').getContext('2d');
+  const widthOf = (host, text, size) => { ruler.font = (size || 11) + 'px ' + getComputedStyle(host).fontFamily; return ruler.measureText(text).width; };
+  function fit(host, text, px, size) {
+    if (widthOf(host, text, size) <= px) return text;
+    let n = text.length - 1;
+    while (n > 1 && widthOf(host, text.slice(0, n) + '…', size) > px) n--;
+    return text.slice(0, n).trim() + '…\u200f';
+  }
+
+  const polar = (cx, cy, r, deg) => [cx + r * Math.cos(deg * Math.PI / 180), cy + r * Math.sin(deg * Math.PI / 180)];
+  function arcPath(cx, cy, r, from, to) {
+    const a = polar(cx, cy, r, from), b = polar(cx, cy, r, to);
+    return 'M' + a.join(' ') + ' A' + r + ' ' + r + ' 0 ' + (Math.abs(to - from) > 180 ? 1 : 0) + ' ' + (to > from ? 1 : 0) + ' ' + b.join(' ');
+  }
+  // ارتفاع مفتاح الألوان: الاسم الذي لا يتسع له السطر يأخذ سطرين.
+  const legendHeight = (t, list) => list.reduce((a, r) => a + (widthOf(t.host, r.label) > t.w - 88 ? 32 : 20), 0);
+  // أجزاء موجبة بألوان ثابتة؛ وما زاد على الحد يُجمع في «أخرى».
+  function parts(m, max) {
+    let rows = m.rows.filter(r => r.value > 0);
+    if (rows.length > max) {
+      const sorted = rows.slice().sort((a, b) => b.value - a.value);
+      rows = sorted.slice(0, max - 1).concat([{ label: 'أخرى', value: sorted.slice(max - 1).reduce((a, r) => a + r.value, 0), color: '#c3cfda' }]);
+    }
+    return rows.map((r, i) => Object.assign({}, r, { color: r.color || COLORS[i % COLORS.length] }));
+  }
+
+  // بنود على صفحات: عدد ما تتسع له البطاقة، والباقي بزرين كما في أشرطة المقارنة.
+  function paged(t, rows, rowHeight, reserve, draw) {
+    // الاسم الذي لا يتسع له السطر يأخذ سطرين، فيُحسب ارتفاعهما.
+    if (rows.some(r => widthOf(t.host, r.label) > t.w - 74)) rowHeight += 14;
+    const size = Math.max(1, Math.floor((t.h - reserve) / rowHeight));
+    const fits = rows.length <= size, per = fits ? size : Math.max(1, Math.floor((t.h - reserve - 28) / rowHeight));
+    const pages = Math.max(1, Math.ceil(rows.length / per));
+    const store = t.host;
+    let page = Math.min(Number(store.dataset.page || 0), pages - 1);
+    const box = t.el('div', 'sl-rows');
+    const paint = () => { box.replaceChildren(); rows.slice(page * per, page * per + per).forEach(r => draw(box, r)); };
+    paint();
+    if (pages > 1) {
+      const bar = t.el('div', 'sl-pager'), prev = t.el('button', '', '‹', bar), label = t.el('span', 'sl-num', '', bar), next = t.el('button', '', '›', bar);
+      prev.type = next.type = 'button';
+      prev.setAttribute('aria-label', 'السابق'); next.setAttribute('aria-label', 'التالي');
+      const sync = () => { store.dataset.page = page; label.textContent = (page + 1) + ' / ' + pages; prev.disabled = page === 0; next.disabled = page === pages - 1; paint(); };
+      prev.onclick = () => { if (page > 0) { page--; sync(); } };
+      next.onclick = () => { if (page < pages - 1) { page++; sync(); } };
+      sync();
+    }
+  }
+  function line(t, parent, label, value) {
+    const e = t.el('div', 'sl-line', undefined, parent);
+    e.append(t.c.node('span', 'sl-name', label), t.c.node('span', 'sl-num', value));
+    return e;
+  }
+  const desc = rows => rows.slice().sort((a, b) => b.value - a.value);
+  const has = v => v !== null && v !== undefined;
+  // بنود ناقصة لم تُرسم: يُذكر عددها ولا تُحذف بصمت.
+  const lacking = (t, count) => { if (count > 0) t.el('div', 'sl-note', 'بيانات ناقصة لم تُعرض: ' + count); };
+
+  // ===== الأشكال: تعيد false إن لم تكفِ البيانات =====
+  const draw = {
+    bullet(t) {
+      const m = t.m;
+      const bar = (parent, value, target, max, state) => {
+        const track = t.el('div', 'sl-track', undefined, parent), fill = t.el('i', '', undefined, track);
+        fill.style.width = Math.max(0, Math.min(100, value / max * 100)) + '%';
+        if (state) fill.style.background = state;
+        if (has(target)) { const mark = t.el('b', '', undefined, track); mark.style.insetInlineStart = 'calc(' + Math.min(99, target / max * 100) + '% - 1px)'; }
+      };
+      const rows = m.rows.filter(r => has(r.value) && has(r.target));
+      const top = list => { const v = Math.max.apply(null, list); return t.pct && v <= 100 ? 100 : v * 1.08 || 1; };
+      if (rows.length) {
+        const max = top(rows.flatMap(r => [r.value, r.target]));
+        paged(t, rows, 46, m.rows.length > rows.length ? 42 : 20, (box, r) => {
+          const e = t.el('div', 'sl-row', undefined, box);
+          line(t, e, r.label, t.show(r.value) + ' / ' + t.show(r.target));
+          bar(e, r.value, r.target, max);
+        });
+        t.el('div', 'sl-note', 'الخط الداكن هو المستهدف');
+        lacking(t, m.rows.length - rows.length);
+        return true;
+      }
+      if (!has(m.value) || !has(m.target)) return false;
+      t.main(m.value);
+      bar(t.host, m.value, m.target, top([m.value, m.target]));
+      t.el('div', 'sl-note', 'الخط الداكن هو المستهدف: ' + t.show(m.target));
+      return true;
+    },
+
+    flag(t) {
+      const m = t.m;
+      if (!has(m.value) || !has(m.target) || m.target <= 0) return false;
+      const share = m.value / m.target * 100, w = Math.min(t.w, 420), y = 44, x0 = w - 10, x1 = 26;
+      t.main(m.value);
+      const s = t.svg(w, 60), x = x0 - (x0 - x1) * Math.max(0, Math.min(100, share)) / 100;
+      t.add(s, 'path', { d: 'M' + x0 + ' ' + y + 'H' + x1, stroke: TRACK, 'stroke-width': 12, 'stroke-linecap': 'round' });
+      if (share > 0) t.add(s, 'path', { d: 'M' + x0 + ' ' + y + 'H' + x, stroke: MAIN, 'stroke-width': 12, 'stroke-linecap': 'round' });
+      t.add(s, 'path', { d: 'M' + x1 + ' ' + (y + 6) + 'V6', stroke: INK, 'stroke-width': 2.5, 'stroke-linecap': 'round' });
+      t.add(s, 'path', { d: 'M' + x1 + ' 6h22l-6 7 6 7h-22Z', fill: share >= 100 ? GOOD : '#bf9650' });
+      t.add(s, 'circle', { cx: x, cy: y, r: 8, fill: '#fff', stroke: INK, 'stroke-width': 3 });
+      t.el('div', 'sl-note', 'تحقق ' + t.c.format(Math.round(share * 10) / 10) + '% من المستهدف (' + t.show(m.target) + ')');
+      return true;
+    },
+
+    waffle(t) {
+      const v = t.m.value;
+      if (!has(v) || v < 0) return false;
+      const size = Math.max(70, Math.min(t.w - 8, t.h - 46, 260)), cell = size / 10, s = t.svg(size, size), on = Math.min(100, Math.round(v));
+      for (let i = 0; i < 100; i++) t.add(s, 'rect', { x: size - (i % 10 + 1) * cell + 1, y: Math.floor(i / 10) * cell + 1, width: cell - 2, height: cell - 2, rx: Math.min(3, cell / 5), fill: i < on ? MAIN : TRACK });
+      t.main(v);
+      return true;
+    },
+
+    tickRing(t) {
+      const v = t.m.value;
+      if (!has(v) || v < 0) return false;
+      const size = Math.max(90, Math.min(t.w, t.h - 6, 240)), r = size / 2, s = t.svg(size, size), on = Math.min(100, v) / 100 * 60;
+      for (let i = 0; i < 60; i++) {
+        const a = polar(r, r, r - 3, i * 6 - 90), b = polar(r, r, r * .78, i * 6 - 90);
+        t.add(s, 'path', { d: 'M' + a.join(' ') + 'L' + b.join(' '), stroke: i < on ? MAIN : '#d8e1e8', 'stroke-width': Math.max(2.5, size / 52), 'stroke-linecap': 'round' });
+      }
+      t.add(s, 'text', { x: r, y: r, 'text-anchor': 'middle', 'dominant-baseline': 'central', style: 'font-size:' + Math.round(size / 5.2) + 'px;font-weight:800;fill:' + INK }, t.show(v));
+      return true;
+    },
+
+    liquid(t) {
+      const v = t.m.value;
+      if (!has(v) || v < 0) return false;
+      const size = Math.max(90, Math.min(t.w, t.h - 6, 220)), r = size / 2, s = t.svg(size, size);
+      const y = size - 7 - (size - 14) * Math.min(100, v) / 100, a = v <= 0 || v >= 100 ? 0 : size / 28;
+      t.add(s, 'circle', { cx: r, cy: r, r: r - 7, fill: '#eef3f6' });
+      const wave = (dy, o) => t.add(s, 'path', { fill: MAIN, opacity: o, d: 'M0 ' + (y + dy) + ' Q' + size / 4 + ' ' + (y + dy - 2 * a) + ' ' + r + ' ' + (y + dy) + ' T' + size + ' ' + (y + dy) + ' V' + size + ' H0Z' });
+      if (v > 0) { wave(-a, .35); wave(0, 1); }
+      // ما خارج الدائرة يُغطى بلون البطاقة.
+      t.add(s, 'path', { fill: '#fff', 'fill-rule': 'evenodd', d: 'M-1 -1H' + (size + 1) + 'V' + (size + 1) + 'H-1ZM7 ' + r + 'a' + (r - 7) + ' ' + (r - 7) + ' 0 1 0 ' + (size - 14) + ' 0a' + (r - 7) + ' ' + (r - 7) + ' 0 1 0 ' + (14 - size) + ' 0Z' });
+      t.add(s, 'circle', { cx: r, cy: r, r: r - 3, fill: 'none', stroke: MAIN, 'stroke-width': 3 });
+      t.add(s, 'text', { x: r, y: r, 'text-anchor': 'middle', 'dominant-baseline': 'central', style: 'font-size:' + Math.round(size / 4.8) + 'px;font-weight:800;fill:' + INK + ';stroke:#fff;stroke-width:4px;paint-order:stroke' }, t.show(v));
+      return true;
+    },
+
+    thermo(t) {
+      const m = t.m;
+      if (!has(m.value) || !has(m.target) || m.target <= 0) return false;
+      t.main(m.value);
+      const h = Math.max(90, Math.min(t.h - 44, 260)), w = Math.min(t.w, 230), cx = w * .32, top = 12, bulb = 16, base = h - bulb * 2 - 2;
+      const max = Math.max(m.target * 1.12, m.value), y = v => base - (base - top) * Math.max(0, Math.min(1, v / max)), s = t.svg(w, h), ty = y(m.target);
+      t.add(s, 'path', { d: 'M' + cx + ' ' + (base + 10) + 'V' + top, stroke: TRACK, 'stroke-width': 18, 'stroke-linecap': 'round' });
+      t.add(s, 'circle', { cx: cx, cy: h - bulb - 1, r: bulb, fill: MAIN });
+      if (m.value > 0) t.add(s, 'path', { d: 'M' + cx + ' ' + (h - bulb) + 'V' + y(m.value), stroke: MAIN, 'stroke-width': 11, 'stroke-linecap': 'round' });
+      t.add(s, 'path', { d: 'M' + (cx - 14) + ' ' + ty + 'h28', stroke: INK, 'stroke-width': 2.5 });
+      const ly = Math.max(10, ty - 3);
+      t.add(s, 'text', { x: cx + 20, y: ly }, 'المستهدف');
+      t.add(s, 'text', { x: cx + 20, y: ly + 15, style: 'font-weight:700' }, t.show(m.target));
+      return true;
+    },
+
+    stars(t) {
+      const v = t.m.value;
+      if (!has(v) || v < 0) return false;
+      const w = Math.min(t.w, 260), step = w / 5, r = step * .46, s = t.svg(w, step), fill = Math.min(100, v) / 100 * 5;
+      const star = cx => { let d = ''; for (let i = 0; i < 10; i++) d += (i ? 'L' : 'M') + polar(cx, step / 2 + r * .06, i % 2 ? r * .45 : r, i * 36 - 90).map(n => n.toFixed(2)).join(' '); return d + 'Z'; };
+      t.main(v);
+      mainFirst(t.host);
+      for (let i = 0; i < 5; i++) {
+        const cx = w - step * (i + .5), part = Math.max(0, Math.min(1, fill - i));
+        t.add(s, 'path', { d: star(cx), fill: '#dde5eb' });
+        if (part > 0) t.add(t.windowOf(s, cx + r - 2 * r * part, 0, 2 * r * part, step), 'path', { d: star(cx), fill: '#d3a128' });
+      }
+      return true;
+    },
+
+    sparkline(t) { return trend(t, false); },
+    trendTarget(t) { return has(t.m.target) && trend(t, true); },
+
+    changeArrow(t) {
+      const m = t.m;
+      if (!has(m.value) || !has(m.previous)) return false;
+      const d = m.value - m.previous, good = m.neutral || d === 0 ? null : (d < 0) === m.lower, color = good === null ? '#788ca3' : good ? GOOD : BAD;
+      const size = Math.max(46, Math.min(t.h - 90, 96)), s = t.svg(size, size), h = size / 2;
+      t.add(s, 'circle', { cx: h, cy: h, r: h, fill: color, opacity: .14 });
+      t.add(s, 'path', { d: d === 0 ? 'M-9-4H9M-9 4H9' : 'M0 11V-11M-8-3L0-11L8-3', transform: 'translate(' + h + ' ' + h + ') scale(' + size / 40 + ' ' + (d < 0 ? -1 : 1) * size / 40 + ')', stroke: color, 'stroke-width': 3, 'stroke-linecap': 'round', 'stroke-linejoin': 'round', fill: 'none' });
+      t.main(m.value);
+      const note = t.el('div', 'sl-note');
+      note.append(t.c.node('bdi', 'sl-num', (d > 0 ? '+' : '') + t.c.format(d) + t.sfx), document.createTextNode(' عن الشهر السابق ('), t.c.node('bdi', 'sl-num', t.show(m.previous)), document.createTextNode(')'));
+      return true;
+    },
+
+    dotMotion(t) {
+      const list = t.m.history.filter(p => has(p.value) && p.value >= 0).slice(-Math.max(3, Math.floor(t.w / 34)));
+      if (list.length < 2) return false;
+      const max = Math.max.apply(null, list.map(p => p.value).concat(1)), w = t.w, h = Math.max(70, t.h - 62), step = w / list.length;
+      const levels = Math.max(3, Math.min(12, Math.floor((h - 34) / 9))), per = max <= levels ? 1 : Math.ceil(max / levels), r = Math.min(step * .3, (h - 34) / levels / 2.3, 8);
+      t.main(t.m.value);
+      const s = t.svg(w, h);
+      list.forEach((p, i) => {
+        const cx = w - step * (i + .5), n = Math.round(p.value / per);
+        for (let k = 0; k < n; k++) t.add(s, 'circle', { cx: cx, cy: h - 20 - r - k * r * 2.3, r: r, fill: i === list.length - 1 ? INK : MAIN });
+        t.add(s, 'text', { x: cx, y: h - 24 - n * r * 2.3 - 2, 'text-anchor': 'middle', style: 'font-weight:700' }, t.fmt(p.value));
+        t.add(s, 'text', { x: cx, y: h - 4, 'text-anchor': 'middle', style: 'font-size:10px' }, t.cut(p.label, step + 8));
+      });
+      if (per > 1) t.el('div', 'sl-note', 'كل نقطة تمثل ' + t.c.format(per) + ' تقريباً');
+      return true;
+    },
+
+    deviation(t) {
+      const m = t.m, rows = m.rows.filter(r => has(r.value) && has(r.target)).map(r => ({ label: r.label, value: r.value - r.target }));
+      if (!rows.length) return false;
+      const max = Math.max.apply(null, rows.map(r => Math.abs(r.value)).concat(.0001));
+      paged(t, rows, 40, m.rows.length > rows.length ? 44 : 22, (box, r) => {
+        const e = t.el('div', 'sl-row', undefined, box), good = r.value === 0 || m.neutral ? null : (r.value < 0) === m.lower;
+        line(t, e, r.label, (r.value > 0 ? '+' : '') + t.fmt(r.value) + t.sfx);
+        const track = t.el('div', 'sl-track', undefined, e), fill = t.el('i', '', undefined, track), mid = t.el('b', '', undefined, track), size = Math.abs(r.value) / max * 50;
+        fill.style.width = size + '%';
+        fill.style.insetInlineStart = (r.value >= 0 ? 50 : 50 - size) + '%';
+        fill.style.background = good === null ? '#788ca3' : good ? GOOD : BAD;
+        fill.style.borderRadius = '3px';
+        mid.style.insetInlineStart = 'calc(50% - 1px)';
+        mid.style.width = '2px';
+      });
+      t.el('div', 'sl-note', 'الخط الأوسط هو المخطط؛ الزيادة يساراً والنقص يميناً');
+      lacking(t, m.rows.length - rows.length);
+      return true;
+    },
+
+    lollipop(t) {
+      const rows = desc(t.m.rows.filter(r => has(r.value) && r.value >= 0));
+      if (!rows.length) return false;
+      const max = t.pct && rows[0].value <= 100 ? 100 : rows[0].value || 1;
+      paged(t, rows, 38, 0, (box, r) => {
+        const e = t.el('div', 'sl-row', undefined, box);
+        line(t, e, r.label, t.show(r.value));
+        const track = t.el('div', 'sl-track', undefined, e), fill = t.el('i', '', undefined, track), dot = t.el('i', '', undefined, track), at = r.value / max * 100;
+        track.style.cssText = 'height:14px;background:none;margin-inline-end:14px';
+        fill.style.cssText = 'inset-block:6px;width:' + at + '%;background:#a9c3cb';
+        dot.style.cssText = 'width:14px;height:14px;border-radius:50%;inset-inline-start:calc(' + at + '% - ' + (at > 0 ? 2 : 0) + 'px);background:' + MAIN;
+      });
+      return true;
+    },
+
+    tubes(t) {
+      const rows = t.m.rows.filter(r => has(r.value) && r.value >= 0).slice(0, 6);
+      if (rows.length < 2) return false;
+      const h = Math.max(110, t.h - 6), w = t.w, step = w / rows.length, tw = Math.min(30, step * .5), top = 22, base = h - 36, s = t.svg(w, h);
+      rows.forEach((r, i) => {
+        const cx = w - step * (i + .5), y = base - (base - top) * Math.min(100, r.value) / 100;
+        t.add(s, 'rect', { x: cx - tw / 2, y: top, width: tw, height: base - top, rx: tw / 2, fill: TRACK });
+        if (r.value > 0) t.add(t.windowOf(s, cx - tw / 2, y, tw, base - y), 'rect', { x: cx - tw / 2, y: top, width: tw, height: base - top, rx: tw / 2, fill: r.color || MAIN });
+        t.add(s, 'text', { x: cx, y: 14, 'text-anchor': 'middle', style: 'font-weight:700;fill:' + INK }, t.fmt(r.value) + '%');
+        t.tip(wrap(t, s, r.label, cx, base + 14, step - 4), r.label);
+      });
+      return true;
+    },
+
+    arcs3(t) {
+      const rows = t.m.rows.filter(r => has(r.value) && r.value >= 0).slice(0, 3).map((r, i) => Object.assign({}, r, { color: r.color || COLORS[i] }));
+      if (rows.length < 2) return false;
+      const w = Math.max(110, Math.min(t.w, (t.h - legendHeight(t, rows) - 24) * 2, 300)), th = Math.min(15, w / 13), R = w / 2 - th / 2 - 1, s = t.svg(w, w / 2 + th / 2 + 1);
+      rows.forEach((r, i) => {
+        const rr = R - i * (th + 5), y = w / 2;
+        t.add(s, 'path', { d: arcPath(w / 2, y, rr, 0, -180), stroke: TRACK, 'stroke-width': th, fill: 'none', 'stroke-linecap': 'round' });
+        if (r.value > 0) t.tip(t.add(s, 'path', { d: arcPath(w / 2, y, rr, 0, -1.8 * Math.min(100, r.value)), stroke: r.color, 'stroke-width': th, fill: 'none', 'stroke-linecap': 'round' }), r.label);
+      });
+      legendPct(t, rows);
+      return true;
+    },
+
+    radar(t) {
+      const rows = t.m.rows.filter(r => has(r.value) && r.value >= 0).slice(0, 8);
+      if (rows.length < 3) return false;
+      const w = Math.min(t.w, 380), h = Math.max(130, Math.min(t.h - 2, 320)), cx = w / 2, cy = h / 2, R = Math.min(w / 2 - 46, h / 2 - 32), n = rows.length;
+      const max = t.pct ? 100 : Math.max.apply(null, rows.map(r => r.value).concat(1)), s = t.svg(w, h), at = (i, k) => polar(cx, cy, R * k, -90 - i * 360 / n);
+      [.25, .5, .75, 1].forEach(k => t.add(s, 'path', { d: 'M' + rows.map((r, i) => at(i, k).join(' ')).join('L') + 'Z', fill: 'none', stroke: '#d8e1e8' }));
+      rows.forEach((r, i) => t.add(s, 'path', { d: 'M' + cx + ' ' + cy + 'L' + at(i, 1).join(' '), stroke: '#e2e9ee' }));
+      t.add(s, 'path', { d: 'M' + rows.map((r, i) => at(i, Math.min(1, r.value / max)).join(' ')).join('L') + 'Z', fill: MAIN, 'fill-opacity': .22, stroke: MAIN, 'stroke-width': 2 });
+      rows.forEach((r, i) => {
+        const p = at(i, Math.min(1, r.value / max)), l = polar(cx, cy, R + 12, -90 - i * 360 / n), anchor = Math.abs(l[0] - cx) < 8 ? 'middle' : l[0] > cx ? 'start' : 'end';
+        t.add(s, 'circle', { cx: p[0], cy: p[1], r: 3, fill: MAIN });
+        const room = anchor === 'middle' ? 110 : anchor === 'start' ? w - l[0] : l[0], y = l[1] + (l[1] < cy ? -5 : 5);
+        t.tip(t.add(s, 'text', { x: l[0], y: y, 'text-anchor': anchor, style: 'font-size:10px' }, t.cut(r.label, room)), r.label);
+        t.add(s, 'text', { x: l[0], y: y + 11, 'text-anchor': anchor, style: 'font-size:10px;font-weight:700;fill:' + INK }, t.show(r.value));
+      });
+      return true;
+    },
+
+    butterfly(t) {
+      const rows = t.m.rows.filter(r => has(r.value) && has(r.second) && r.value >= 0 && r.second >= 0), spec = t.m.data.rows || {};
+      if (!rows.length) return false;
+      let a = Math.max.apply(null, rows.map(r => r.value).concat(1)), b = Math.max.apply(null, rows.map(r => r.second).concat(1));
+      if (spec.sameScale) a = b = Math.max(a, b);
+      const gone = t.m.rows.length - rows.length;
+      const head = t.el('div', 'sl-line');
+      [[spec.valueLabel || '', COLORS[0]], [spec.secondLabel || '', COLORS[1]]].forEach(([label, color], i) => {
+        const e = t.el('span', 'sl-note', label, head);
+        e.style.cssText = 'flex:1;font-weight:700;text-align:' + (i ? 'end' : 'start') + ';color:' + INK + ';border-bottom:3px solid ' + color;
+      });
+      paged(t, rows, 40, gone ? 52 : 30, (box, r) => {
+        const e = t.el('div', 'sl-row', undefined, box), top = t.el('div', 'sl-line', undefined, e), wing = t.el('div', '', undefined, e);
+        const name = t.c.node('span', 'sl-name', r.label);
+        name.style.cssText = 'text-align:center';
+        top.append(t.c.node('span', 'sl-num', t.fmt(r.value)), name, t.c.node('span', 'sl-num', t.fmt(r.second)));
+        wing.style.cssText = 'display:grid;grid-template-columns:1fr 1fr;gap:4px;height:12px';
+        [[r.value / a, COLORS[0], 'end'], [r.second / b, COLORS[1], 'start']].forEach(([k, color, side]) => {
+          const cell = t.el('span', '', undefined, wing);
+          cell.style.cssText = 'justify-self:' + side + ';height:12px;border-radius:3px;background:' + color + ';width:' + k * 100 + '%';
+        });
+      });
+      lacking(t, gone);
+      return true;
+    },
+
+    stack100(t) {
+      const spec = t.m.data.rows || {};
+      const bar = (parent, list, height) => {
+        const total = list.reduce((a, p) => a + p.value, 0), e = t.el('div', '', undefined, parent);
+        e.style.cssText = 'display:flex;gap:2px;border-radius:5px;overflow:hidden;height:' + height + 'px;background:' + (total ? 'none' : TRACK);
+        list.filter(p => p.value > 0).forEach(p => { const x = t.el('span', '', undefined, e); x.style.cssText = 'flex:' + p.value / total + ' 1 0;background:' + p.color; x.title = p.label + ': ' + t.fmt(p.value); });
+      };
+      if (spec.parts) {
+        const color = i => spec.parts[i][2] || COLORS[i % COLORS.length];
+        const rows = t.m.rows.filter(r => r.parts.every(p => has(p.value) && p.value >= 0));
+        if (!rows.length) return false;
+        paged(t, rows, 38, t.m.rows.length > rows.length ? 48 : 26, (box, r) => {
+          const e = t.el('div', 'sl-row', undefined, box), list = r.parts.map((p, i) => Object.assign({}, p, { color: color(i) }));
+          line(t, e, r.label, t.fmt(list.reduce((a, p) => a + p.value, 0)));
+          bar(e, list, 13);
+        });
+        const key = t.el('div', 'sl-line');
+        key.style.cssText = 'flex-wrap:wrap;justify-content:center;gap:4px 10px';
+        spec.parts.forEach((p, i) => { const x = t.el('span', 'sl-line', undefined, key), d = t.el('span', 'sl-dot', undefined, x); d.style.background = color(i); t.el('span', 'sl-note', p[1], x); });
+        lacking(t, t.m.rows.length - rows.length);
+        return true;
+      }
+      const list = parts(t.m, 6);
+      if (!list.length) return false;
+      bar(t.host, list, 30);
+      t.legend(list, true);
+      return true;
+    },
+
+    halfDonut(t) {
+      const list = parts(t.m, 5);
+      if (!list.length) return false;
+      const total = list.reduce((a, r) => a + r.value, 0), w = Math.max(110, Math.min(t.w, (t.h - legendHeight(t, list) - 24) * 2, 300)), th = w * .15, R = w / 2 - th / 2 - 2, y = w / 2, s = t.svg(w, w / 2 + 8);
+      let a = 0;
+      list.forEach(r => {
+        const b = a - r.value / total * 180, gap = list.length > 1 ? 1 : 0;
+        t.tip(t.add(s, 'path', { d: arcPath(w / 2, y, R, a - (a === 0 ? 0 : gap), Math.min(b, a - gap - .2)), stroke: r.color, 'stroke-width': th, fill: 'none' }), r.label + ': ' + t.fmt(r.value));
+        a = b;
+      });
+      t.add(s, 'text', { x: w / 2, y: y - 14, 'text-anchor': 'middle', style: 'font-size:' + Math.round(w / 9) + 'px;font-weight:800;fill:' + INK }, t.fmt(total));
+      t.add(s, 'text', { x: w / 2, y: y + 3, 'text-anchor': 'middle' }, 'الإجمالي');
+      t.legend(list, true);
+      return true;
+    },
+
+    pill(t) {
+      const list = t.m.rows.filter(r => has(r.value) && r.value >= 0).map((r, i) => Object.assign({}, r, { color: r.color || COLORS[i] }));
+      const total = list.reduce((a, r) => a + r.value, 0);
+      if (list.length !== 2 || !total) return false;
+      const e = t.el('div');
+      e.style.cssText = 'display:flex;gap:3px;height:' + Math.max(34, Math.min(56, t.h * .28)) + 'px;border-radius:30px;overflow:hidden';
+      list.filter(r => r.value > 0).forEach(r => { const x = t.el('span', '', undefined, e); x.style.cssText = 'flex:' + r.value / total + ' 1 0;background:' + r.color; x.title = r.label; });
+      t.legend(list, true);
+      return true;
+    },
+
+    rose(t) {
+      const list = parts(t.m, t.h < 300 ? (t.w < 200 ? 4 : t.w < 260 ? 5 : 6) : 8); // الباقي في «أخرى»
+      if (list.length < 3) return false;
+      const size = Math.max(70, Math.min(t.w, t.h - (t.w < 260 ? legendHeight(t, list) : Math.ceil(list.length / 2) * 20) - 14, 240)), r = size / 2, max = Math.max.apply(null, list.map(x => x.value)), step = 360 / list.length, s = t.svg(size, size);
+      list.forEach((x, i) => {
+        // المساحة تتناسب مع القيمة، لذلك نصف القطر هو الجذر.
+        const R = (r - 2) * Math.sqrt(x.value / max), a = -90 - i * step, b = a - step, p = polar(r, r, R, a), q = polar(r, r, R, b);
+        t.tip(t.add(s, 'path', { d: 'M' + r + ' ' + r + 'L' + p.join(' ') + 'A' + R + ' ' + R + ' 0 0 0 ' + q.join(' ') + 'Z', fill: x.color, stroke: '#fff', 'stroke-width': 2 }), x.label + ': ' + t.fmt(x.value));
+      });
+      const key = t.legend(list, true);
+      if (t.w >= 260) key.style.gridTemplateColumns = 'repeat(2,minmax(0,1fr))';
+      key.style.columnGap = '10px';
+      return true;
+    },
+
+    flowFunnel(t) {
+      const list = t.m.rows.filter(r => has(r.value) && r.value >= 0).slice(0, 6);
+      const max = Math.max.apply(null, list.map(r => r.value).concat(0));
+      if (list.length < 2 || !max) return false;
+      const w = t.w, h = Math.max(110, Math.min(t.h - 2, 260)), step = w / list.length, mid = (h - 34) / 2 + 14, H = (h - 62) / 2, half = v => Math.max(1.5, v / max * H), s = t.svg(w, h);
+      list.forEach((r, i) => {
+        const x0 = w - step * i, x1 = x0 - step + 2, a = half(r.value), b = half(i + 1 < list.length ? list[i + 1].value : r.value), k = x0 - step * .55, k2 = x0 - step * .75, cx = x0 - step / 2;
+        t.tip(t.add(s, 'path', { fill: r.color || MAIN, 'fill-opacity': r.color ? 1 : 1 - i * .13, d: 'M' + x0 + ' ' + (mid - a) + 'H' + k + 'C' + k2 + ' ' + (mid - a) + ' ' + k2 + ' ' + (mid - b) + ' ' + x1 + ' ' + (mid - b) + 'V' + (mid + b) + 'C' + k2 + ' ' + (mid + b) + ' ' + k2 + ' ' + (mid + a) + ' ' + k + ' ' + (mid + a) + 'H' + x0 + 'Z' }), r.label + ': ' + t.fmt(r.value));
+        t.add(s, 'text', { x: cx, y: 11, 'text-anchor': 'middle', style: 'font-weight:800;fill:' + INK }, t.show(r.value));
+        t.tip(wrap(t, s, r.label, cx, h - 20, step - 4), r.label);
+      });
+      return true;
+    },
+
+    sankey(t) {
+      const flows = t.m.flows;
+      if (!flows.length) return false;
+      const side = key => { const map = new Map(); flows.forEach(f => map.set(f[key], (map.get(f[key]) || 0) + f.value)); return Array.from(map, ([label, value]) => ({ label, value, used: 0 })).sort((a, b) => b.value - a.value); };
+      const L = side('from'), R = side('to'), total = flows.reduce((a, f) => a + f.value, 0), w = t.w, gap = 20, h = Math.max(120, t.h - 2), k = (h - 16 - gap * (Math.max(L.length, R.length) - 1)) / total;
+      if (k <= 0) return false;
+      const place = list => { let y = 16; list.forEach((n, i) => { n.y = y; n.h = Math.max(2, n.value * k); n.color = COLORS[i % COLORS.length]; y += n.h + gap; }); };
+      place(L); place(R);
+      const s = t.svg(w, h);
+      flows.slice().sort((a, b) => b.value - a.value).forEach(f => {
+        const a = L.find(n => n.label === f.from), b = R.find(n => n.label === f.to), fh = f.value * k, y0 = a.y + a.used + fh / 2, y1 = b.y + b.used + fh / 2;
+        a.used += fh; b.used += fh;
+        t.tip(t.add(s, 'path', { d: 'M' + (w - 9) + ' ' + y0 + 'C' + w / 2 + ' ' + y0 + ' ' + w / 2 + ' ' + y1 + ' 9 ' + y1, stroke: a.color, 'stroke-width': Math.max(1.5, fh), 'stroke-opacity': .4, fill: 'none' }), f.from + ' ← ' + f.to + ': ' + t.fmt(f.value));
+      });
+      [[L, w - 8, w, 'end'], [R, 0, 0, 'start']].forEach(([list, x, tx, anchor]) => list.forEach(n => {
+        t.add(s, 'rect', { x: x, y: n.y, width: 8, height: n.h, rx: 2, fill: anchor === 'end' ? n.color : INK });
+        const g = t.add(s, 'text', { x: tx, y: n.y - 4, 'text-anchor': anchor, style: 'font-size:10.5px' }, t.cut(n.label, w / 2 - 44));
+        t.tip(g, n.label);
+        t.add(s, 'text', { x: anchor === 'end' ? w - 13 : 13, y: n.y + n.h / 2, 'dominant-baseline': 'central', 'text-anchor': anchor, style: 'font-weight:700;fill:' + INK }, t.fmt(n.value));
+      }));
+      return true;
+    },
+
+    statusBadges(t) {
+      const rows = t.m.rows.filter(r => r.state);
+      if (!rows.length) return false;
+      paged(t, rows, 36, 0, (box, r) => {
+        const e = t.el('div', 'sl-line', undefined, box), badge = t.c.node('span', 'sl-badge', r.state.label), dot = t.c.node('span', 'sl-dot');
+        dot.style.cssText = 'border-radius:50%;background:' + r.state.color;
+        badge.style.borderColor = r.state.color;
+        badge.style.background = r.state.color + '22';
+        e.style.cssText = 'min-height:28px;border-bottom:1px solid #edf1f4';
+        e.append(dot, t.c.node('span', 'sl-name', r.label), badge);
+      });
+      return true;
+    },
+
+    statusFiles(t) {
+      const list = t.m.rows.filter(r => has(r.value)).slice(0, 6).map((r, i) => Object.assign({}, r, { color: r.color || COLORS[i] }));
+      if (!list.length) return false;
+      const cols = list.length === 1 ? 1 : list.length === 3 && t.w >= 200 ? 3 : 2, grid = t.el('div');
+      const lines = Math.ceil(list.length / cols), fw = Math.max(40, Math.min(t.w / cols - 14, (t.h / lines - 34) * 1.3, 96));
+      grid.style.cssText = 'display:grid;gap:8px;grid-template-columns:repeat(' + cols + ',minmax(0,1fr))';
+      list.forEach(r => {
+        const e = t.el('div', '', undefined, grid), s = t.svg(fw, fw * .77);
+        e.append(s);
+        t.add(s, 'path', { transform: 'scale(' + fw / 78 + ')', d: 'M4 10a6 6 0 0 1 6-6h18l8 9h32a6 6 0 0 1 6 6v33a6 6 0 0 1-6 6H10a6 6 0 0 1-6-6Z', fill: r.color, 'fill-opacity': .22, stroke: r.color, 'stroke-width': 2.5 });
+        t.add(s, 'text', { x: fw / 2, y: fw * .47, 'text-anchor': 'middle', 'dominant-baseline': 'central', style: 'font-size:' + Math.max(8, Math.min(fw / 3.6, fw * 11 / Math.max(1, widthOf(t.host, t.fmt(r.value), 13)))) + 'px;font-weight:800;fill:' + INK }, t.fmt(r.value));
+        t.el('div', 'sl-note', r.label, e);
+      });
+      return true;
+    },
+
+    // matrix: { list, x: 'حقل الاحتمال', y: 'حقل الأثر', levels: [[القيمة، الاسم], …] من الأدنى إلى الأعلى }
+    riskMatrix(t) {
+      const spec = t.m.data.matrix, list = spec && t.m.record && t.m.record[spec.list];
+      if (!Array.isArray(list) || !list.length) return false;
+      const at = v => spec.levels.findIndex(l => String(l[0]) === String(v)), n = spec.levels.length;
+      const placed = list.map(r => [at(r[spec.x]), at(r[spec.y])]).filter(p => p[0] >= 0 && p[1] >= 0);
+      if (!placed.length) return false;
+      const left = 18, right = 46, tight = spec.levels.some(l => widthOf(t.host, l[1], 10) > (Math.min(t.w, 320) - 66) / n), bottom = tight ? 46 : 34, w = Math.min(t.w, 320), h = Math.max(120, Math.min(t.h - (placed.length < list.length ? 20 : 2), 260)), cw = (w - left - right) / n, ch = (h - bottom) / n, s = t.svg(w, h);
+      for (let x = 0; x < n; x++) for (let y = 0; y < n; y++) {
+        const score = (x + y) / (2 * (n - 1)), count = placed.filter(p => p[0] === x && p[1] === y).length, cx = w - right - cw * (x + 1), cy = (h - bottom) - ch * (y + 1);
+        t.add(s, 'rect', { x: cx + 1.5, y: cy + 1.5, width: cw - 3, height: ch - 3, rx: 4, fill: score < .4 ? '#cfe5da' : score < .7 ? '#f3e2b8' : '#efc4c0' });
+        if (count) t.add(s, 'text', { x: cx + cw / 2, y: cy + ch / 2, 'text-anchor': 'middle', 'dominant-baseline': 'central', style: 'font-size:17px;font-weight:800;fill:#25405a' }, count);
+      }
+      spec.levels.forEach((l, i) => {
+        t.add(s, 'text', { x: w - right - cw * (i + .5), y: h - bottom + 13 + (tight && i % 2 ? 12 : 0), 'text-anchor': 'middle', style: 'font-size:10px' }, t.cut(l[1], tight ? cw * 2 : cw));
+        t.add(s, 'text', { x: w - 2, y: h - bottom - ch * (i + .5) + 4, 'text-anchor': 'end', style: 'font-size:10px' }, t.cut(l[1], right));
+      });
+      t.add(s, 'text', { x: (w - right + left) / 2, y: h - 4, 'text-anchor': 'middle', style: 'font-weight:700' }, spec.xLabel || 'الاحتمال');
+      t.add(s, 'text', { x: 0, y: 0, transform: 'translate(12 ' + (h - bottom) / 2 + ') rotate(-90)', 'text-anchor': 'middle', style: 'font-weight:700' }, spec.yLabel || 'الأثر');
+      if (placed.length < list.length) t.el('div', 'sl-note', 'بلا تصنيف: ' + (list.length - placed.length));
+      return true;
+    },
+
+    // البنود مرتبة من الأخطر (رأس الهرم) إلى الأدنى. عرض الطبقة للمستوى لا للعدد، والعدد مكتوب.
+    riskPyramid(t) {
+      const list = t.m.rows.filter(r => has(r.value)).slice(0, 5).map((r, i) => Object.assign({}, r, { color: r.color || COLORS[i] }));
+      if (list.length < 2) return false;
+      const h = Math.max(110, Math.min(t.h - 24, 230)), w = Math.min(t.w, 300), pw = Math.min(w * (w < 200 ? .44 : .58), h * 1.15), lh = h / list.length, cx = w - pw / 2 - 2, s = t.svg(w, h);
+      list.forEach((r, i) => {
+        const y0 = i * lh, y1 = y0 + lh - 3, x = y => pw / 2 * y / h, fs = Math.min(17, lh * .5);
+        t.add(s, 'path', { d: 'M' + (cx - x(y0)) + ' ' + y0 + 'H' + (cx + x(y0)) + 'L' + (cx + x(y1)) + ' ' + y1 + 'H' + (cx - x(y1)) + 'Z', fill: r.color });
+        t.add(s, 'path', { d: 'M' + (cx - x((y0 + y1) / 2) - 3) + ' ' + (y0 + lh / 2) + 'H' + (cx - pw / 2 - 6), stroke: '#c9d5de' });
+        t.add(s, 'text', { x: cx - pw / 2 - 10, y: y0 + lh / 2, 'text-anchor': 'end', 'dominant-baseline': 'central', style: 'font-size:' + fs + 'px;font-weight:800;fill:' + INK }, t.fmt(r.value));
+        t.tip(t.add(s, 'text', { x: 0, y: y0 + lh / 2, 'text-anchor': 'start', 'dominant-baseline': 'central' }, t.cut(r.label, w - pw - 44)), r.label);
+      });
+      t.el('div', 'sl-note', 'الإجمالي: ' + t.fmt(list.reduce((a, r) => a + r.value, 0)));
+      return true;
+    },
+
+    spanTree(t) {
+      const v = t.m.value;
+      if (!has(v) || v <= 0) return false;
+      const shown = Math.max(1, Math.min(10, Math.round(v))), w = Math.min(t.w, 320), size = Math.min(w / shown - 3, 30), room = t.h - (Math.round(v) > shown ? 74 : 50), scale = Math.min(1, Math.max(.4, room / (62 + size))), s = t.svg(w, 62 + size), icon = (x, y, k, color) => t.add(s, 'path', { d: PERSON, fill: color, transform: 'translate(' + (x - 12 * k) + ' ' + y + ') scale(' + k + ')' });
+      // يصغر الرسم مع البطاقة القصيرة حتى لا يُقص الرقم أو الملاحظة.
+      s.setAttribute('width', w * scale); s.setAttribute('height', (62 + size) * scale);
+      icon(w / 2, 0, 1.4, INK);
+      const at = i => w - w / shown * (i + .5);
+      t.add(s, 'path', { d: 'M' + w / 2 + ' 36V46' + (shown > 1 ? 'M' + at(0) + ' 46H' + at(shown - 1) : ''), stroke: '#b7c5d3', 'stroke-width': 2, fill: 'none' });
+      for (let i = 0; i < shown; i++) { t.add(s, 'path', { d: 'M' + at(i) + ' 46V56', stroke: '#b7c5d3', 'stroke-width': 2 }); icon(at(i), 59, size / 24, MAIN); }
+      t.main(v);
+      if (Math.round(v) > shown) t.el('div', 'sl-note', 'يظهر 10 أشخاص فقط');
+      return true;
+    },
+
+    peopleRow(t) {
+      const v = t.m.value;
+      if (!has(v) || v < 0) return false;
+      const per = t.pct ? 10 : Math.max(1, Math.ceil(v / 20)), total = t.pct ? 10 : Math.max(1, Math.ceil(v / per)), cols = Math.min(total, t.w < 210 ? 5 : 10), lines = Math.ceil(total / cols);
+      const size = Math.min(t.w / cols, (t.h - 60) / lines, 40), s = t.svg(size * cols, size * lines), k = size * .9 / 24;
+      for (let i = 0; i < total; i++) {
+        const x = size * (cols - 1 - i % cols) + size * .05, y = size * Math.floor(i / cols), part = Math.max(0, Math.min(1, v / per - i)), tf = 'translate(' + x + ' ' + y + ') scale(' + k + ')';
+        t.add(s, 'path', { d: PERSON, fill: '#d8e1e8', transform: tf });
+        if (part > 0) t.add(t.windowOf(s, x + (19 - 14 * part) * k, y, 14 * part * k, 24 * k), 'path', { d: PERSON, fill: MAIN, transform: tf });
+      }
+      t.main(v);
+      if (per > 1) t.el('div', 'sl-note', 'كل شخص يمثل ' + (t.pct ? '10%' : t.c.format(per)));
+      return true;
+    }
+  };
+
+  // الرقم قبل الرسم في الأشكال التي رُسم فيها أولاً.
+  function mainFirst(host) { const s = host.querySelector('svg'), m = host.querySelector('.sl-main'); if (s && m) host.insertBefore(m, s); }
+
+  function legendPct(t, rows) {
+    const box = t.legend(rows, false);
+    box.querySelectorAll('.sl-num').forEach((e, i) => { e.textContent = t.fmt(rows[i].value) + '%'; });
+  }
+
+  // نص في سطرين متوسطين داخل SVG.
+  function wrap(t, s, label, cx, y, room) {
+    const words = label.split(/\s+/), lines = [''];
+    words.forEach(word => { const last = lines[lines.length - 1]; if (!last || widthOf(t.host, last + ' ' + word, 10) <= room) lines[lines.length - 1] = last ? last + ' ' + word : word; else lines.push(word); });
+    const shown = lines.length > 2 ? [lines[0], lines.slice(1).join(' ')] : lines, text = t.add(s, 'text', { 'text-anchor': 'middle', style: 'font-size:10px' });
+    shown.forEach((l, i) => t.add(text, 'tspan', { x: cx, y: y + i * 12 }, fit(t.host, l, room, 10)));
+    return text;
+  }
+
+  function trend(t, withTarget) {
+    const m = t.m, list = m.history, known = list.filter(p => has(p.value));
+    if (!has(m.value) || known.length < 2) return false;
+    const w = t.w, h = Math.max(60, Math.min(t.h - 76, 220)), pad = 9, values = known.map(p => p.value).concat(withTarget ? [m.target] : []);
+    let lo = Math.min.apply(null, values), hi = Math.max.apply(null, values);
+    if (lo === hi) { lo -= 1; hi += 1; }
+    const step = (w - 2 * pad) / Math.max(1, list.length - 1), px = i => w - pad - i * step, y = v => 12 + (h - 34) * (hi - v) / (hi - lo);
+    // الزمن من اليمين إلى اليسار: الأقدم يميناً.
+    t.main(m.value);
+    const s = t.svg(w, h);
+    if (withTarget) {
+      t.add(s, 'path', { d: 'M0 ' + y(m.target) + 'H' + w, stroke: '#bf9650', 'stroke-width': 1.5, 'stroke-dasharray': '5 4' });
+    }
+    let d = '', open = false;
+    list.forEach((p, i) => { if (!has(p.value)) { open = false; return; } d += (open ? 'L' : 'M') + px(i) + ' ' + y(p.value); open = true; });
+    t.add(s, 'path', { d: d, fill: 'none', stroke: MAIN, 'stroke-width': 2.5, 'stroke-linejoin': 'round', 'stroke-linecap': 'round' });
+    list.forEach((p, i) => {
+      if (!has(p.value)) return;
+      const last = i === list.length - 1;
+      t.tip(t.add(s, 'circle', { cx: px(i), cy: y(p.value), r: last ? 5 : 3, fill: last ? INK : MAIN }), p.label + ': ' + t.show(p.value));
+    });
+    t.add(s, 'text', { x: w, y: h - 4, 'text-anchor': 'end', style: 'font-size:10px' }, list[0].label);
+    t.add(s, 'text', { x: 0, y: h - 4, 'text-anchor': 'start', style: 'font-size:10px' }, list[list.length - 1].label);
+    t.el('div', 'sl-note', withTarget ? 'الخط المتقطع هو المستهدف: ' + t.show(m.target) : known.length + ' أشهر مسجلة');
+    return true;
+  }
+
+  // يرسم الشكل في المضيف ويعيد رسمه عند تغيّر المقاس. يعيد دالة إيقاف.
+  function mount(body, shape, m, c) {
+    const host = c.node('div', 'sl-host');
+    host.dataset.shape = shape;
+    body.append(host);
+    let size = '', frame = null, observer = null;
+    const paint = () => {
+      frame = null;
+      const w = host.clientWidth, h = host.clientHeight;
+      if (!w || !h || size === w + 'x' + h) return;
+      size = w + 'x' + h;
+      host.replaceChildren();
+      // المضيف يتمدد مع البطاقة لا مع محتواه، فقياسه ثابت أثناء الرسم.
+      if (!draw[shape](tools(c, host, m, { w: w, h: h }))) { host.replaceChildren(); c.empty(host); }
+    };
+    paint();
+    if (typeof ResizeObserver === 'function') {
+      observer = new ResizeObserver(() => { if (frame === null) frame = requestAnimationFrame(paint); });
+      observer.observe(host);
+    }
+    return () => { if (observer) observer.disconnect(); if (frame !== null) cancelAnimationFrame(frame); };
+  }
+
+  return { names: names, linked: linked, model: model, mount: mount, has: shape => Object.prototype.hasOwnProperty.call(draw, shape) };
+})();
+</script>
 
 <script>
 window.DomainScreens={
@@ -20094,7 +21018,8 @@ grid.replaceChildren();
         ['lower', 'الأقل أفضل'],
         ['none', 'دون تقييم']
       ]),
-      field('شكل العرض', item.displayShape, 'text', 'displayShape', shapeOptions[code]),
+      field('شكل العرض', item.displayShape, 'text', 'displayShape', shapeOptions[code].concat(
+        DashboardShapeLibrary.linked(code).map(key => [key, DashboardShapeLibrary.names[key] || key]))),
       field('العرض / وحدات', item.displayWidth, 'text', 'displayWidth', [
         ['1', '1'],
         ['2', '2'],
@@ -21861,8 +22786,8 @@ function isMonthlyIndependentList(item) {
 }
 
 function allowed(item) {
-  if (item.indicatorCode === 'WH07') return ['number', 'pieFlat', 'pie3dMulti'];
-  if (item.indicatorCode === 'RK01' || item.name === 'سجل المخاطر') return ['table'];
+  if (item.indicatorCode === 'WH07') return ['number', 'pieFlat', 'pie3dMulti'].concat(DashboardShapeLibrary.linked('WH07'));
+  if (item.indicatorCode === 'RK01' || item.name === 'سجل المخاطر') return ['table'].concat(DashboardShapeLibrary.linked(item.indicatorCode));
   const base =
     item.shapes && item.shapes.length
       ? item.shapes
@@ -22785,7 +23710,7 @@ addSetting(fieldsGrid,item.toleranceMode==='points'?'هامش السماح / ن�
 const shapeName = function (key) {
   return key === 'funnel' && window.KPI_SECTOR === 'nonprofit'
     ? 'قمع'
-    : shapes[key] || key;
+    : shapes[key] || DashboardShapeLibrary.names[key] || key;
 };
 const shapeOptions = newItem
   ? Object.keys(shapes).map(function (key) { return [key, shapeName(key)]; })
@@ -26403,8 +27328,10 @@ if (!selectedDomain && !isManagerEntry) {
     [
       'domain',
       'hr-preview',
+      'hr-dashboard',
       'ad-entry',
       'proc-entry',
+      'proc-dashboard',
       'pm-entry',
       'it-entry',
       'legal-entry',
@@ -26607,14 +27534,8 @@ document.getElementById('strategyModule').hidden = !isStrategy;
           window.initializeHR();
         }
 
-        if (page === 'hr-dashboard') {
-          // اللوحة القديمة تُرسم في السطح نفسه: نوحّد شهرها مع «شهر العرض» حتى لا تكتب فوق الشهر المختار.
-          window.initializeHRDashboard(
-            (/^\d{4}-(0[1-9]|1[0-2])$/.test(String(window.KPI_VIEW_PERIOD || '')) ? window.KPI_VIEW_PERIOD : '') ||
-            document.getElementById('hrPeriod').value ||
-            undefined
-          );
-        }
+        // hr-dashboard وproc-dashboard ترسمهما اللوحة الموحدة وحدها (UnifiedDomains.open أدناه) كبقية المجالات. اللوحة القديمة كانت تُرسم بعدها
+        // في السطح نفسه دون الأشكال التي اعتمدها الأدمن (SH-00-03).
 
         if (isAdministrative && !isUnified) {
           window.AdminPanel.open(
