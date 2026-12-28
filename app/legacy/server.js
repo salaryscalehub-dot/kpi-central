@@ -16846,6 +16846,63 @@ function shapeLinks_() {
     // ===== نهاية SH-AD =====
 
     // ===== SH-PU: المشتريات =====
+    PU01: {
+      shapes: ['statusFiles', 'pill', 'changeArrow'],
+      data: {
+        value: 'received',
+        unit: 'طلب وارد',
+        rows: { fields: [['received', 'طلبات واردة', '#294b68'], ['completed', 'طلبات منجزة', '#508c99'], ['open', 'طلبات مفتوحة', '#bf9650'], ['purchaseOrders', 'أوامر صادرة', '#788ca3']] },
+        byShape: { pill: { rows: { fields: [['completed', 'طلبات منجزة', '#508c99'], ['open', 'طلبات مفتوحة', '#b7c5d3']] } } }
+      }
+    },
+    PU02: { shapes: ['changeArrow'], data: { value: 'amount' } },
+    PU03: { shapes: ['flag', 'bullet'], data: { value: { ratio: [{ diff: ['referenceAmount', 'purchaseAmount'] }, 'referenceAmount'] } } },
+    PU04: {
+      shapes: ['butterfly'],
+      data: { rows: { list: 'categories', value: 'prValue', second: 'poValue', valueLabel: 'طلبات الشراء / ريال', secondLabel: 'أوامر الشراء / ريال', sameScale: true } }
+    },
+    PU05: {
+      shapes: ['tickRing', 'pill', 'bullet'],
+      data: {
+        value: { ratio: ['withinSla', 'completed'] },
+        rows: { fields: [['withinSla', 'ضمن المدة', '#508c99'], [{ diff: ['completed', 'withinSla'] }, 'بعد المدة', '#bf9650']] }
+      }
+    },
+    PU06: {
+      shapes: ['waffle', 'tickRing', 'statusFiles', 'bullet'],
+      data: {
+        value: { ratio: ['compliantOrders', 'eligibleOrders'] },
+        rows: { fields: [['compliantOrders', 'أوامر مستوفية', '#508c99'], [{ diff: ['eligibleOrders', 'compliantOrders'] }, 'غير مستوفية', '#bf9650']] }
+      }
+    },
+    PU07: { shapes: ['liquid', 'flag', 'bullet'], data: { value: { ratio: ['automated', 'completed'] } } },
+    PU08: { shapes: ['lollipop'], data: { rows: { list: 'items', value: 'value', note: 'القيم بالريال' } } },
+    PU09: {
+      shapes: ['butterfly'],
+      data: { rows: { list: 'suppliers', value: 'value', second: 'evaluation', valueLabel: 'المشتريات / ريال', secondLabel: 'التقييم %' } }
+    },
+    PU10: {
+      shapes: ['pill', 'tickRing', 'bullet'],
+      data: {
+        value: { ratio: ['onTime', 'dueOrders'] },
+        rows: { fields: [['onTime', 'سُلّمت في موعدها', '#508c99'], [{ diff: ['dueOrders', 'onTime'] }, 'لم تُسلّم في موعدها', '#bf9650']] }
+      }
+    },
+    PU11: {
+      shapes: ['waffle', 'pill', 'bullet'],
+      data: {
+        value: { ratio: ['acceptedFirstTime', 'inspected'] },
+        rows: { fields: [['acceptedFirstTime', 'قُبلت من أول فحص', '#508c99'], [{ diff: ['inspected', 'acceptedFirstTime'] }, 'لم تُقبل من أول فحص', '#bf9650']] }
+      }
+    },
+    PU12: {
+      shapes: ['pill', 'tickRing', 'bullet'],
+      data: {
+        value: { ratio: ['paidAgainstDue', 'dueTotal'] },
+        unit: '%',
+        rows: { fields: [['paidAgainstDue', 'المسدد / ريال', '#508c99'], [{ diff: ['dueTotal', 'paidAgainstDue'] }, 'غير المسدد / ريال', '#bf9650']] }
+      }
+    },
     // ===== نهاية SH-PU =====
 
     // ===== SH-FI: الشؤون المالية / الاستدامة المالية =====
