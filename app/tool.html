@@ -5,7 +5,7 @@
 <!-- مولَّد آلياً بواسطة tools/port/build.mjs من legacy/dashboard — لا تعدّله يدوياً. -->
 <meta name="robots" content="noindex, nofollow">
 <script src="config.js"></script>
-<script src="legacy/server.js?v=ce4e9d7024"></script>
+<script src="legacy/server.js?v=1f444204b7"></script>
 <script src="api.js?v=3a7826bbf2"></script>
 <script src="support.js?v=5d093a8e5e" defer></script>
   <base target="_top">
@@ -6009,6 +6009,48 @@ function shapeLinks_() {
     // ===== نهاية SH-LG =====
 
     // ===== SH-ST: الاستراتيجية =====
+    // السجل هو الشهر كله (whole). وST01–ST03 بلا أشكال هنا: نتيجتها من أوزان الأهداف واتجاه مؤشراتها، وهما في إعداد الخطة لا في سجل الشهر.
+    // الأعداد بـcount: الشهر المسجل بلا مخاطر أو مبادرات صفر كما تعرضه الأداة، والشهر غير المسجل «لم تُدخل بيانات».
+    ST04: {
+      shapes: ['statusFiles', 'riskPyramid', 'statusBadges', 'stack100', 'changeArrow'],
+      data: {
+        whole: true,
+        value: { count: 'risks' },
+        unit: 'خطر',
+        rows: { fields: [[{ count: 'risks', where: { severity: 'حرج' } }, 'حرج', '#d93025'], [{ count: 'risks', where: { severity: 'مرتفع' } }, 'مرتفع', '#ef7d22'], [{ count: 'risks', where: { severity: 'متوسط' } }, 'متوسط', '#f0c419'], [{ count: 'risks', where: { severity: 'منخفض' } }, 'منخفض', '#16c653']] },
+        byShape: {
+          statusBadges: { rows: { list: 'risks', status: 'severity', statuses: [['حرج', 'حرج', '#d93025'], ['مرتفع', 'مرتفع', '#ef7d22'], ['متوسط', 'متوسط', '#f0c419'], ['منخفض', 'منخفض', '#16c653']] } },
+          // السهم بلا بنود، فلا تحل رسالة «كل القيم صفر» محل رسالة غياب الشهر السابق.
+          changeArrow: { rows: null }
+        }
+      }
+    },
+    ST05: {
+      shapes: ['statusBadges', 'statusFiles', 'stack100'],
+      data: {
+        whole: true,
+        rows: { fields: [[{ count: 'initiatives', where: { status: 'وفق الخطة' } }, 'وفق الخطة', '#498775'], [{ count: 'initiatives', where: { status: 'متأخرة' } }, 'متأخرة', '#bf9650'], [{ count: 'initiatives', where: { status: 'متعثر' } }, 'متعثر', '#b87070']] },
+        byShape: {
+          statusBadges: { rows: { list: 'initiatives', status: 'status', statuses: [['وفق الخطة', 'وفق الخطة', '#498775'], ['متأخرة', 'متأخرة', '#bf9650'], ['متعثر', 'متعثر', '#b87070']] } }
+        }
+      }
+    },
+    ST06: {
+      shapes: ['deviation', 'lollipop'],
+      data: { whole: true, unit: '%', rows: { list: 'initiatives', value: 'actualProgress', target: 'plannedProgress', note: 'نسبة الإنجاز الفعلي' } }
+    },
+    ST07: {
+      shapes: ['butterfly', 'deviation', 'lollipop'],
+      data: {
+        whole: true,
+        unit: 'ريال',
+        rows: { list: 'initiatives', value: 'budget', second: 'expenditure', valueLabel: 'الموازنة / ريال', secondLabel: 'المصروفات / ريال', sameScale: true },
+        byShape: {
+          deviation: { rows: { list: 'initiatives', value: 'expenditure', target: 'budget' } },
+          lollipop: { unit: '%', rows: { list: 'initiatives', value: { ratio: ['expenditure', 'budget'] }, note: 'نسبة المصروفات من الموازنة' } }
+        }
+      }
+    },
     // ===== نهاية SH-ST =====
 
     // ===== SH-WH: المستودعات =====
@@ -6776,13 +6818,18 @@ window.DashboardShapeLibrary = (function () {
     statusBadges(t) {
       const rows = t.m.rows.filter(r => r.state);
       if (!rows.length) return false;
-      paged(t, rows, 36, 0, (box, r) => {
+      // إن لم تتسع المساحة بجانب الشارة لأطول كلمة، تنزل الشارة تحت الاسم ولا تنكسر الكلمة.
+      const widest = (list, size) => Math.max.apply(null, list.map(x => widthOf(t.host, x, size)));
+      const stacked = widest(rows.flatMap(r => String(r.label).split(/\s+/))) > t.w - widest(rows.map(r => r.state.label)) * 1.08 - 42;
+      paged(t, rows, stacked ? 54 : 36, 0, (box, r) => {
         const e = t.el('div', 'sl-line', undefined, box), badge = t.c.node('span', 'sl-badge', r.state.label), dot = t.c.node('span', 'sl-dot');
         dot.style.cssText = 'border-radius:50%;background:' + r.state.color;
         badge.style.borderColor = r.state.color;
         badge.style.background = r.state.color + '22';
         e.style.cssText = 'min-height:28px;border-bottom:1px solid #edf1f4';
-        e.append(dot, t.c.node('span', 'sl-name', r.label), badge);
+        const name = t.c.node('span', 'sl-name', r.label);
+        if (stacked) { e.style.flexWrap = 'wrap'; e.style.rowGap = '2px'; e.style.paddingBottom = '3px'; name.style.flexBasis = 'calc(100% - 15px)'; badge.style.marginInlineStart = '15px'; }
+        e.append(dot, name, badge);
       });
       return true;
     },
@@ -6830,15 +6877,27 @@ window.DashboardShapeLibrary = (function () {
     riskPyramid(t) {
       const list = t.m.rows.filter(r => has(r.value)).slice(0, 5).map((r, i) => Object.assign({}, r, { color: r.color || COLORS[i] }));
       if (list.length < 2) return false;
-      const h = Math.max(110, Math.min(t.h - 24, 230)), w = Math.min(t.w, 300), pw = Math.min(w * (w < 200 ? .44 : .58), h * 1.15), lh = h / list.length, cx = w - pw / 2 - 2, s = t.svg(w, h);
+      const w = Math.min(t.w, 300), room = Math.max(110, Math.min(t.h - 24, 230)), side = Math.min(w * (w < 200 ? .44 : .58), room * 1.15);
+      // إن لم يتسع الجانب لأطول اسم، فالأعداد والأسماء في مفتاح أسفل الهرم، ولا يُقطع اسم المستوى.
+      const below = list.some(r => widthOf(t.host, r.label) > w - side - 44);
+      let key = null, note = null;
+      const total = () => t.el('div', 'sl-note', 'الإجمالي: ' + t.fmt(list.reduce((a, r) => a + r.value, 0)));
+      if (below) {
+        key = t.el('div', 'sl-line');
+        key.style.cssText = 'flex-wrap:wrap;justify-content:center;gap:2px 10px;flex:0 0 auto';
+        list.forEach(r => { const x = t.el('span', 'sl-line', undefined, key), d = t.el('span', 'sl-dot', undefined, x); d.style.background = r.color; t.el('b', 'sl-num', t.fmt(r.value), x); t.el('span', 'sl-note', r.label, x); });
+        note = total();
+      }
+      const h = below ? Math.max(40, Math.min(t.h - key.offsetHeight - note.offsetHeight - 14, 160)) : room, pw = below ? Math.min(w - 4, h * 1.15) : side, lh = h / list.length, cx = below ? w / 2 : w - pw / 2 - 2, s = t.svg(w, h);
       list.forEach((r, i) => {
         const y0 = i * lh, y1 = y0 + lh - 3, x = y => pw / 2 * y / h, fs = Math.min(17, lh * .5);
         t.add(s, 'path', { d: 'M' + (cx - x(y0)) + ' ' + y0 + 'H' + (cx + x(y0)) + 'L' + (cx + x(y1)) + ' ' + y1 + 'H' + (cx - x(y1)) + 'Z', fill: r.color });
+        if (below) return;
         t.add(s, 'path', { d: 'M' + (cx - x((y0 + y1) / 2) - 3) + ' ' + (y0 + lh / 2) + 'H' + (cx - pw / 2 - 6), stroke: '#c9d5de' });
         t.add(s, 'text', { x: cx - pw / 2 - 10, y: y0 + lh / 2, 'text-anchor': 'end', 'dominant-baseline': 'central', style: 'font-size:' + fs + 'px;font-weight:800;fill:' + INK }, t.fmt(r.value));
         t.tip(t.add(s, 'text', { x: 0, y: y0 + lh / 2, 'text-anchor': 'start', 'dominant-baseline': 'central' }, t.cut(r.label, w - pw - 44)), r.label);
       });
-      t.el('div', 'sl-note', 'الإجمالي: ' + t.fmt(list.reduce((a, r) => a + r.value, 0)));
+      if (below) t.host.append(key, note); else total();
       return true;
     },
 
