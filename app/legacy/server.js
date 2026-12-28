@@ -16961,6 +16961,71 @@ function shapeLinks_() {
     // ===== نهاية SH-IT =====
 
     // ===== SH-PM: المشاريع / البرامج والمشاريع =====
+    // PM01 وPM06 بعدّ الحالات (count) لا بـby: القائمة المسجلة الفارغة صفر كما تعرضها الأداة، لا «لم تُدخل بيانات».
+    PM01: {
+      shapes: ['statusBadges', 'statusFiles', 'stack100'],
+      data: {
+        rows: { fields: [[{ count: 'projects', where: { status: 'onTrack' } }, 'وفق الخطة', '#6d9b86'], [{ count: 'projects', where: { status: 'overdue' } }, 'متأخر', '#d0ad61'], [{ count: 'projects', where: { status: 'stuck' } }, 'متعثر', '#bc7777']] },
+        byShape: {
+          statusBadges: { rows: { list: 'projects', status: 'status', statuses: [['onTrack', 'وفق الخطة', '#6d9b86'], ['overdue', 'متأخر', '#d0ad61'], ['stuck', 'متعثر', '#bc7777']] } }
+        }
+      }
+    },
+    PM02: {
+      shapes: ['deviation', 'lollipop'],
+      data: { roster: true, unit: '%', rows: { list: 'projects', value: 'actual', target: 'planned', note: 'نسبة الإنجاز الفعلي' } }
+    },
+    PM03: {
+      shapes: ['butterfly', 'deviation', 'lollipop'],
+      data: {
+        roster: true,
+        unit: 'ريال',
+        rows: { list: 'projects', value: 'budget', second: 'spent', valueLabel: 'الموازنة / ريال', secondLabel: 'المصروف / ريال', sameScale: true },
+        byShape: {
+          deviation: { rows: { list: 'projects', value: 'spent', target: 'budget' } },
+          lollipop: { unit: '%', rows: { list: 'projects', value: { ratio: ['spent', 'budget'] }, note: 'نسبة المصروف من الموازنة' } }
+        }
+      }
+    },
+    PM04: { shapes: ['changeArrow'], data: { value: 'count', unit: 'طلب' } },
+    // «المحصلة» تصير «المستلمة» في الجمعيات من طبقة تسميات البطاقة نفسها (api.js).
+    PM05: {
+      shapes: ['pill', 'tickRing', 'bullet'],
+      data: {
+        value: { ratio: ['collected', 'invoiced'] },
+        rows: { fields: [['collected', 'المحصلة / ريال', '#508c99'], [{ diff: ['invoiced', 'collected'] }, 'غير المحصلة / ريال', '#bf9650']] }
+      }
+    },
+    // roster: يُهمل خطر مشروع حُذف من حالة المشاريع، كما في الجدول.
+    PM06: {
+      shapes: ['riskPyramid', 'statusFiles', 'changeArrow'],
+      data: {
+        roster: true,
+        value: { count: 'risks' },
+        rows: { fields: [[{ count: 'risks', where: { severity: 'high' } }, 'عالٍ', '#e47a33'], [{ count: 'risks', where: { severity: 'medium' } }, 'متوسط', '#d5a524'], [{ count: 'risks', where: { severity: 'low' } }, 'منخفض', '#16a34a']] },
+        // السهم بلا بنود، فلا تحل رسالة «كل القيم صفر» محل رسالة غياب الشهر السابق.
+        byShape: { changeArrow: { rows: null } }
+      }
+    },
+    PM07: {
+      shapes: ['pill', 'changeArrow'],
+      data: {
+        roster: true,
+        value: { count: 'projects' },
+        byShape: {
+          pill: { roster: false, source: 'PM01', rows: { fields: [[{ count: 'projects', where: { status: 'stuck' } }, 'متعثر', '#bc7777'], [{ diff: [{ count: 'projects' }, { count: 'projects', where: { status: 'stuck' } }] }, 'غير متعثر', '#b7c5d3']] } }
+        }
+      }
+    },
+    // مؤشرا الجمعيات: تقارير المانحين في موعدها، وتكلفة البرنامج للمستفيد (رمزهما في القاعدة N06_C، وتراه الأداة D06_C).
+    D06_Cdonorreports: {
+      shapes: ['pill', 'tickRing', 'bullet'],
+      data: {
+        value: { config: true },
+        rows: { fields: [['input2', 'سُلّمت في موعدها', '#508c99'], [{ diff: ['input1', 'input2'] }, 'لم تُسلّم في موعدها', '#bf9650']] }
+      }
+    },
+    D06_Cbeneficiarycost: { shapes: ['changeArrow'], data: { value: { config: true } } },
     // ===== نهاية SH-PM =====
 
     // ===== SH-BD: المبيعات / تنمية الموارد المالية =====

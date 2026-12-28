@@ -5,7 +5,7 @@
 <!-- مولَّد آلياً بواسطة tools/port/build.mjs من legacy/dashboard — لا تعدّله يدوياً. -->
 <meta name="robots" content="noindex, nofollow">
 <script src="config.js"></script>
-<script src="legacy/server.js?v=8a246c80f0"></script>
+<script src="legacy/server.js?v=4debb600ef"></script>
 <script src="api.js?v=3a7826bbf2"></script>
 <script src="support.js?v=5d093a8e5e" defer></script>
   <base target="_top">
@@ -5758,6 +5758,71 @@ function shapeLinks_() {
     // ===== نهاية SH-IT =====
 
     // ===== SH-PM: المشاريع / البرامج والمشاريع =====
+    // PM01 وPM06 بعدّ الحالات (count) لا بـby: القائمة المسجلة الفارغة صفر كما تعرضها الأداة، لا «لم تُدخل بيانات».
+    PM01: {
+      shapes: ['statusBadges', 'statusFiles', 'stack100'],
+      data: {
+        rows: { fields: [[{ count: 'projects', where: { status: 'onTrack' } }, 'وفق الخطة', '#6d9b86'], [{ count: 'projects', where: { status: 'overdue' } }, 'متأخر', '#d0ad61'], [{ count: 'projects', where: { status: 'stuck' } }, 'متعثر', '#bc7777']] },
+        byShape: {
+          statusBadges: { rows: { list: 'projects', status: 'status', statuses: [['onTrack', 'وفق الخطة', '#6d9b86'], ['overdue', 'متأخر', '#d0ad61'], ['stuck', 'متعثر', '#bc7777']] } }
+        }
+      }
+    },
+    PM02: {
+      shapes: ['deviation', 'lollipop'],
+      data: { roster: true, unit: '%', rows: { list: 'projects', value: 'actual', target: 'planned', note: 'نسبة الإنجاز الفعلي' } }
+    },
+    PM03: {
+      shapes: ['butterfly', 'deviation', 'lollipop'],
+      data: {
+        roster: true,
+        unit: 'ريال',
+        rows: { list: 'projects', value: 'budget', second: 'spent', valueLabel: 'الموازنة / ريال', secondLabel: 'المصروف / ريال', sameScale: true },
+        byShape: {
+          deviation: { rows: { list: 'projects', value: 'spent', target: 'budget' } },
+          lollipop: { unit: '%', rows: { list: 'projects', value: { ratio: ['spent', 'budget'] }, note: 'نسبة المصروف من الموازنة' } }
+        }
+      }
+    },
+    PM04: { shapes: ['changeArrow'], data: { value: 'count', unit: 'طلب' } },
+    // «المحصلة» تصير «المستلمة» في الجمعيات من طبقة تسميات البطاقة نفسها (api.js).
+    PM05: {
+      shapes: ['pill', 'tickRing', 'bullet'],
+      data: {
+        value: { ratio: ['collected', 'invoiced'] },
+        rows: { fields: [['collected', 'المحصلة / ريال', '#508c99'], [{ diff: ['invoiced', 'collected'] }, 'غير المحصلة / ريال', '#bf9650']] }
+      }
+    },
+    // roster: يُهمل خطر مشروع حُذف من حالة المشاريع، كما في الجدول.
+    PM06: {
+      shapes: ['riskPyramid', 'statusFiles', 'changeArrow'],
+      data: {
+        roster: true,
+        value: { count: 'risks' },
+        rows: { fields: [[{ count: 'risks', where: { severity: 'high' } }, 'عالٍ', '#e47a33'], [{ count: 'risks', where: { severity: 'medium' } }, 'متوسط', '#d5a524'], [{ count: 'risks', where: { severity: 'low' } }, 'منخفض', '#16a34a']] },
+        // السهم بلا بنود، فلا تحل رسالة «كل القيم صفر» محل رسالة غياب الشهر السابق.
+        byShape: { changeArrow: { rows: null } }
+      }
+    },
+    PM07: {
+      shapes: ['pill', 'changeArrow'],
+      data: {
+        roster: true,
+        value: { count: 'projects' },
+        byShape: {
+          pill: { roster: false, source: 'PM01', rows: { fields: [[{ count: 'projects', where: { status: 'stuck' } }, 'متعثر', '#bc7777'], [{ diff: [{ count: 'projects' }, { count: 'projects', where: { status: 'stuck' } }] }, 'غير متعثر', '#b7c5d3']] } }
+        }
+      }
+    },
+    // مؤشرا الجمعيات: تقارير المانحين في موعدها، وتكلفة البرنامج للمستفيد (رمزهما في القاعدة N06_C، وتراه الأداة D06_C).
+    D06_Cdonorreports: {
+      shapes: ['pill', 'tickRing', 'bullet'],
+      data: {
+        value: { config: true },
+        rows: { fields: [['input2', 'سُلّمت في موعدها', '#508c99'], [{ diff: ['input1', 'input2'] }, 'لم تُسلّم في موعدها', '#bf9650']] }
+      }
+    },
+    D06_Cbeneficiarycost: { shapes: ['changeArrow'], data: { value: { config: true } } },
     // ===== نهاية SH-PM =====
 
     // ===== SH-BD: المبيعات / تنمية الموارد المالية =====
@@ -6115,13 +6180,13 @@ window.DashboardShapeLibrary = (function () {
       const top = list => { const v = Math.max.apply(null, list); return t.pct && v <= 100 ? 100 : v * 1.08 || 1; };
       if (rows.length) {
         const max = top(rows.flatMap(r => [r.value, r.target]));
-        paged(t, rows, 46, m.rows.length > rows.length ? 42 : 20, (box, r) => {
+        paged(t, rows, 46, m.rows.length + m.skipped > rows.length ? 44 : 22, (box, r) => {
           const e = t.el('div', 'sl-row', undefined, box);
           line(t, e, r.label, t.show(r.value) + ' / ' + t.show(r.target));
           bar(e, r.value, r.target, max);
         });
         t.el('div', 'sl-note', 'الخط الداكن هو المستهدف');
-        lacking(t, m.rows.length - rows.length);
+        lacking(t, m.rows.length + m.skipped - rows.length);
         return true;
       }
       if (!has(m.value) || !has(m.target)) return false;
@@ -6250,7 +6315,7 @@ window.DashboardShapeLibrary = (function () {
       const m = t.m, rows = m.rows.filter(r => has(r.value) && has(r.target)).map(r => ({ label: r.label, value: r.value - r.target }));
       if (!rows.length) return false;
       const max = Math.max.apply(null, rows.map(r => Math.abs(r.value)).concat(.0001));
-      paged(t, rows, 40, m.rows.length > rows.length ? 44 : 22, (box, r) => {
+      paged(t, rows, 44, m.rows.length + m.skipped > rows.length ? 46 : 24, (box, r) => {
         const e = t.el('div', 'sl-row', undefined, box), good = r.value === 0 || m.neutral ? null : (r.value < 0) === m.lower;
         line(t, e, r.label, (r.value > 0 ? '+' : '') + t.fmt(r.value) + t.sfx);
         const track = t.el('div', 'sl-track', undefined, e), fill = t.el('i', '', undefined, track), mid = t.el('b', '', undefined, track), size = Math.abs(r.value) / max * 50;
@@ -6262,7 +6327,7 @@ window.DashboardShapeLibrary = (function () {
         mid.style.width = '2px';
       });
       t.el('div', 'sl-note', 'الخط الأوسط هو المخطط؛ الزيادة يساراً والنقص يميناً');
-      lacking(t, m.rows.length - rows.length);
+      lacking(t, m.rows.length + m.skipped - rows.length);
       return true;
     },
 
@@ -6271,7 +6336,7 @@ window.DashboardShapeLibrary = (function () {
       if (!rows.length) return false;
       const max = t.pct && rows[0].value <= 100 ? 100 : rows[0].value || 1;
       const note = (t.m.data.rows || {}).note;
-      paged(t, rows, 38, (note ? 20 : 0) + (t.m.skipped ? 22 : 0), (box, r) => {
+      paged(t, rows, 46, (note ? 24 : 0) + (t.m.skipped ? 24 : 0), (box, r) => {
         const e = t.el('div', 'sl-row', undefined, box);
         line(t, e, r.label, t.show(r.value));
         const track = t.el('div', 'sl-track', undefined, e), fill = t.el('i', '', undefined, track), dot = t.el('i', '', undefined, track), at = r.value / max * 100;
@@ -6334,13 +6399,13 @@ window.DashboardShapeLibrary = (function () {
       if (!rows.length) return false;
       let a = Math.max.apply(null, rows.map(r => r.value).concat(1)), b = Math.max.apply(null, rows.map(r => r.second).concat(1));
       if (spec.sameScale) a = b = Math.max(a, b);
-      const gone = t.m.rows.length - rows.length;
+      const gone = t.m.rows.length + t.m.skipped - rows.length;
       const head = t.el('div', 'sl-line');
       [[spec.valueLabel || '', COLORS[0]], [spec.secondLabel || '', COLORS[1]]].forEach(([label, color], i) => {
         const e = t.el('span', 'sl-note', label, head);
         e.style.cssText = 'flex:1;font-weight:700;text-align:' + (i ? 'end' : 'start') + ';color:' + INK + ';border-bottom:3px solid ' + color;
       });
-      paged(t, rows, 40, gone ? 52 : 30, (box, r) => {
+      paged(t, rows, 44, gone ? 54 : 32, (box, r) => {
         const e = t.el('div', 'sl-row', undefined, box), top = t.el('div', 'sl-line', undefined, e), wing = t.el('div', '', undefined, e);
         const name = t.c.node('span', 'sl-name', r.label);
         name.style.cssText = 'text-align:center';
