@@ -17091,6 +17091,55 @@ function shapeLinks_() {
     // ===== نهاية SH-ST =====
 
     // ===== SH-WH: المستودعات =====
+    WH01: {
+      shapes: ['lollipop', 'stack100', 'halfDonut', 'changeArrow'],
+      data: {
+        value: { sum: ['warehouses', 'value'] },
+        unit: 'ريال',
+        rows: { list: 'warehouses', value: 'value', note: 'القيم بالريال' },
+        // السهم بلا بنود، فلا تحل رسالة «كل القيم صفر» محل رسالة غياب الشهر السابق.
+        byShape: { changeArrow: { rows: null } }
+      }
+    },
+    // معدل الدوران = مجموع المصروف ÷ متوسط المخزون (أول الفترة وآخرها) لكل المستودعات.
+    WH02: {
+      shapes: ['flag', 'bullet', 'changeArrow'],
+      data: { value: { div: [{ sum: ['summary', 'consumedCost'] }, { div: [{ add: [{ sum: ['summary', 'openingValue'] }, { sum: ['summary', 'closingValue'] }] }, 2] }] }, unit: 'مرة' }
+    },
+    // قيمة الصنف = الكمية × تكلفة الوحدة، وتُكتب: التكلفة ÷ (1 ÷ الكمية).
+    WH03: {
+      shapes: ['lollipop', 'stack100'],
+      data: { unit: 'ريال', rows: { list: 'items', value: { div: ['unitCost', { div: [1, 'quantity'] }] }, note: 'قيمة الصنف الراكد بالريال' } }
+    },
+    WH05: {
+      shapes: ['lollipop', 'stack100'],
+      data: { unit: 'ريال', rows: { list: 'items', value: { div: ['unitCost', { div: [1, 'quantity'] }] }, note: 'قيمة الصنف التالف أو المنتهي بالريال' } }
+    },
+    WH06: { shapes: ['bullet', 'changeArrow'], data: { value: { div: ['totalDays', 'requestCount'] } } },
+    // الأعداد فقط بلا نسب: مقام نسبة الأداة هو طلبات WH06، لا مجموع هذه الأجزاء.
+    WH07: {
+      shapes: ['statusFiles'],
+      data: { unit: '', rows: { fields: [['completedOnTime', 'خلال المدة', '#508c99'], ['completedLate', 'مع تأخير', '#bf9650'], ['open', 'مفتوحة', '#788ca3']] } }
+    },
+    // value هنا لا تُعرض: وجودها يجعل رسالة شريط الهدف «يحتاج مستهدفاً» بدل «لم تُدخل بيانات» حين لا يُحدد المستهدف.
+    WH08: {
+      shapes: ['bullet', 'lollipop'],
+      data: { value: { sum: ['warehouses', 'utilization'] }, rows: { list: 'warehouses', value: 'utilization', target: { item: 'target' }, note: 'نسبة الإشغال في كل مستودع' } }
+    },
+    // القسمة على (المسجل ÷ المسجل) تجعل القائمة الفارغة، أو التي لم تُسجَّل فيها أي حالة، «لم تُدخل بيانات» لا أصفاراً.
+    WH09: {
+      shapes: ['statusFiles'],
+      data: {
+        rows: {
+          fields: [
+            [{ div: [{ count: 'warehouses', where: { insurance: 'yes' } }, { div: [{ add: [{ count: 'warehouses', where: { insurance: 'yes' } }, { count: 'warehouses', where: { insurance: 'no' } }, { count: 'warehouses', where: { safety: 'yes' } }, { count: 'warehouses', where: { safety: 'no' } }] }, { add: [{ count: 'warehouses', where: { insurance: 'yes' } }, { count: 'warehouses', where: { insurance: 'no' } }, { count: 'warehouses', where: { safety: 'yes' } }, { count: 'warehouses', where: { safety: 'no' } }] }] }] }, 'تأمين صالح', '#498775'],
+            [{ div: [{ count: 'warehouses', where: { insurance: 'no' } }, { div: [{ add: [{ count: 'warehouses', where: { insurance: 'yes' } }, { count: 'warehouses', where: { insurance: 'no' } }, { count: 'warehouses', where: { safety: 'yes' } }, { count: 'warehouses', where: { safety: 'no' } }] }, { add: [{ count: 'warehouses', where: { insurance: 'yes' } }, { count: 'warehouses', where: { insurance: 'no' } }, { count: 'warehouses', where: { safety: 'yes' } }, { count: 'warehouses', where: { safety: 'no' } }] }] }] }, 'بلا تأمين', '#b87070'],
+            [{ div: [{ count: 'warehouses', where: { safety: 'yes' } }, { div: [{ add: [{ count: 'warehouses', where: { insurance: 'yes' } }, { count: 'warehouses', where: { insurance: 'no' } }, { count: 'warehouses', where: { safety: 'yes' } }, { count: 'warehouses', where: { safety: 'no' } }] }, { add: [{ count: 'warehouses', where: { insurance: 'yes' } }, { count: 'warehouses', where: { insurance: 'no' } }, { count: 'warehouses', where: { safety: 'yes' } }, { count: 'warehouses', where: { safety: 'no' } }] }] }] }, 'سلامة جاهزة', '#498775'],
+            [{ div: [{ count: 'warehouses', where: { safety: 'no' } }, { div: [{ add: [{ count: 'warehouses', where: { insurance: 'yes' } }, { count: 'warehouses', where: { insurance: 'no' } }, { count: 'warehouses', where: { safety: 'yes' } }, { count: 'warehouses', where: { safety: 'no' } }] }, { add: [{ count: 'warehouses', where: { insurance: 'yes' } }, { count: 'warehouses', where: { insurance: 'no' } }, { count: 'warehouses', where: { safety: 'yes' } }, { count: 'warehouses', where: { safety: 'no' } }] }] }] }, 'سلامة غير جاهزة', '#b87070']
+          ]
+        }
+      }
+    },
     // ===== نهاية SH-WH =====
 
     // ===== SH-RK: المخاطر / الحوكمة والامتثال =====
