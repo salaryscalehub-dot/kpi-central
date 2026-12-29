@@ -14355,7 +14355,7 @@ function riskNormalizeSettings_(result) {
       item.dependencies = ['RK05'];
       item.performanceDirection = 'higher';
       item.unit = 'ملاحظة / %';
-      if (!['stackedColumns', 'table'].concat(shapeLinked_(item.indicatorCode)).includes(item.displayShape)) item.displayShape = 'stackedColumns';
+      if (!['stackedColumns', 'table', 'columns', 'stackedHorizontal'].concat(shapeLinked_(item.indicatorCode)).includes(item.displayShape)) item.displayShape = 'stackedColumns';
       item.requiredData = 'اسم الإدارة وإجمالي الملاحظات من RK05؛ وعدد الملاحظات قيد المعالجة فقط.';
       item.formula = 'المعالجة = إجمالي الملاحظات − قيد المعالجة؛ نسبة المعالجة = المعالجة ÷ الإجمالي × 100.';
       item.measurementBasis = 'إجمالي الملاحظات حسب الإدارة من RK05، وعدد الملاحظات قيد المعالجة في نهاية الشهر.';
@@ -16906,7 +16906,81 @@ function shapeLinks_() {
     // ===== نهاية SH-PU =====
 
     // ===== SH-FI: الشؤون المالية / الاستدامة المالية =====
-    // FI01–FI04 وFI24 بلا أشكال جديدة حتى قرار عبدالرحمن: بنيتها تختلف بين القطاعين بالرمز نفسه، أو تُحسب من سجل أكثر من مؤشر.
+    // FI01 وFI02 وFI04 تختلف بنيتها أو حسابها في الجمعيات بالرمز نفسه، فلها وصف nonprofit.
+    FI01: {
+      shapes: ['changeArrow'],
+      data: { value: 'revenue' },
+      // المصادر يسميها المستخدم وقد تطول، فلا شريط مكدّس: مفتاحه لا يتسع في البطاقة الصغيرة. والمصاصة على صفحات.
+      nonprofit: {
+        shapes: ['lollipop', 'changeArrow'],
+        data: {
+          value: { sum: ['items', 'amount'] },
+          rows: { list: 'items', value: 'amount', note: 'إيراد كل مصدر بالريال' },
+          byShape: { changeArrow: { rows: null } }
+        }
+      }
+    },
+    // المصروف قد يكون سالباً في القطاع الخاص: الكبسولة تكتب رسالة بدل الرسم، والسهم لمجموع القيمتين، وهو قيمة المؤشر في الأداة.
+    FI02: {
+      shapes: ['pill', 'changeArrow'],
+      data: {
+        value: { add: ['administrative', 'operating'] },
+        rows: { fields: [['administrative', 'إدارية / ريال', '#508c99'], ['operating', 'تشغيلية / ريال', '#bf9650']] },
+        byShape: { changeArrow: { rows: null } }
+      },
+      nonprofit: {
+        shapes: ['lollipop', 'stack100', 'halfDonut', 'changeArrow'],
+        data: {
+          value: { sum: ['items', 'amount'] },
+          // الفئات الثلاث المقترحة، وما أضافه المستخدم مجموعاً، فيبقى المفتاح أربعة أسطر. والمصاصة تعرض الفئات كلها.
+          rows: { fields: [
+            [{ sum: ['items', 'amount'], where: { name: 'البرامج والأنشطة' } }, 'البرامج والأنشطة', '#508c99'],
+            [{ sum: ['items', 'amount'], where: { name: 'الإدارية والعمومية' } }, 'الإدارية والعمومية', '#bf9650'],
+            [{ sum: ['items', 'amount'], where: { name: 'جمع الأموال' } }, 'جمع الأموال', '#294b68'],
+            [{ diff: [{ sum: ['items', 'amount'] }, { sum: ['items', 'amount'], where: { name: ['البرامج والأنشطة', 'الإدارية والعمومية', 'جمع الأموال'] } }] }, 'فئات أخرى', '#c3cfda']
+          ] },
+          byShape: { lollipop: { rows: { list: 'items', value: 'amount', note: 'مصروف كل فئة بالريال' } }, changeArrow: { rows: null } }
+        }
+      }
+    },
+    // الفعلي من سجل FI02: قائمة في الجمعيات وحقلان في القطاع الخاص. والموازنة رقم واحد، أو مجموع بنود في السجلات القديمة.
+    // النسبة سالبة حين يقل الصرف عن الموازنة، فلا شكل يبدأ من الصفر: الانحراف بالريال، والسهم بالنسبة.
+    FI03: {
+      shapes: ['deviation', 'changeArrow'],
+      data: {
+        value: {
+          ratio: [
+            { diff: [{ of: 'FI02', value: { first: [{ sum: ['items', 'amount'] }, { add: ['administrative', 'operating'] }] } }, { first: ['budget', { sum: ['items', 'budget'] }] }] },
+            { first: ['budget', { sum: ['items', 'budget'] }] }
+          ]
+        },
+        byShape: {
+          deviation: {
+            unit: 'ريال',
+            rows: { fields: [[{ of: 'FI02', value: { first: [{ sum: ['items', 'amount'] }, { add: ['administrative', 'operating'] }] } }, 'الفعلي عن الموازنة / ريال', '', { first: ['budget', { sum: ['items', 'budget'] }] }]] }
+          }
+        }
+      }
+    },
+    // لا سجل لـFI04 وFI24، فيُقرآن من سجل FI02. القطاع الخاص يقسم على الإيرادات، والجمعيات على إجمالي المصروفات.
+    FI04: {
+      shapes: ['bullet', 'changeArrow'],
+      data: { source: 'FI02', value: { ratio: ['administrative', { of: 'FI01', value: 'revenue' }] } },
+      nonprofit: {
+        // العنوان أربعة أسطر، فلا يتسع معه السهم.
+        shapes: ['pill', 'bullet'],
+        data: {
+          source: 'FI02',
+          value: { ratio: [{ sum: ['items', 'amount'], where: { name: 'الإدارية والعمومية' }, must: true }, { sum: ['items', 'amount'] }] },
+          byShape: {
+            pill: { rows: { fields: [
+              [{ sum: ['items', 'amount'], where: { name: 'الإدارية والعمومية' }, must: true }, 'إدارية / ريال', '#508c99'],
+              [{ diff: [{ sum: ['items', 'amount'] }, { sum: ['items', 'amount'], where: { name: 'الإدارية والعمومية' }, must: true }] }, 'غيرها / ريال', '#b7c5d3']
+            ] } }
+          }
+        }
+      }
+    },
     // FI05 تاريخ، فيبقى كما هو.
     FI06: {
       shapes: ['pill', 'tickRing', 'bullet'],
@@ -16962,7 +17036,7 @@ function shapeLinks_() {
         rows: { fields: [['administrativePayroll', 'إداريون / ريال', '#508c99'], [{ diff: ['totalPayroll', 'administrativePayroll'] }, 'غيرهم / ريال', '#b7c5d3']] }
       }
     },
-    // للجمعيات وحدها: FI21 وFI22 وFI23.
+    // للجمعيات وحدها: FI21 وFI22 وFI23 وFI24.
     FI21: { shapes: ['flag', 'bullet', 'changeArrow'], data: { value: 'months' } },
     // المحقق قد يتجاوز المطلوب، فلا كبسولة ولا مربعات مئة.
     FI22: { shapes: ['liquid', 'thermo', 'bullet'], data: { value: { ratio: ['achieved', 'required'] } } },
@@ -16970,13 +17044,36 @@ function shapeLinks_() {
       shapes: ['lollipop', 'stack100', 'changeArrow'],
       data: {
         value: { sum: ['items', 'value'] },
-        rows: { list: 'items', value: 'value', note: 'قيمة كل صنف بالريال' },
+        rows: { list: 'items', value: 'value', note: 'قيمة كل صنف بالريال', none: 'لا توجد تبرعات عينية مسجلة' },
         byShape: { changeArrow: { rows: null } }
+      }
+    },
+    FI24: {
+      shapes: ['pill', 'tickRing', 'flag', 'bullet'],
+      data: {
+        source: 'FI02',
+        value: { ratio: [{ sum: ['items', 'amount'], where: { name: 'البرامج والأنشطة' }, must: true }, { sum: ['items', 'amount'] }] },
+        byShape: {
+          pill: { rows: { fields: [
+            [{ sum: ['items', 'amount'], where: { name: 'البرامج والأنشطة' }, must: true }, 'البرامج / ريال', '#508c99'],
+            [{ diff: [{ sum: ['items', 'amount'] }, { sum: ['items', 'amount'], where: { name: 'البرامج والأنشطة' }, must: true }] }, 'غيرها / ريال', '#b7c5d3']
+          ] } }
+        }
       }
     },
     // ===== نهاية SH-FI =====
 
     // ===== SH-IT: تقنية المعلومات =====
+    IT01: {
+      shapes: ['pill', 'tickRing', 'statusFiles', 'bullet'],
+      data: {
+        value: { ratio: [{ diff: [{ of: 'IT02', value: { sum: ['categories', 'count'], where: {} } }, 'pending'], positive: true }, { of: 'IT02', value: { sum: ['categories', 'count'], where: {} } }] },
+        rows: { fields: [[{ diff: [{ of: 'IT02', value: { sum: ['categories', 'count'], where: {} } }, 'pending'], positive: true }, 'منجزة', '#508c99'], ['pending', 'مفتوحة', '#b7c5d3']] },
+        byShape: {
+          statusFiles: { rows: { fields: [[{ diff: [{ of: 'IT02', value: { sum: ['categories', 'count'], where: {} } }, 'pending'], positive: true }, 'منجزة', '#498775'], [{ diff: ['pending', 'overdue'], positive: true }, 'مفتوحة غير متأخرة', '#516e96'], ['overdue', 'مفتوحة متأخرة', '#b87070']] } }
+        }
+      }
+    },
     IT02: {
       shapes: ['lollipop', 'stack100', 'rose', 'changeArrow'],
       data: {
@@ -17097,7 +17194,6 @@ function shapeLinks_() {
     // ===== نهاية SH-PM =====
 
     // ===== SH-BD: المبيعات / تنمية الموارد المالية =====
-    // BD03 وBD09 وBD22 بلا أشكال جديدة: تُحسب من سجل مؤشر آخر (BD03 في الجمعيات من مراحل BD02، والأخيران من مبيعات BD01).
     // BD05 تصنيفان مستقلان لا يُجمعان ولا يُرتّبان معاً، وBD24 تواريخ؛ فيبقيان كما هما.
     // BD01: بلا ميزان، لأنه يُقص في بطاقة 1×1 للجمعيات (العنوان ثلاثة أسطر).
     BD01: { shapes: ['bullet', 'flag', 'changeArrow'], data: { value: 'sales', unit: 'ريال' } },
@@ -17108,6 +17204,34 @@ function shapeLinks_() {
         unit: '',
         rows: { list: 'stages', value: 'count', second: 'amount', valueLabel: 'العدد', secondLabel: 'القيمة / ريال' },
         byShape: { lollipop: { unit: 'ريال', rows: { list: 'stages', value: 'amount', note: 'قيمة كل مرحلة بالريال' } } }
+      }
+    },
+    // في الجمعيات بلا سجل: من مرحلتي «مقبولة» و«مرفوضة» في BD02، بالرمز ثم بالاسم كما في bd03FromStages (BD.html).
+    BD03: {
+      shapes: ['pill', 'tickRing', 'bullet'],
+      data: {
+        value: { ratio: ['won', { add: ['won', 'lost'] }] },
+        rows: { fields: [['won', 'رابحة', '#508c99'], ['lost', 'خاسرة', '#bf9650']] }
+      },
+      nonprofit: {
+        data: {
+          source: 'BD02',
+          value: {
+            ratio: [
+              { first: [{ sum: ['stages', 'count'], where: { id: 'stage3' }, must: true }, { sum: ['stages', 'count'], where: { name: 'مقبولة' }, must: true }] },
+              { add: [
+                { first: [{ sum: ['stages', 'count'], where: { id: 'stage3' }, must: true }, { sum: ['stages', 'count'], where: { name: 'مقبولة' }, must: true }] },
+                { first: [{ sum: ['stages', 'count'], where: { id: 'stage4' }, must: true }, { sum: ['stages', 'count'], where: { name: 'مرفوضة' }, must: true }] }
+              ] }
+            ]
+          },
+          rows: {
+            fields: [
+              [{ first: [{ sum: ['stages', 'count'], where: { id: 'stage3' }, must: true }, { sum: ['stages', 'count'], where: { name: 'مقبولة' }, must: true }] }, 'مقبولة', '#508c99'],
+              [{ first: [{ sum: ['stages', 'count'], where: { id: 'stage4' }, must: true }, { sum: ['stages', 'count'], where: { name: 'مرفوضة' }, must: true }] }, 'مرفوضة', '#bf9650']
+            ]
+          }
+        }
       }
     },
     // «عملاء جدد» و«عملاء حاليون» تصيران «متبرعون جدد» و«متبرعون متكررون» في الجمعيات من طبقة تسميات البطاقة نفسها (api.js).
@@ -17136,7 +17260,9 @@ function shapeLinks_() {
     },
     // العدد هو أساس التقييم والمستهدف. «عميل جديد» تصير «جهة جديدة» في الجمعيات.
     BD08: { shapes: ['bullet', 'flag', 'changeArrow'], data: { value: 'customers', unit: 'عميل جديد' } },
-    // للجمعيات وحدها: BD21 وBD23.
+    // للقطاع الخاص وحده.
+    BD09: { shapes: ['flag', 'bullet', 'changeArrow'], data: { value: { div: [{ of: 'BD01', value: 'sales' }, 'headcount'] }, unit: 'ريال' } },
+    // للجمعيات وحدها: BD21 وBD22 وBD23.
     BD21: {
       shapes: ['peopleRow', 'pill', 'tickRing', 'bullet'],
       data: {
@@ -17144,6 +17270,7 @@ function shapeLinks_() {
         rows: { fields: [['returningDonors', 'تبرعوا مجدداً', '#508c99'], [{ diff: ['previousDonors', 'returningDonors'] }, 'لم يتبرعوا مجدداً', '#b7c5d3']] }
       }
     },
+    BD22: { shapes: ['bullet', 'changeArrow'], data: { value: { div: ['fundraisingExpenses', { of: 'BD01', value: 'sales' }] }, unit: 'ريال لكل ريال' } },
     // بلا أشكال الأجزاء: نسبها من مجموع الخمسة، ونسبة الأداة من التبرعات كلها.
     BD23: {
       shapes: ['lollipop', 'changeArrow'],
@@ -17199,6 +17326,26 @@ function shapeLinks_() {
         }
       }
     },
+    // كما في الأداة: القضايا القائمة وحدها، من سجل LG02.
+    LG03: {
+      shapes: ['changeArrow', 'lollipop'],
+      data: {
+        source: 'LG02',
+        value: { sum: ['againstCases', 'claimAmount'], where: { status: 'open' } },
+        unit: 'ريال',
+        rows: { list: 'againstCases', where: { status: 'open' }, value: 'claimAmount', note: 'مبالغ المطالبات بالريال', none: 'لا توجد قضايا قائمة' }
+      }
+    },
+    // كما في الأداة: القضايا القائمة وحدها، من سجل LG01.
+    LG04: {
+      shapes: ['changeArrow', 'lollipop'],
+      data: {
+        source: 'LG01',
+        value: { sum: ['companyCases', 'claimAmount'], where: { status: 'open' } },
+        unit: 'ريال',
+        rows: { list: 'companyCases', where: { status: 'open' }, value: 'claimAmount', note: 'مبالغ المطالبات بالريال', none: 'لا توجد قضايا قائمة' }
+      }
+    },
     LG06: { shapes: ['bullet', 'changeArrow'], data: { value: { div: ['totalReviewDays', 'reviewCount'] }, unit: 'يوم عمل' } },
     LG07: {
       shapes: ['statusFiles', 'pill', 'tickRing', 'bullet'],
@@ -17208,11 +17355,32 @@ function shapeLinks_() {
         byShape: { pill: { rows: { fields: [['completed', 'منجزة', '#508c99'], ['open', 'مفتوحة', '#b7c5d3']] } } }
       }
     },
-    LG09: { shapes: ['lollipop', 'stack100'], data: { rows: { list: 'violations', value: 'fineAmount', note: 'قيمة الغرامات بالريال' } } },
+    LG08: { shapes: ['bullet', 'changeArrow'], data: { value: { div: ['totalResponseDays', { of: 'LG07', value: 'completed' }] }, unit: 'يوم عمل' } },
+    LG09: {
+      shapes: ['lollipop', 'stack100', 'changeArrow'],
+      data: {
+        value: { sum: ['violations', 'fineAmount'], where: {} },
+        unit: 'ريال',
+        rows: { list: 'violations', value: 'fineAmount', note: 'قيمة الغرامات بالريال', none: 'لا توجد مخالفات مسجلة' }
+      }
+    },
     // ===== نهاية SH-LG =====
 
     // ===== SH-ST: الاستراتيجية =====
-    // السجل هو الشهر كله (whole). وST01–ST03 بلا أشكال هنا: نتيجتها من أوزان الأهداف واتجاه مؤشراتها، وهما في إعداد الخطة لا في سجل الشهر.
+    // ST01–ST03: النتيجة التي حسبتها الشاشة نفسها (results) من أوزان الأهداف واتجاه مؤشراتها، والمستهدف 100 كما في بطاقاتها.
+    ST01: {
+      shapes: ['tickRing', 'bullet', 'changeArrow'],
+      data: { results: true, value: 'overall', target: 100, unit: '%' }
+    },
+    ST02: {
+      shapes: ['lollipop', 'bullet'],
+      data: { results: true, unit: '%', rows: { list: 'goals', value: 'score', target: 100, note: 'نسبة تحقيق كل هدف' } }
+    },
+    ST03: {
+      shapes: ['lollipop'],
+      data: { results: true, unit: '%', rows: { list: 'kpis', label: ['name', 'goal'], join: ' — ', value: 'result', note: 'نتيجة تحقيق كل مؤشر' } }
+    },
+    // ST04–ST07: السجل هو الشهر كله (whole).
     // الأعداد بـcount: الشهر المسجل بلا مخاطر أو مبادرات صفر كما تعرضه الأداة، والشهر غير المسجل «لم تُدخل بيانات».
     ST04: {
       shapes: ['statusFiles', 'riskPyramid', 'statusBadges', 'stack100', 'changeArrow'],
@@ -17250,7 +17418,7 @@ function shapeLinks_() {
         rows: { list: 'initiatives', value: 'budget', second: 'expenditure', valueLabel: 'الموازنة / ريال', secondLabel: 'المصروفات / ريال', sameScale: true },
         byShape: {
           deviation: { rows: { list: 'initiatives', value: 'expenditure', target: 'budget' } },
-          lollipop: { unit: '%', rows: { list: 'initiatives', value: { ratio: ['expenditure', 'budget'] }, note: 'نسبة المصروفات من الموازنة' } }
+          lollipop: { unit: '%', rows: { list: 'initiatives', value: { ratio: ['expenditure', 'budget'] }, note: 'نسبة المصروفات من الموازنة', zero: ['budget', 'بموازنة صفر، بلا نسبة'] } }
         }
       }
     },
@@ -17330,7 +17498,14 @@ function shapeLinks_() {
         }
       }
     },
-    RK02: { shapes: ['lollipop', 'stack100'], data: { rows: { list: 'violations', value: 'fineAmount', note: 'مبالغ الغرامات بالريال' } } },
+    // السهم لإجمالي الغرامات كما تجمعه الأداة: الشهر المسجل بلا مخالفات صفر، والمخالفة بلا مبلغ صفر.
+    RK02: {
+      shapes: ['lollipop', 'stack100', 'changeArrow'],
+      data: {
+        rows: { list: 'violations', value: 'fineAmount', note: 'مبالغ الغرامات بالريال', none: 'لا توجد مخالفات مسجلة' },
+        byShape: { changeArrow: { value: { sum: ['violations', { first: ['fineAmount', 0] }], where: {} }, unit: 'ريال', rows: null } }
+      }
+    },
     // نسبة المعالجة = (مجموع الملاحظات − مجموع قيد المعالجة) ÷ مجموع الملاحظات، لكل الإدارات معاً.
     RK03: {
       shapes: ['tickRing', 'bullet', 'pill', 'lollipop', 'changeArrow'],
@@ -17370,6 +17545,17 @@ function shapeLinks_() {
     RK22: { shapes: ['waffle', 'pill', 'bullet', 'changeArrow'], data: { value: { ratio: ['met', 'total'] }, byShape: { pill: { rows: { fields: [['met', 'مستوفاة', '#508c99'], [{ diff: ['total', 'met'] }, 'غير مستوفاة', '#bf9650']] } } } } },
     RK23: { shapes: ['waffle', 'pill', 'bullet', 'changeArrow'], data: { value: { ratio: ['met', 'total'] }, byShape: { pill: { rows: { fields: [['met', 'مستوفاة', '#508c99'], [{ diff: ['total', 'met'] }, 'غير مستوفاة', '#bf9650']] } } } } },
     RK24: { shapes: ['waffle', 'pill', 'bullet', 'changeArrow'], data: { value: { ratio: ['met', 'total'] }, byShape: { pill: { rows: { fields: [['met', 'مستوفاة', '#508c99'], [{ diff: ['total', 'met'] }, 'غير مستوفاة', '#bf9650']] } } } } },
+    // RK25 بلا سجل يخصه: متوسط نسب المعايير الثلاثة من سجلاتها للشهر نفسه، ونقص واحد منها يعني بلا قيمة.
+    RK25: {
+      shapes: ['arcs3', 'bullet', 'flag', 'changeArrow'],
+      data: {
+        whole: true,
+        value: { div: [{ add: [{ of: 'RK22', value: { ratio: ['met', 'total'] } }, { of: 'RK23', value: { ratio: ['met', 'total'] } }, { of: 'RK24', value: { ratio: ['met', 'total'] } }] }, 3] },
+        byShape: {
+          arcs3: { rows: { fields: [[{ of: 'RK22', value: { ratio: ['met', 'total'] } }, 'الامتثال والالتزام', '#2e5a72'], [{ of: 'RK23', value: { ratio: ['met', 'total'] } }, 'الشفافية والإفصاح', '#508c99'], [{ of: 'RK24', value: { ratio: ['met', 'total'] } }, 'السلامة المالية', '#bf9650']] } }
+        }
+      }
+    },
     RK26: { shapes: ['liquid', 'flag', 'pill', 'changeArrow'], data: { value: { ratio: ['uploaded', 'required'] }, byShape: { pill: { rows: { fields: [['uploaded', 'مرفوعة', '#508c99'], [{ diff: ['required', 'uploaded'] }, 'غير مرفوعة', '#bf9650']] } } } } },
     RK27: { shapes: ['peopleRow', 'flag', 'bullet', 'changeArrow'], data: { value: 'members' } },
     RK29: { shapes: ['pill', 'bullet', 'changeArrow'], data: { value: { ratio: ['updated', 'mandatory'] }, byShape: { pill: { rows: { fields: [['updated', 'محدّثة', '#508c99'], [{ diff: ['mandatory', 'updated'] }, 'غير محدّثة', '#bf9650']] } } } } },
@@ -17377,7 +17563,7 @@ function shapeLinks_() {
 
     // ===== SH-SS: الموارد والخدمات المشتركة =====
     // SS07 أسماء وتواريخ انتهاء بلا قيم، فيبقى جدولاً.
-    // SS02 وSS03 وSS08 بلا أشكال جديدة حتى قرار المدير: سطر «القياس السابق» يظهر مع الشكل الجديد بقيمة واحدة من قيمها أو بوحدة مختلطة.
+    // noPrevious في SS02 وSS03 وSS08: سطر «القياس السابق» يعرض قيمة واحدة من قيمها أو بوحدة مختلطة، فيُخفى مع الأشكال الجديدة (باعتماد عبدالرحمن).
     SS01: {
       shapes: ['butterfly', 'lollipop', 'peopleRow', 'changeArrow'],
       data: {
@@ -17388,9 +17574,16 @@ function shapeLinks_() {
         byShape: { peopleRow: { rows: null }, changeArrow: { rows: null } }
       }
     },
+    SS02: { shapes: ['pill'], noPrevious: true, data: { rows: { fields: [['hires', 'التعيينات', '#508c99'], ['leavers', 'المغادرون', '#bf9650']] } } },
+    SS03: { shapes: ['changeArrow'], noPrevious: true, data: { value: 'increaseAmount', unit: 'ريال' } },
     SS04: { shapes: ['liquid', 'flag', 'waffle'], data: { value: { ratio: ['digitizedProcedures', 'eligibleProcedures'] } } },
     SS05: { shapes: ['bullet', 'changeArrow'], data: { value: 'overtimeAmount' } },
     SS06: { shapes: ['bullet', 'changeArrow'], data: { value: 'cost' } },
+    SS08: {
+      shapes: ['statusFiles', 'halfDonut', 'stack100'],
+      noPrevious: true,
+      data: { rows: { fields: [['valid', 'سارية', '#16a34a'], ['expiring', 'خلال 30 يوماً', '#d5a524'], ['expired', 'منتهية', '#c94b4b']] } }
+    },
     // السهم لعدد المخالفات (count): الشهر المسجل بلا مخالفات صفر كما تعرضه الأداة.
     SS09: {
       shapes: ['lollipop', 'stack100', 'changeArrow'],
@@ -17398,8 +17591,8 @@ function shapeLinks_() {
         value: { count: 'violations' },
         unit: 'مخالفة',
         byShape: {
-          lollipop: { unit: 'ريال', rows: { list: 'violations', value: 'amount', note: 'قيمة الغرامات بالريال' } },
-          stack100: { unit: 'ريال', rows: { list: 'violations', value: 'amount' } }
+          lollipop: { unit: 'ريال', rows: { list: 'violations', value: 'amount', note: 'قيمة الغرامات بالريال', none: 'لا توجد مخالفات جديدة' } },
+          stack100: { unit: 'ريال', rows: { list: 'violations', value: 'amount', none: 'لا توجد مخالفات جديدة' } }
         }
       }
     },
@@ -17441,11 +17634,11 @@ function shapeLinks_() {
     // ===== نهاية SH-SS =====
 
     // ===== SH-BN: المستفيدون والتطوع =====
-    // بلا أشكال جديدة حتى قرار المدير: BN05 اسم بنده فئة ومنطقة معاً والربط يقرأ حقلاً واحداً،
+    // بلا أشكال جديدة، فيبقيان كما هما (جولة 2026-12-29):
     // وBN07 قيمتان بوحدتين وسطر «القياس السابق» يظهر معه فارغاً، وBN08 حاصل ضرب من سجلين.
     BN01: { shapes: ['bullet', 'peopleRow', 'changeArrow', 'flag'], data: { value: 'beneficiaries' } },
     BN02: { shapes: ['stars', 'tickRing', 'bullet'], data: { value: 'satisfaction' } },
-    BN03: { shapes: ['bullet', 'changeArrow'], data: { value: { div: ['totalDays', 'requests'] } } },
+    BN03: { shapes: ['bullet', 'changeArrow'], data: { value: { div: ['totalDays', 'requests'] }, zeroBase: ['requests', 'لا طلبات معالجة هذا الشهر، فلا متوسط.'] } },
     // القمع يعرض الأعداد لا النسبة، فبلا وحدة.
     BN04: {
       shapes: ['peopleRow', 'pill', 'flowFunnel', 'bullet'],
@@ -17454,6 +17647,12 @@ function shapeLinks_() {
         rows: { fields: [['empowered', 'تحولوا إلى التمكين', '#508c99'], [{ diff: ['targeted', 'empowered'] }, 'لم يتحولوا بعد', '#bf9650']] },
         byShape: { flowFunnel: { unit: '', rows: { fields: [['targeted', 'المستهدفون بالتمكين'], ['empowered', 'المتحولون']] } } }
       }
+    },
+    // الفئة قد تتكرر في أكثر من منطقة، فالاسم منهما معاً كما في أعمدة المؤشر وحلقته.
+    // بلا الوردة: يُقص مفتاحها مع هذه الأسماء، ومع أقل من ثلاثة بنود تكتب «لم تُدخل بيانات».
+    BN05: {
+      shapes: ['lollipop', 'stack100'],
+      data: { rows: { list: 'items', label: ['name', 'region'], value: 'count', note: 'عدد المستفيدين', none: 'لا توجد بيانات توزيع مسجلة' } }
     },
     BN06: {
       shapes: ['pill', 'statusFiles', 'waffle'],
@@ -17483,7 +17682,8 @@ function shapeLinks_() {
 
 function shapeLinked_(code) {
   const link = shapeLinks_()[code];
-  return link && Array.isArray(link.shapes) ? link.shapes : [];
+  // الخادم يقبل أشكال القطاعين للرمز؛ والصفحة لا تعرض إلا أشكال قطاع المنشأة.
+  return link ? (link.shapes || []).concat((link.nonprofit || {}).shapes || []) : [];
 }
 
 
