@@ -5,7 +5,7 @@
 <!-- مولَّد آلياً بواسطة tools/port/build.mjs من legacy/dashboard — لا تعدّله يدوياً. -->
 <meta name="robots" content="noindex, nofollow">
 <script src="config.js"></script>
-<script src="legacy/server.js?v=ed2ff87a21"></script>
+<script src="legacy/server.js?v=99a0132e46"></script>
 <script src="api.js?v=3a7826bbf2"></script>
 <script src="support.js?v=5d093a8e5e" defer></script>
   <base target="_top">
@@ -2846,6 +2846,22 @@ body #pmDashboard .pm-project-name { margin-bottom: 2px; line-height: 1.35; }
 .dashboard-surface .fin-bars .fin-bar-line { margin-bottom: 1px; }
 /* TP7: سطر «المستحق / المحصل» تحت الحلقة لا يتداخل مع التذييل. */
 .dashboard-surface .fin-collection-values { flex-shrink: 0; flex-wrap: wrap; row-gap: 2px; }
+/* SH-FI-03: صفحات أشرطة الحسابات، ومختصر أرقام أعمار الذمم في البطاقة الضيقة. */
+.dashboard-surface .fin-bars > [hidden], .dashboard-surface .hrd-bar .fin-short { display: none; }
+@container dashboard-card (max-width: 360px) {
+  .dashboard-surface .hrd-bar .fin-full { display: none; }
+  .dashboard-surface .hrd-bar .fin-short { display: inline; }
+}
+/* SH-FI-03: عمود الأشرطة لا يزيد على عرض البطاقة الضيقة، فلا يُقص أول رقم من الرصيد. */
+.dashboard-surface .hrd-card[data-code="FI07"] .fin-bars { grid-template-columns: repeat(auto-fill, minmax(min(190px, 100%), 1fr)); }
+/* SH-FI-03: مفتاح حلقة التحصيل: تُضغط المسافات في البطاقة الضيقة فيظهر سطراه كاملين فوق سطر المبالغ. */
+@container dashboard-card (max-width: 260px) {
+  .dashboard-surface .hrd-card[data-code="FI08"] .hrd-body { gap: 2px; }
+  .dashboard-surface .hrd-card[data-code="FI08"] .hrd-services { gap: 3px; }
+  .dashboard-surface .hrd-card[data-code="FI08"] .hrd-service-list { padding-top: 0; }
+  .dashboard-surface .hrd-card[data-code="FI08"] .hrd-services > .hrd-donut { min-height: 46px; }
+  .dashboard-surface .hrd-card[data-code="FI08"] .fin-collection-values { margin-top: 0; line-height: 1.3; }
+}
 </style>
 <style>
 /* TP7: الحلقة مع قائمتها في البطاقة الضيقة: أصغر وأقل تباعداً، فلا تلتصق بالعنوان ولا بالتذييل. */
@@ -4242,7 +4258,7 @@ overlayColumns: 'أشرطة مقارنة متراكبة عمودية',
     PU05: ['withinSla', 'completed'],
     PU06: ['compliantOrders', 'eligibleOrders'],
     PU07: ['automated', 'completed'],
-    PU10: ['onTime', 'delivered'],
+    PU10: ['onTime', 'dueOrders'],
     PU11: ['acceptedFirstTime', 'inspected'],
 
     FI06: ['completed', 'required'],
@@ -5703,7 +5719,81 @@ function shapeLinks_() {
     // ===== نهاية SH-PU =====
 
     // ===== SH-FI: الشؤون المالية / الاستدامة المالية =====
-    // FI01–FI04 وFI24 بلا أشكال جديدة حتى قرار عبدالرحمن: بنيتها تختلف بين القطاعين بالرمز نفسه، أو تُحسب من سجل أكثر من مؤشر.
+    // FI01 وFI02 وFI04 تختلف بنيتها أو حسابها في الجمعيات بالرمز نفسه، فلها وصف nonprofit.
+    FI01: {
+      shapes: ['changeArrow'],
+      data: { value: 'revenue' },
+      // المصادر يسميها المستخدم وقد تطول، فلا شريط مكدّس: مفتاحه لا يتسع في البطاقة الصغيرة. والمصاصة على صفحات.
+      nonprofit: {
+        shapes: ['lollipop', 'changeArrow'],
+        data: {
+          value: { sum: ['items', 'amount'] },
+          rows: { list: 'items', value: 'amount', note: 'إيراد كل مصدر بالريال' },
+          byShape: { changeArrow: { rows: null } }
+        }
+      }
+    },
+    // المصروف قد يكون سالباً في القطاع الخاص: الكبسولة تكتب رسالة بدل الرسم، والسهم لمجموع القيمتين، وهو قيمة المؤشر في الأداة.
+    FI02: {
+      shapes: ['pill', 'changeArrow'],
+      data: {
+        value: { add: ['administrative', 'operating'] },
+        rows: { fields: [['administrative', 'إدارية / ريال', '#508c99'], ['operating', 'تشغيلية / ريال', '#bf9650']] },
+        byShape: { changeArrow: { rows: null } }
+      },
+      nonprofit: {
+        shapes: ['lollipop', 'stack100', 'halfDonut', 'changeArrow'],
+        data: {
+          value: { sum: ['items', 'amount'] },
+          // الفئات الثلاث المقترحة، وما أضافه المستخدم مجموعاً، فيبقى المفتاح أربعة أسطر. والمصاصة تعرض الفئات كلها.
+          rows: { fields: [
+            [{ sum: ['items', 'amount'], where: { name: 'البرامج والأنشطة' } }, 'البرامج والأنشطة', '#508c99'],
+            [{ sum: ['items', 'amount'], where: { name: 'الإدارية والعمومية' } }, 'الإدارية والعمومية', '#bf9650'],
+            [{ sum: ['items', 'amount'], where: { name: 'جمع الأموال' } }, 'جمع الأموال', '#294b68'],
+            [{ diff: [{ sum: ['items', 'amount'] }, { sum: ['items', 'amount'], where: { name: ['البرامج والأنشطة', 'الإدارية والعمومية', 'جمع الأموال'] } }] }, 'فئات أخرى', '#c3cfda']
+          ] },
+          byShape: { lollipop: { rows: { list: 'items', value: 'amount', note: 'مصروف كل فئة بالريال' } }, changeArrow: { rows: null } }
+        }
+      }
+    },
+    // الفعلي من سجل FI02: قائمة في الجمعيات وحقلان في القطاع الخاص. والموازنة رقم واحد، أو مجموع بنود في السجلات القديمة.
+    // النسبة سالبة حين يقل الصرف عن الموازنة، فلا شكل يبدأ من الصفر: الانحراف بالريال، والسهم بالنسبة.
+    FI03: {
+      shapes: ['deviation', 'changeArrow'],
+      data: {
+        value: {
+          ratio: [
+            { diff: [{ of: 'FI02', value: { first: [{ sum: ['items', 'amount'] }, { add: ['administrative', 'operating'] }] } }, { first: ['budget', { sum: ['items', 'budget'] }] }] },
+            { first: ['budget', { sum: ['items', 'budget'] }] }
+          ]
+        },
+        byShape: {
+          deviation: {
+            unit: 'ريال',
+            rows: { fields: [[{ of: 'FI02', value: { first: [{ sum: ['items', 'amount'] }, { add: ['administrative', 'operating'] }] } }, 'الفعلي عن الموازنة / ريال', '', { first: ['budget', { sum: ['items', 'budget'] }] }]] }
+          }
+        }
+      }
+    },
+    // لا سجل لـFI04 وFI24، فيُقرآن من سجل FI02. القطاع الخاص يقسم على الإيرادات، والجمعيات على إجمالي المصروفات.
+    FI04: {
+      shapes: ['bullet', 'changeArrow'],
+      data: { source: 'FI02', value: { ratio: ['administrative', { of: 'FI01', value: 'revenue' }] } },
+      nonprofit: {
+        // العنوان أربعة أسطر، فلا يتسع معه السهم.
+        shapes: ['pill', 'bullet'],
+        data: {
+          source: 'FI02',
+          value: { ratio: [{ sum: ['items', 'amount'], where: { name: 'الإدارية والعمومية' }, must: true }, { sum: ['items', 'amount'] }] },
+          byShape: {
+            pill: { rows: { fields: [
+              [{ sum: ['items', 'amount'], where: { name: 'الإدارية والعمومية' }, must: true }, 'إدارية / ريال', '#508c99'],
+              [{ diff: [{ sum: ['items', 'amount'] }, { sum: ['items', 'amount'], where: { name: 'الإدارية والعمومية' }, must: true }] }, 'غيرها / ريال', '#b7c5d3']
+            ] } }
+          }
+        }
+      }
+    },
     // FI05 تاريخ، فيبقى كما هو.
     FI06: {
       shapes: ['pill', 'tickRing', 'bullet'],
@@ -5759,7 +5849,7 @@ function shapeLinks_() {
         rows: { fields: [['administrativePayroll', 'إداريون / ريال', '#508c99'], [{ diff: ['totalPayroll', 'administrativePayroll'] }, 'غيرهم / ريال', '#b7c5d3']] }
       }
     },
-    // للجمعيات وحدها: FI21 وFI22 وFI23.
+    // للجمعيات وحدها: FI21 وFI22 وFI23 وFI24.
     FI21: { shapes: ['flag', 'bullet', 'changeArrow'], data: { value: 'months' } },
     // المحقق قد يتجاوز المطلوب، فلا كبسولة ولا مربعات مئة.
     FI22: { shapes: ['liquid', 'thermo', 'bullet'], data: { value: { ratio: ['achieved', 'required'] } } },
@@ -5767,13 +5857,36 @@ function shapeLinks_() {
       shapes: ['lollipop', 'stack100', 'changeArrow'],
       data: {
         value: { sum: ['items', 'value'] },
-        rows: { list: 'items', value: 'value', note: 'قيمة كل صنف بالريال' },
+        rows: { list: 'items', value: 'value', note: 'قيمة كل صنف بالريال', none: 'لا توجد تبرعات عينية مسجلة' },
         byShape: { changeArrow: { rows: null } }
+      }
+    },
+    FI24: {
+      shapes: ['pill', 'tickRing', 'flag', 'bullet'],
+      data: {
+        source: 'FI02',
+        value: { ratio: [{ sum: ['items', 'amount'], where: { name: 'البرامج والأنشطة' }, must: true }, { sum: ['items', 'amount'] }] },
+        byShape: {
+          pill: { rows: { fields: [
+            [{ sum: ['items', 'amount'], where: { name: 'البرامج والأنشطة' }, must: true }, 'البرامج / ريال', '#508c99'],
+            [{ diff: [{ sum: ['items', 'amount'] }, { sum: ['items', 'amount'], where: { name: 'البرامج والأنشطة' }, must: true }] }, 'غيرها / ريال', '#b7c5d3']
+          ] } }
+        }
       }
     },
     // ===== نهاية SH-FI =====
 
     // ===== SH-IT: تقنية المعلومات =====
+    IT01: {
+      shapes: ['pill', 'tickRing', 'statusFiles', 'bullet'],
+      data: {
+        value: { ratio: [{ diff: [{ of: 'IT02', value: { sum: ['categories', 'count'], where: {} } }, 'pending'], positive: true }, { of: 'IT02', value: { sum: ['categories', 'count'], where: {} } }] },
+        rows: { fields: [[{ diff: [{ of: 'IT02', value: { sum: ['categories', 'count'], where: {} } }, 'pending'], positive: true }, 'منجزة', '#508c99'], ['pending', 'مفتوحة', '#b7c5d3']] },
+        byShape: {
+          statusFiles: { rows: { fields: [[{ diff: [{ of: 'IT02', value: { sum: ['categories', 'count'], where: {} } }, 'pending'], positive: true }, 'منجزة', '#498775'], [{ diff: ['pending', 'overdue'], positive: true }, 'مفتوحة غير متأخرة', '#516e96'], ['overdue', 'مفتوحة متأخرة', '#b87070']] } }
+        }
+      }
+    },
     IT02: {
       shapes: ['lollipop', 'stack100', 'rose', 'changeArrow'],
       data: {
@@ -5894,7 +6007,6 @@ function shapeLinks_() {
     // ===== نهاية SH-PM =====
 
     // ===== SH-BD: المبيعات / تنمية الموارد المالية =====
-    // BD03 وBD09 وBD22 بلا أشكال جديدة: تُحسب من سجل مؤشر آخر (BD03 في الجمعيات من مراحل BD02، والأخيران من مبيعات BD01).
     // BD05 تصنيفان مستقلان لا يُجمعان ولا يُرتّبان معاً، وBD24 تواريخ؛ فيبقيان كما هما.
     // BD01: بلا ميزان، لأنه يُقص في بطاقة 1×1 للجمعيات (العنوان ثلاثة أسطر).
     BD01: { shapes: ['bullet', 'flag', 'changeArrow'], data: { value: 'sales', unit: 'ريال' } },
@@ -5905,6 +6017,34 @@ function shapeLinks_() {
         unit: '',
         rows: { list: 'stages', value: 'count', second: 'amount', valueLabel: 'العدد', secondLabel: 'القيمة / ريال' },
         byShape: { lollipop: { unit: 'ريال', rows: { list: 'stages', value: 'amount', note: 'قيمة كل مرحلة بالريال' } } }
+      }
+    },
+    // في الجمعيات بلا سجل: من مرحلتي «مقبولة» و«مرفوضة» في BD02، بالرمز ثم بالاسم كما في bd03FromStages (BD.html).
+    BD03: {
+      shapes: ['pill', 'tickRing', 'bullet'],
+      data: {
+        value: { ratio: ['won', { add: ['won', 'lost'] }] },
+        rows: { fields: [['won', 'رابحة', '#508c99'], ['lost', 'خاسرة', '#bf9650']] }
+      },
+      nonprofit: {
+        data: {
+          source: 'BD02',
+          value: {
+            ratio: [
+              { first: [{ sum: ['stages', 'count'], where: { id: 'stage3' }, must: true }, { sum: ['stages', 'count'], where: { name: 'مقبولة' }, must: true }] },
+              { add: [
+                { first: [{ sum: ['stages', 'count'], where: { id: 'stage3' }, must: true }, { sum: ['stages', 'count'], where: { name: 'مقبولة' }, must: true }] },
+                { first: [{ sum: ['stages', 'count'], where: { id: 'stage4' }, must: true }, { sum: ['stages', 'count'], where: { name: 'مرفوضة' }, must: true }] }
+              ] }
+            ]
+          },
+          rows: {
+            fields: [
+              [{ first: [{ sum: ['stages', 'count'], where: { id: 'stage3' }, must: true }, { sum: ['stages', 'count'], where: { name: 'مقبولة' }, must: true }] }, 'مقبولة', '#508c99'],
+              [{ first: [{ sum: ['stages', 'count'], where: { id: 'stage4' }, must: true }, { sum: ['stages', 'count'], where: { name: 'مرفوضة' }, must: true }] }, 'مرفوضة', '#bf9650']
+            ]
+          }
+        }
       }
     },
     // «عملاء جدد» و«عملاء حاليون» تصيران «متبرعون جدد» و«متبرعون متكررون» في الجمعيات من طبقة تسميات البطاقة نفسها (api.js).
@@ -5933,7 +6073,9 @@ function shapeLinks_() {
     },
     // العدد هو أساس التقييم والمستهدف. «عميل جديد» تصير «جهة جديدة» في الجمعيات.
     BD08: { shapes: ['bullet', 'flag', 'changeArrow'], data: { value: 'customers', unit: 'عميل جديد' } },
-    // للجمعيات وحدها: BD21 وBD23.
+    // للقطاع الخاص وحده.
+    BD09: { shapes: ['flag', 'bullet', 'changeArrow'], data: { value: { div: [{ of: 'BD01', value: 'sales' }, 'headcount'] }, unit: 'ريال' } },
+    // للجمعيات وحدها: BD21 وBD22 وBD23.
     BD21: {
       shapes: ['peopleRow', 'pill', 'tickRing', 'bullet'],
       data: {
@@ -5941,6 +6083,7 @@ function shapeLinks_() {
         rows: { fields: [['returningDonors', 'تبرعوا مجدداً', '#508c99'], [{ diff: ['previousDonors', 'returningDonors'] }, 'لم يتبرعوا مجدداً', '#b7c5d3']] }
       }
     },
+    BD22: { shapes: ['bullet', 'changeArrow'], data: { value: { div: ['fundraisingExpenses', { of: 'BD01', value: 'sales' }] }, unit: 'ريال لكل ريال' } },
     // بلا أشكال الأجزاء: نسبها من مجموع الخمسة، ونسبة الأداة من التبرعات كلها.
     BD23: {
       shapes: ['lollipop', 'changeArrow'],
@@ -5996,6 +6139,26 @@ function shapeLinks_() {
         }
       }
     },
+    // كما في الأداة: القضايا القائمة وحدها، من سجل LG02.
+    LG03: {
+      shapes: ['changeArrow', 'lollipop'],
+      data: {
+        source: 'LG02',
+        value: { sum: ['againstCases', 'claimAmount'], where: { status: 'open' } },
+        unit: 'ريال',
+        rows: { list: 'againstCases', where: { status: 'open' }, value: 'claimAmount', note: 'مبالغ المطالبات بالريال', none: 'لا توجد قضايا قائمة' }
+      }
+    },
+    // كما في الأداة: القضايا القائمة وحدها، من سجل LG01.
+    LG04: {
+      shapes: ['changeArrow', 'lollipop'],
+      data: {
+        source: 'LG01',
+        value: { sum: ['companyCases', 'claimAmount'], where: { status: 'open' } },
+        unit: 'ريال',
+        rows: { list: 'companyCases', where: { status: 'open' }, value: 'claimAmount', note: 'مبالغ المطالبات بالريال', none: 'لا توجد قضايا قائمة' }
+      }
+    },
     LG06: { shapes: ['bullet', 'changeArrow'], data: { value: { div: ['totalReviewDays', 'reviewCount'] }, unit: 'يوم عمل' } },
     LG07: {
       shapes: ['statusFiles', 'pill', 'tickRing', 'bullet'],
@@ -6005,11 +6168,32 @@ function shapeLinks_() {
         byShape: { pill: { rows: { fields: [['completed', 'منجزة', '#508c99'], ['open', 'مفتوحة', '#b7c5d3']] } } }
       }
     },
-    LG09: { shapes: ['lollipop', 'stack100'], data: { rows: { list: 'violations', value: 'fineAmount', note: 'قيمة الغرامات بالريال' } } },
+    LG08: { shapes: ['bullet', 'changeArrow'], data: { value: { div: ['totalResponseDays', { of: 'LG07', value: 'completed' }] }, unit: 'يوم عمل' } },
+    LG09: {
+      shapes: ['lollipop', 'stack100', 'changeArrow'],
+      data: {
+        value: { sum: ['violations', 'fineAmount'], where: {} },
+        unit: 'ريال',
+        rows: { list: 'violations', value: 'fineAmount', note: 'قيمة الغرامات بالريال', none: 'لا توجد مخالفات مسجلة' }
+      }
+    },
     // ===== نهاية SH-LG =====
 
     // ===== SH-ST: الاستراتيجية =====
-    // السجل هو الشهر كله (whole). وST01–ST03 بلا أشكال هنا: نتيجتها من أوزان الأهداف واتجاه مؤشراتها، وهما في إعداد الخطة لا في سجل الشهر.
+    // ST01–ST03: النتيجة التي حسبتها الشاشة نفسها (results) من أوزان الأهداف واتجاه مؤشراتها، والمستهدف 100 كما في بطاقاتها.
+    ST01: {
+      shapes: ['tickRing', 'bullet', 'changeArrow'],
+      data: { results: true, value: 'overall', target: 100, unit: '%' }
+    },
+    ST02: {
+      shapes: ['lollipop', 'bullet'],
+      data: { results: true, unit: '%', rows: { list: 'goals', value: 'score', target: 100, note: 'نسبة تحقيق كل هدف' } }
+    },
+    ST03: {
+      shapes: ['lollipop'],
+      data: { results: true, unit: '%', rows: { list: 'kpis', label: ['name', 'goal'], join: ' — ', value: 'result', note: 'نتيجة تحقيق كل مؤشر' } }
+    },
+    // ST04–ST07: السجل هو الشهر كله (whole).
     // الأعداد بـcount: الشهر المسجل بلا مخاطر أو مبادرات صفر كما تعرضه الأداة، والشهر غير المسجل «لم تُدخل بيانات».
     ST04: {
       shapes: ['statusFiles', 'riskPyramid', 'statusBadges', 'stack100', 'changeArrow'],
@@ -6047,7 +6231,7 @@ function shapeLinks_() {
         rows: { list: 'initiatives', value: 'budget', second: 'expenditure', valueLabel: 'الموازنة / ريال', secondLabel: 'المصروفات / ريال', sameScale: true },
         byShape: {
           deviation: { rows: { list: 'initiatives', value: 'expenditure', target: 'budget' } },
-          lollipop: { unit: '%', rows: { list: 'initiatives', value: { ratio: ['expenditure', 'budget'] }, note: 'نسبة المصروفات من الموازنة' } }
+          lollipop: { unit: '%', rows: { list: 'initiatives', value: { ratio: ['expenditure', 'budget'] }, note: 'نسبة المصروفات من الموازنة', zero: ['budget', 'بموازنة صفر، بلا نسبة'] } }
         }
       }
     },
@@ -6127,7 +6311,14 @@ function shapeLinks_() {
         }
       }
     },
-    RK02: { shapes: ['lollipop', 'stack100'], data: { rows: { list: 'violations', value: 'fineAmount', note: 'مبالغ الغرامات بالريال' } } },
+    // السهم لإجمالي الغرامات كما تجمعه الأداة: الشهر المسجل بلا مخالفات صفر، والمخالفة بلا مبلغ صفر.
+    RK02: {
+      shapes: ['lollipop', 'stack100', 'changeArrow'],
+      data: {
+        rows: { list: 'violations', value: 'fineAmount', note: 'مبالغ الغرامات بالريال', none: 'لا توجد مخالفات مسجلة' },
+        byShape: { changeArrow: { value: { sum: ['violations', { first: ['fineAmount', 0] }], where: {} }, unit: 'ريال', rows: null } }
+      }
+    },
     // نسبة المعالجة = (مجموع الملاحظات − مجموع قيد المعالجة) ÷ مجموع الملاحظات، لكل الإدارات معاً.
     RK03: {
       shapes: ['tickRing', 'bullet', 'pill', 'lollipop', 'changeArrow'],
@@ -6167,6 +6358,17 @@ function shapeLinks_() {
     RK22: { shapes: ['waffle', 'pill', 'bullet', 'changeArrow'], data: { value: { ratio: ['met', 'total'] }, byShape: { pill: { rows: { fields: [['met', 'مستوفاة', '#508c99'], [{ diff: ['total', 'met'] }, 'غير مستوفاة', '#bf9650']] } } } } },
     RK23: { shapes: ['waffle', 'pill', 'bullet', 'changeArrow'], data: { value: { ratio: ['met', 'total'] }, byShape: { pill: { rows: { fields: [['met', 'مستوفاة', '#508c99'], [{ diff: ['total', 'met'] }, 'غير مستوفاة', '#bf9650']] } } } } },
     RK24: { shapes: ['waffle', 'pill', 'bullet', 'changeArrow'], data: { value: { ratio: ['met', 'total'] }, byShape: { pill: { rows: { fields: [['met', 'مستوفاة', '#508c99'], [{ diff: ['total', 'met'] }, 'غير مستوفاة', '#bf9650']] } } } } },
+    // RK25 بلا سجل يخصه: متوسط نسب المعايير الثلاثة من سجلاتها للشهر نفسه، ونقص واحد منها يعني بلا قيمة.
+    RK25: {
+      shapes: ['arcs3', 'bullet', 'flag', 'changeArrow'],
+      data: {
+        whole: true,
+        value: { div: [{ add: [{ of: 'RK22', value: { ratio: ['met', 'total'] } }, { of: 'RK23', value: { ratio: ['met', 'total'] } }, { of: 'RK24', value: { ratio: ['met', 'total'] } }] }, 3] },
+        byShape: {
+          arcs3: { rows: { fields: [[{ of: 'RK22', value: { ratio: ['met', 'total'] } }, 'الامتثال والالتزام', '#2e5a72'], [{ of: 'RK23', value: { ratio: ['met', 'total'] } }, 'الشفافية والإفصاح', '#508c99'], [{ of: 'RK24', value: { ratio: ['met', 'total'] } }, 'السلامة المالية', '#bf9650']] } }
+        }
+      }
+    },
     RK26: { shapes: ['liquid', 'flag', 'pill', 'changeArrow'], data: { value: { ratio: ['uploaded', 'required'] }, byShape: { pill: { rows: { fields: [['uploaded', 'مرفوعة', '#508c99'], [{ diff: ['required', 'uploaded'] }, 'غير مرفوعة', '#bf9650']] } } } } },
     RK27: { shapes: ['peopleRow', 'flag', 'bullet', 'changeArrow'], data: { value: 'members' } },
     RK29: { shapes: ['pill', 'bullet', 'changeArrow'], data: { value: { ratio: ['updated', 'mandatory'] }, byShape: { pill: { rows: { fields: [['updated', 'محدّثة', '#508c99'], [{ diff: ['mandatory', 'updated'] }, 'غير محدّثة', '#bf9650']] } } } } },
@@ -6174,7 +6376,7 @@ function shapeLinks_() {
 
     // ===== SH-SS: الموارد والخدمات المشتركة =====
     // SS07 أسماء وتواريخ انتهاء بلا قيم، فيبقى جدولاً.
-    // SS02 وSS03 وSS08 بلا أشكال جديدة حتى قرار المدير: سطر «القياس السابق» يظهر مع الشكل الجديد بقيمة واحدة من قيمها أو بوحدة مختلطة.
+    // noPrevious في SS02 وSS03 وSS08: سطر «القياس السابق» يعرض قيمة واحدة من قيمها أو بوحدة مختلطة، فيُخفى مع الأشكال الجديدة (باعتماد عبدالرحمن).
     SS01: {
       shapes: ['butterfly', 'lollipop', 'peopleRow', 'changeArrow'],
       data: {
@@ -6185,9 +6387,16 @@ function shapeLinks_() {
         byShape: { peopleRow: { rows: null }, changeArrow: { rows: null } }
       }
     },
+    SS02: { shapes: ['pill'], noPrevious: true, data: { rows: { fields: [['hires', 'التعيينات', '#508c99'], ['leavers', 'المغادرون', '#bf9650']] } } },
+    SS03: { shapes: ['changeArrow'], noPrevious: true, data: { value: 'increaseAmount', unit: 'ريال' } },
     SS04: { shapes: ['liquid', 'flag', 'waffle'], data: { value: { ratio: ['digitizedProcedures', 'eligibleProcedures'] } } },
     SS05: { shapes: ['bullet', 'changeArrow'], data: { value: 'overtimeAmount' } },
     SS06: { shapes: ['bullet', 'changeArrow'], data: { value: 'cost' } },
+    SS08: {
+      shapes: ['statusFiles', 'halfDonut', 'stack100'],
+      noPrevious: true,
+      data: { rows: { fields: [['valid', 'سارية', '#16a34a'], ['expiring', 'خلال 30 يوماً', '#d5a524'], ['expired', 'منتهية', '#c94b4b']] } }
+    },
     // السهم لعدد المخالفات (count): الشهر المسجل بلا مخالفات صفر كما تعرضه الأداة.
     SS09: {
       shapes: ['lollipop', 'stack100', 'changeArrow'],
@@ -6195,8 +6404,8 @@ function shapeLinks_() {
         value: { count: 'violations' },
         unit: 'مخالفة',
         byShape: {
-          lollipop: { unit: 'ريال', rows: { list: 'violations', value: 'amount', note: 'قيمة الغرامات بالريال' } },
-          stack100: { unit: 'ريال', rows: { list: 'violations', value: 'amount' } }
+          lollipop: { unit: 'ريال', rows: { list: 'violations', value: 'amount', note: 'قيمة الغرامات بالريال', none: 'لا توجد مخالفات جديدة' } },
+          stack100: { unit: 'ريال', rows: { list: 'violations', value: 'amount', none: 'لا توجد مخالفات جديدة' } }
         }
       }
     },
@@ -6238,11 +6447,11 @@ function shapeLinks_() {
     // ===== نهاية SH-SS =====
 
     // ===== SH-BN: المستفيدون والتطوع =====
-    // بلا أشكال جديدة حتى قرار المدير: BN05 اسم بنده فئة ومنطقة معاً والربط يقرأ حقلاً واحداً،
+    // بلا أشكال جديدة، فيبقيان كما هما (جولة 2026-12-29):
     // وBN07 قيمتان بوحدتين وسطر «القياس السابق» يظهر معه فارغاً، وBN08 حاصل ضرب من سجلين.
     BN01: { shapes: ['bullet', 'peopleRow', 'changeArrow', 'flag'], data: { value: 'beneficiaries' } },
     BN02: { shapes: ['stars', 'tickRing', 'bullet'], data: { value: 'satisfaction' } },
-    BN03: { shapes: ['bullet', 'changeArrow'], data: { value: { div: ['totalDays', 'requests'] } } },
+    BN03: { shapes: ['bullet', 'changeArrow'], data: { value: { div: ['totalDays', 'requests'] }, zeroBase: ['requests', 'لا طلبات معالجة هذا الشهر، فلا متوسط.'] } },
     // القمع يعرض الأعداد لا النسبة، فبلا وحدة.
     BN04: {
       shapes: ['peopleRow', 'pill', 'flowFunnel', 'bullet'],
@@ -6251,6 +6460,12 @@ function shapeLinks_() {
         rows: { fields: [['empowered', 'تحولوا إلى التمكين', '#508c99'], [{ diff: ['targeted', 'empowered'] }, 'لم يتحولوا بعد', '#bf9650']] },
         byShape: { flowFunnel: { unit: '', rows: { fields: [['targeted', 'المستهدفون بالتمكين'], ['empowered', 'المتحولون']] } } }
       }
+    },
+    // الفئة قد تتكرر في أكثر من منطقة، فالاسم منهما معاً كما في أعمدة المؤشر وحلقته.
+    // بلا الوردة: يُقص مفتاحها مع هذه الأسماء، ومع أقل من ثلاثة بنود تكتب «لم تُدخل بيانات».
+    BN05: {
+      shapes: ['lollipop', 'stack100'],
+      data: { rows: { list: 'items', label: ['name', 'region'], value: 'count', note: 'عدد المستفيدين', none: 'لا توجد بيانات توزيع مسجلة' } }
     },
     BN06: {
       shapes: ['pill', 'statusFiles', 'waffle'],
@@ -6280,7 +6495,8 @@ function shapeLinks_() {
 
 function shapeLinked_(code) {
   const link = shapeLinks_()[code];
-  return link && Array.isArray(link.shapes) ? link.shapes : [];
+  // الخادم يقبل أشكال القطاعين للرمز؛ والصفحة لا تعرض إلا أشكال قطاع المنشأة.
+  return link ? (link.shapes || []).concat((link.nonprofit || {}).shapes || []) : [];
 }
 
 // مكتبة رسم الأشكال الجديدة (SH). ترسم من «نموذج» موحد (قيمة، مستهدف، تاريخ، بنود)، ولا تحسب مؤشراً ولا تحكم على حالته:
@@ -6304,44 +6520,66 @@ window.DashboardShapeLibrary = (function () {
   const GOOD = '#498775', BAD = '#b85656';
   const PERSON = 'M12 2a4.2 4.2 0 1 1 0 8.4A4.2 4.2 0 0 1 12 2Zm0 10c4.4 0 7 2.6 7 6.6V24H5v-5.4C5 14.6 7.6 12 12 12Z';
 
-  const linked = code => links[code] && Array.isArray(links[code].shapes) ? links[code].shapes : [];
+  // سطر المؤشر، ومعه nonprofit إن اختلفت بنيته في الجمعيات بالرمز نفسه. القطاع يُعرف بعد تحميل الصفحة، فيُقرأ عند الطلب.
+  const linkOf = code => { const link = links[code] || {}; return window.KPI_SECTOR === 'nonprofit' && link.nonprofit ? Object.assign({}, link, link.nonprofit) : link; };
+  const linked = code => linkOf(code).shapes || [];
+  // مؤشر متعدد القيم: سطر «القياس السابق» يعرض واحدة منها فقط، فيُخفى مع الشكل الجديد كما هو مع أشكاله الحالية.
+  const hidesPrevious = item => linkOf(item.indicatorCode).noPrevious === true && linked(item.indicatorCode).includes(item.displayShape);
   const num = v => v === '' || v === null || v === undefined || typeof v === 'boolean' || !Number.isFinite(Number(v)) ? null : Number(v);
 
   // ===== قراءة القيم =====
   // وصف القيمة: 'حقل' أو {ratio:[أ,ب]} أو {sum:[قائمة,حقل]} أو {sumRatio:[قائمة,أ,ب]} أو {diff:[أ,ب]} أو {count:قائمة, where:{حقل:قيمة}} أو {config:true}
   // وأيضاً {div:[أ,ب]} بلا ضرب في 100، و{add:[أ,ب,…]}، ورقم ثابت، و{item:'حقل'} من إعداد المؤشر نفسه.
-  function read(spec, record, item) {
+  // ومن سجلات أخرى للشهر نفسه: {of:'رمز', value:وصف}. ومع sum وavg وcount شرط اختياري where (قيمة أو قائمة قيم).
+  // و{avg:[قائمة,وصف]} متوسط القيم المسجلة، و{mul:[أ,ب]}، و{first:[أ,ب]} أول قيمة مسجلة، و{diff, positive:true} بلا قيمة إن كان الفرق سالباً.
+  function read(spec, record, item, month) {
     if (typeof spec === 'number') return spec;
     if (spec && spec.item) return item ? num(item[spec.item]) : null;
+    if (spec && spec.of) return read(spec.value, monthRecord(month, spec.of), item, month);
+    if (spec && spec.first) return spec.first.map(x => read(x, record, item, month)).find(v => v !== null) ?? null;
     if (!spec || !record) return null;
     if (typeof spec === 'string') return num(record[spec]);
     const list = key => Array.isArray(record[key]) && record[key].length ? record[key] : null;
+    // مع where: قائمة مسجلة لا يطابقها شيء مجموعها صفر، إلا مع must فهي بلا قيمة.
+    const chosen = key => {
+      if (!spec.where) return list(key);
+      if (!Array.isArray(record[key])) return null;
+      const rows = record[key].filter(matches(spec.where));
+      return spec.must && !rows.length ? null : rows;
+    };
     // قيمة ناقصة واحدة تجعل المجموع غير متاح، كما في بقية الأداة.
     const total = (rows, key) => {
       if (!rows) return null;
-      const values = rows.map(row => num(row[key]));
+      const values = rows.map(row => read(key, row, item, month));
       return values.includes(null) ? null : values.reduce((a, b) => a + b, 0);
     };
     const divide = (a, b) => a === null || b === null || b === 0 ? null : a / b * 100;
-    if (spec.ratio) return divide(read(spec.ratio[0], record, item), read(spec.ratio[1], record, item));
+    if (spec.ratio) return divide(read(spec.ratio[0], record, item, month), read(spec.ratio[1], record, item, month));
     if (spec.div) {
-      const a = read(spec.div[0], record, item), b = read(spec.div[1], record, item);
+      const a = read(spec.div[0], record, item, month), b = read(spec.div[1], record, item, month);
       return a === null || b === null || b === 0 ? null : a / b;
     }
     if (spec.add) {
-      const values = spec.add.map(x => read(x, record, item));
+      const values = spec.add.map(x => read(x, record, item, month));
       return values.includes(null) ? null : values.reduce((a, b) => a + b, 0);
     }
-    if (spec.sum) return total(list(spec.sum[0]), spec.sum[1]);
+    if (spec.sum) return total(chosen(spec.sum[0]), spec.sum[1]);
+    if (spec.avg) {
+      const values = (chosen(spec.avg[0]) || []).map(row => read(spec.avg[1], row, item, month)).filter(v => v !== null);
+      return values.length ? values.reduce((a, b) => a + b, 0) / values.length : null;
+    }
+    if (spec.mul) {
+      const values = spec.mul.map(x => read(x, record, item, month));
+      return values.includes(null) ? null : values.reduce((a, b) => a * b, 1);
+    }
     if (spec.sumRatio) return divide(total(list(spec.sumRatio[0]), spec.sumRatio[1]), total(list(spec.sumRatio[0]), spec.sumRatio[2]));
     if (spec.diff) {
-      const a = read(spec.diff[0], record, item), b = read(spec.diff[1], record, item);
-      return a === null || b === null ? null : a - b;
+      const a = read(spec.diff[0], record, item, month), b = read(spec.diff[1], record, item, month);
+      return a === null || b === null || (spec.positive && a < b) ? null : a - b;
     }
     if (spec.count) {
       if (!Array.isArray(record[spec.count])) return null;
-      const where = Object.entries(spec.where || {});
-      return record[spec.count].filter(row => where.every(([k, v]) => String(row[k]) === String(v))).length;
+      return record[spec.count].filter(matches(spec.where)).length;
     }
     // طريقة الاحتساب المحفوظة في المؤشر، بقاعدة customCalcValue نفسها.
     if (spec.config) {
@@ -6365,66 +6603,93 @@ window.DashboardShapeLibrary = (function () {
     return new Intl.DateTimeFormat('ar-SA-u-ca-gregory-nu-latn', { month: 'short' }).format(new Date(period + '-15T12:00:00Z'));
   }
 
-  // سجل المؤشر في شهر: month[code]، أو سجل مؤشر آخر (source)، أو الشهر كله (whole)، أو قائمة المشاريع (roster).
-  function recordOf(data, state, code, period) {
-    const month = (state.months || {})[period] || {};
-    if (data.whole) return month;
-    if (data.roster) return ProjectsRoster.card(state.months, period, code);
-    return month[data.source || code] || null;
+  const matches = where => row => Object.entries(where || {}).every(([k, v]) => (Array.isArray(v) ? v : [v]).some(x => String(row[k]) === String(x)));
+  const monthOf = (state, period) => (state.months || {})[period] || {};
+
+  function monthRecord(month, code) {
+    const record = (month || {})[code] || null;
+    // TN37، كما في record بلوحة المستودعات: صفوف WH21 وWH04 للجمعيات هي مستودعات WH01 للشهر نفسه، وما حُذف منها لا يُعرض.
+    if (record && window.KPI_SECTOR === 'nonprofit' && ['WH21', 'WH04'].includes(code) && Array.isArray(record.warehouses) && Array.isArray((month.WH01 || {}).warehouses)) {
+      const key = n => String(n || '').trim().normalize('NFC').replace(/\s+/g, ' ').toLowerCase();
+      const names = month.WH01.warehouses.map(r => key(r && (r.name || r.warehouse)));
+      return Object.assign({}, record, { warehouses: record.warehouses.filter(r => r && names.includes(key(r.name || r.warehouse))) });
+    }
+    return record;
   }
 
-  function rowsOf(spec, record, item, helpers) {
+  // سجل المؤشر في شهر: month[code]، أو سجل مؤشر آخر (source)، أو الشهر كله (whole)، أو قائمة المشاريع (roster)،
+  // أو نتيجة حسبتها الشاشة نفسها وسلّمتها (results: الاستراتيجية).
+  function recordOf(data, state, code, period) {
+    const month = monthOf(state, period);
+    if (data.results) return ((state.results || {})[period] || {})[code] || null;
+    if (data.whole) return month;
+    if (data.roster) return ProjectsRoster.card(state.months, period, code);
+    return monthRecord(month, data.source || code);
+  }
+
+  const listOf = (spec, record) => Array.isArray(record[spec.list]) ? record[spec.list].filter(matches(spec.where)) : [];
+
+  function rowsOf(spec, record, item, helpers, month) {
     if (!spec) return [];
     if (spec === 'categories') return helpers.categories(item, record || {}).filter(r => r.value !== null);
     if (spec === 'entries') return helpers.entries(item, record || {}).filter(r => r.value !== null);
     if (!record) return [];
     // أجزاء إجمالي واحد: جزء ناقص يعني أن الإجمالي غير معروف، فلا يُرسم الباقي كأنه الكل.
     if (spec.fields) {
-      const rows = spec.fields.map(f => ({ label: f[1], value: read(f[0], record, item), color: f[2], target: f[3] === undefined ? null : read(f[3], record, item) }));
+      const rows = spec.fields.map(f => ({ label: f[1], value: read(f[0], record, item, month), color: f[2], target: f[3] === undefined ? null : read(f[3], record, item, month) }));
       return rows.some(r => r.value === null) ? [] : rows;
     }
-    const list = Array.isArray(record[spec.list]) ? record[spec.list] : [];
+    const list = listOf(spec, record);
     if (spec.by) {
       return list.length ? spec.values.map(v => ({ label: v[1], color: v[2], value: list.filter(row => String(row[spec.by]) === String(v[0])).length })) : [];
     }
     return list.map(row => {
       const status = spec.status ? (spec.statuses || []).find(s => String(s[0]) === String(row[spec.status])) : null;
       return {
-        label: String(row[spec.label || 'name'] || '—'),
-        value: spec.value ? read(spec.value, row, item) : null,
-        second: spec.second ? read(spec.second, row, item) : null,
-        target: spec.target ? read(spec.target, row, item) : null,
-        parts: (spec.parts || []).map(p => ({ label: p[1], value: read(p[0], row, item), color: p[2] })),
+        // اسم من حقل، أو من حقلين فأكثر: ['name', 'region'].
+        label: [].concat(spec.label || 'name').map(key => row[key]).filter(Boolean).join(spec.join || ' / ') || '—',
+        value: spec.value ? read(spec.value, row, item, month) : null,
+        second: spec.second ? read(spec.second, row, item, month) : null,
+        target: spec.target ? read(spec.target, row, item, month) : null,
+        parts: (spec.parts || []).map(p => ({ label: p[1], value: read(p[0], row, item, month), color: p[2] })),
         state: spec.status ? (status ? { label: status[1], color: status[2] } : { label: String(row[spec.status] || '—'), color: '#9fb4c6' }) : null
       };
     }).filter(r => spec.status || r.value !== null || r.parts.some(p => p.value !== null));
   }
 
   function model(item, state, helpers) {
-    const link = links[item.indicatorCode] || {}, base = link.data || {};
+    const link = linkOf(item.indicatorCode), base = link.data || {};
     // byShape: وصف مختلف لشكل بعينه من أشكال المؤشر.
     const data = Object.assign({}, base, (base.byShape || {})[item.displayShape]);
     const record = recordOf(data, state, item.indicatorCode, state.period);
+    const month = monthOf(state, state.period), before = monthBack(state.period, 1);
     const statistic = String(item.type || '').startsWith('إحصائية');
     const history = [];
     if (data.value) {
       for (let i = 11; i >= 0; i--) {
         const period = monthBack(state.period, i);
-        history.push({ period: period, label: monthName(period), value: read(data.value, recordOf(data, state, item.indicatorCode, period), item) });
+        history.push({ period: period, label: monthName(period), value: read(data.value, recordOf(data, state, item.indicatorCode, period), item, monthOf(state, period)) });
       }
       while (history.length > 1 && history[0].value === null) history.shift();
     }
     const flows = !data.flows || !record ? [] : data.flows.fields
-      ? data.flows.fields.map(f => ({ from: f[1], to: f[2], value: read(f[0], record, item) }))
+      ? data.flows.fields.map(f => ({ from: f[1], to: f[2], value: read(f[0], record, item, month) }))
       : (Array.isArray(record[data.flows.list]) ? record[data.flows.list] : []).map(r => ({ from: String(r[data.flows.from] || '—'), to: String(r[data.flows.to] || '—'), value: num(r[data.flows.value]) }));
-    const rows = rowsOf(data.rows, record, item, helpers), listed = record && data.rows && data.rows.list && Array.isArray(record[data.rows.list]) ? record[data.rows.list].length : rows.length;
+    const rows = rowsOf(data.rows, record, item, helpers, month), listed = record && data.rows && data.rows.list && Array.isArray(record[data.rows.list]) ? listOf(data.rows, record).length : rows.length;
+    // rows.zero: ['حقل المقام', 'النص']: بند مقامه مسجل صفراً لا نسبة له، فيُكتب نصه وعدده ولا يُعدّ بياناً ناقصاً.
+    const zeros = record && data.rows && data.rows.zero ? listOf(data.rows, record).filter(row => num(row[data.rows.zero[0]]) === 0).length : 0;
     return {
       item: item, record: record, data: data, history: history,
       // بنود في السجل بلا قيمة، فلا تُرسم ويُكتب عددها.
-      skipped: data.rows && data.rows.by ? 0 : listed - rows.length,
-      value: read(data.value, record, item),
-      previous: data.value ? read(data.value, recordOf(data, state, item.indicatorCode, monthBack(state.period, 1)), item) : null,
-      target: statistic ? null : (data.target ? read(data.target, record, item) : num(item.target)),
+      // قائمة مسجلة بلا بنود: يُكتب نص rows.none، لا «لم تُدخل بيانات».
+      none: record && data.rows && data.rows.none && Array.isArray(record[data.rows.list]) && !listed ? data.rows.none : '',
+      // مقام مسجل صفراً: لا متوسط، ويُكتب نص zeroBase بدل «لم تُدخل بيانات».
+      zeroBase: record && data.zeroBase && num(record[data.zeroBase[0]]) === 0 ? data.zeroBase[1] : '',
+      skipped: data.rows && data.rows.by ? 0 : listed - rows.length - zeros,
+      zeros: zeros ? data.rows.zero[1] + ': ' + zeros : '',
+      value: read(data.value, record, item, month),
+      previous: data.value ? read(data.value, recordOf(data, state, item.indicatorCode, before), item, monthOf(state, before)) : null,
+      target: statistic ? null : (data.target ? read(data.target, record, item, month) : num(item.target)),
       unit: data.unit !== undefined ? data.unit : String(item.unit || ''),
       rows: rows,
       flows: flows.filter(f => f.value !== null && f.value > 0),
@@ -6721,7 +6986,7 @@ window.DashboardShapeLibrary = (function () {
       const max = t.pct && rows[0].value <= 100 ? 100 : rows[0].value || 1;
       const note = (t.m.data.rows || {}).note;
       const below = t.m.rows.filter(r => r.value < 0).length;
-      paged(t, rows, 46, (note ? 24 : 0) + (t.m.skipped ? 24 : 0) + (below ? 24 : 0), (box, r) => {
+      paged(t, rows, 46, (note ? 24 : 0) + (t.m.skipped ? 24 : 0) + (t.m.zeros ? 24 : 0) + (below ? 24 : 0), (box, r) => {
         const e = t.el('div', 'sl-row', undefined, box);
         line(t, e, r.label, t.show(r.value));
         const track = t.el('div', 'sl-track', undefined, e), fill = t.el('i', '', undefined, track), dot = t.el('i', '', undefined, track), at = r.value / max * 100;
@@ -6730,6 +6995,7 @@ window.DashboardShapeLibrary = (function () {
         dot.style.cssText = 'width:14px;height:14px;border-radius:50%;inset-inline-start:calc(' + at + '% - ' + (at > 0 ? 2 : 0) + 'px);background:' + MAIN;
       });
       if (note) t.el('div', 'sl-note', note);
+      if (t.m.zeros) t.el('div', 'sl-note', t.m.zeros);
       lacking(t, t.m.skipped);
       if (below) t.el('div', 'sl-note', 'قيم سالبة لم تُعرض: ' + below);
       return true;
@@ -6865,17 +7131,25 @@ window.DashboardShapeLibrary = (function () {
     },
 
     rose(t) {
-      const list = parts(t.m, t.h < 300 ? (t.w < 200 ? 4 : t.w < 260 ? 5 : 6) : 8); // الباقي في «أخرى»
-      if (list.length < 3) return false;
-      const size = Math.max(70, Math.min(t.w, t.h - (t.w < 260 ? legendHeight(t, list) : Math.ceil(list.length / 2) * 20) - 14 - (t.m.skipped ? 24 : 0), 240)), r = size / 2, max = Math.max.apply(null, list.map(x => x.value)), step = 360 / list.length, s = t.svg(size, size);
+      // المفتاح يُكتب أولاً ويُقاس ارتفاعه الفعلي (الاسم الطويل يلتف سطرين)، والباقي للرسم. وإن ضاق المكان جُمعت بنود أكثر في «أخرى».
+      let most = t.h < 300 ? (t.w < 200 ? 4 : t.w < 260 ? 5 : 6) : 8, list, key, room;
+      for (; ; most--) {
+        list = parts(t.m, most);
+        if (list.length < 3) return false;
+        key = t.legend(list, true);
+        if (t.w >= 260) key.style.gridTemplateColumns = 'repeat(2,minmax(0,1fr))';
+        key.style.columnGap = '10px';
+        room = t.h - key.offsetHeight - 14 - (t.m.skipped ? 24 : 0);
+        if (room >= 70 || most <= 3 || list.length <= 3) break;
+        key.remove();
+      }
+      const size = Math.max(70, Math.min(t.w, room, 240)), r = size / 2, max = Math.max.apply(null, list.map(x => x.value)), step = 360 / list.length, s = t.svg(size, size);
       list.forEach((x, i) => {
         // المساحة تتناسب مع القيمة، لذلك نصف القطر هو الجذر.
         const R = (r - 2) * Math.sqrt(x.value / max), a = -90 - i * step, b = a - step, p = polar(r, r, R, a), q = polar(r, r, R, b);
         t.tip(t.add(s, 'path', { d: 'M' + r + ' ' + r + 'L' + p.join(' ') + 'A' + R + ' ' + R + ' 0 0 0 ' + q.join(' ') + 'Z', fill: x.color, stroke: '#fff', 'stroke-width': 2 }), x.label + ': ' + t.fmt(x.value));
       });
-      const key = t.legend(list, true);
-      if (t.w >= 260) key.style.gridTemplateColumns = 'repeat(2,minmax(0,1fr))';
-      key.style.columnGap = '10px';
+      key.before(s);
       lacking(t, t.m.skipped);
       return true;
     },
@@ -7094,9 +7368,12 @@ window.DashboardShapeLibrary = (function () {
       if (!draw[shape](tools(c, host, m, { w: w, h: h }))) {
         host.replaceChildren();
         // القيمة مسجلة والشكل لا يُرسم: يُكتب السبب، لا «لم تُدخل بيانات».
-        const why = m.rows.length && m.rows.every(r => r.value === 0) ? 'كل القيم المسجلة صفر'
+        const why = m.none && shape !== 'changeArrow' ? m.none
+          : m.zeros && !m.rows.length && !m.skipped ? m.zeros
+          : m.rows.length && m.rows.every(r => r.value === 0) ? 'كل القيم المسجلة صفر'
           : ['pill', 'stack100', 'halfDonut', 'rose', 'lollipop'].includes(shape) && m.rows.some(r => r.value < 0) ? 'لا يُرسم هذا الشكل مع القيم السالبة'
-          : !has(m.value) ? ''
+          : shape === 'rose' && m.rows.some(r => r.value > 0) && m.rows.filter(r => r.value > 0).length < 3 ? 'هذا الشكل يحتاج ثلاثة بنود على الأقل'
+          : !has(m.value) ? m.zeroBase
           : ['bullet', 'flag', 'thermo'].includes(shape) && !has(m.target) ? 'هذا الشكل يحتاج مستهدفاً، ولم يُحدد بعد'
           : shape === 'changeArrow' && !has(m.previous) ? 'لا توجد قيمة مسجلة للشهر السابق'
           : '';
@@ -7112,7 +7389,7 @@ window.DashboardShapeLibrary = (function () {
     return () => { if (observer) observer.disconnect(); if (frame !== null) cancelAnimationFrame(frame); };
   }
 
-  return { names: names, linked: linked, model: model, mount: mount, has: shape => Object.prototype.hasOwnProperty.call(draw, shape) };
+  return { names: names, linked: linked, hidesPrevious: hidesPrevious, model: model, mount: mount, has: shape => Object.prototype.hasOwnProperty.call(draw, shape) };
 })();
 </script>
 
@@ -14466,6 +14743,8 @@ window.FinanceUnifiedBoard = (function () {
 
   let months = {};
   let period = '';
+  // إيقاف صفحات الأشرطة عند إعادة رسم اللوحة.
+  let stopPages = [];
 
 
   function currentPeriod() {
@@ -14930,6 +15209,65 @@ window.FinanceUnifiedBoard = (function () {
     });
 
     body.appendChild(group);
+    return group;
+  }
+
+  // أشرطة لا تتسع لها البطاقة: صفحات بالأزرار نفسها في الجداول وتبديلها التلقائي، فلا يُقص حساب بلا دليل عليه.
+  function pageBars(body, group) {
+    const blocks = Array.from(group.children);
+    const controls = node('div', 'hrd-unit-pager');
+    const back = node('button', '', 'السابق');
+    const next = node('button', '', 'التالي');
+    const counter = node('span', 'hrd-unit-page');
+    let size = blocks.length, page = 0, timer = null, frame = null;
+
+    back.type = next.type = 'button';
+    controls.append(back, counter, next);
+    controls.hidden = true;
+    group.after(controls);
+
+    const count = () => Math.ceil(blocks.length / size);
+
+    function show(target) {
+      page = (target + count()) % count();
+      blocks.forEach((block, i) => { block.hidden = Math.floor(i / size) !== page; });
+      counter.textContent = (page + 1) + ' من ' + count();
+    }
+
+    function restart() {
+      clearInterval(timer);
+      timer = count() < 2 ? null : setInterval(function () {
+        if (!document.hidden && surface.getClientRects().length) show(page + 1);
+      }, 8000);
+    }
+
+    function fit() {
+      frame = null;
+      if (!group.isConnected || group.clientHeight <= 0) return;
+
+      const first = page * size;
+      const fits = () => blocks.filter(block => block.getBoundingClientRect().bottom <= group.getBoundingClientRect().bottom + 1).length;
+
+      blocks.forEach(block => { block.hidden = false; });
+      group.scrollTop = 0;
+      controls.hidden = true;
+      controls.hidden = fits() === blocks.length;
+      size = Math.max(1, fits());
+      show(Math.floor(first / size));
+      restart();
+    }
+
+    const observer = new ResizeObserver(() => { if (frame === null) frame = requestAnimationFrame(fit); });
+    observer.observe(body);
+
+    back.onclick = () => { show(page - 1); restart(); };
+    next.onclick = () => { show(page + 1); restart(); };
+    stopPages.push(() => { observer.disconnect(); clearInterval(timer); cancelAnimationFrame(frame); });
+  }
+
+  // مختصر بثلاثة أرقام معنوية (988M، 64K)؛ والرقم الكامل في التلميح.
+  function short(value) {
+    return missing(value) ? '—' : new Intl.NumberFormat('en-US', { notation: 'compact', maximumSignificantDigits: 3 }).format(value);
   }
 
   function renderValue(body, item, value, status) {
@@ -15126,9 +15464,11 @@ window.FinanceUnifiedBoard = (function () {
             ])
           );
         } else {
-          bars(body, rows, [
+          const group = bars(body, rows, [
             { key: 'balance', label: 'الرصيد' }
           ]);
+
+          if (group) pageBars(body, group);
         }
 
         if (rows.length) total(body, value);
@@ -15263,6 +15603,16 @@ window.FinanceUnifiedBoard = (function () {
               values: rows.map(row => number(row.value))
             }]
           );
+
+          // خمسة أعمدة في بطاقة ضيقة: الأرقام الطويلة تتراكب، فيُعرض مختصرها هناك (الاختيار في DashboardStyles).
+          const labels = Array.from(body.querySelectorAll('.hrd-bar > span'));
+
+          if (labels.some(label => label.textContent.length > 5)) {
+            labels.forEach((label, i) => {
+              label.className = 'fin-full';
+              label.after(node('span', 'fin-short', short(rows[i].value)));
+            });
+          }
         }
 
         total(body, value);
@@ -15429,6 +15779,8 @@ window.FinanceUnifiedBoard = (function () {
     period = state.period;
 
     c.reset();
+    stopPages.forEach(stop => stop());
+    stopPages = [];
 
     const grid = $('findGrid');
     grid.replaceChildren();
@@ -17017,6 +17369,17 @@ window.ITBoard = (function() {
 
       } else {
         c.renderPair(body,values);
+
+        // العدد الطويل يصغر ليبقى في سطر واحد. الخط الأصلي 35px حدّه الأعلى، فالأعداد القصيرة كما هي.
+        const width = Math.max(...values.map(
+          row=>c.format(row.value).replace(/\D/g,'').length +
+            c.format(row.value).replace(/\d/g,'').length*.45
+        ),1);
+
+        body.querySelectorAll('.hrd-pair .hrd-value').forEach(function(element) {
+          element.style.whiteSpace = 'nowrap';
+          element.style.fontSize = 'min(35px, '+(70/width).toFixed(2)+'cqw)';
+        });
       }
 
       return;
@@ -17899,7 +18262,7 @@ window.BDBoard = (function() {
       }
 
       case 'BD23':
-        return Array.isArray(d.donors) ? (sum(d.donors, 'amount') || 0) : null;
+        return Array.isArray(d.donors) ? (d.donors.length ? sum(d.donors, 'amount') : 0) : null;
 
       case 'BD24':
         return Array.isArray(d.licenses) ? d.licenses.length : null;
@@ -18602,7 +18965,7 @@ window.BDBoard = (function() {
         rows: rs.slice().sort((a, b) => String(a.endDate).localeCompare(String(b.endDate))).map(r => [r.name, r.endDate, status(r)]),
         totals: []
       });
-      const expired = rs.filter(r => r.endDate < soon).length;
+      const expired = rs.filter(r => r.endDate <= soon).length;
       if (expired) note(body, expired + ' ترخيص منتهٍ أو ينتهي خلال 30 يوماً.');
       return;
     }
@@ -18870,6 +19233,17 @@ window.BDBoard = (function() {
   #legalDashboard .hrd-table td:not(:first-child) {
     direction: rtl !important;
     text-align: right !important;
+  }
+
+  /* LG08 بشكل الرقم في البطاقة الضيقة: النص أطول من مكانه، فكان يعلو العنوان وسطر المستهدف. الوحدة بجانب الرقم، والاسم بجانب قيمته أسفل البطاقة. */
+  @container dashboard-card (max-width: 190px) {
+    .hrd-card[data-code="LG08"] .hrd-body:has(> .hrd-value) { flex-flow: row wrap; align-content: center; align-items: baseline; gap: 2px 6px; }
+    .hrd-card[data-code="LG08"] .hrd-body > .hrd-value { line-height: 1.25; }
+    .hrd-card[data-code="LG08"] .hrd-body > .hrd-caption { line-height: 1.4 !important; }
+    .hrd-card[data-code="LG08"] .hrd-body > .hrd-caption ~ .hrd-caption { flex: 0 0 100%; font-size: 11px !important; }
+    .hrd-card[data-code="LG08"] .hrd-body:has(> .hrd-value) ~ .hrd-target { gap: 2px; font-size: 11px; }
+    .hrd-card[data-code="LG08"] .hrd-body:has(> .hrd-value) ~ .hrd-target > div { display: flex; flex-wrap: wrap; align-items: center; gap: 0 5px; }
+    .hrd-card[data-code="LG08"] .hrd-body:has(> .hrd-value) ~ .hrd-target .hrd-previous-row { gap: 2px; }
   }
 </style>
 
@@ -19817,6 +20191,57 @@ document.getElementById('riskDashboardMount').innerHTML = DomainScreens.dashboar
   function violationSummary(month){const rows=list(month,'RK02','violations');return {rows:rows,fines:rows.filter(r=>Number(r.fineAmount||0)>0),amount:total(rows.map(r=>Number(r.fineAmount||0)))};}
   function actionsSummary(month){const rows=list(month,'RK03','departments');const all=total(rows.map(r=>r.total)),inProgress=total(rows.map(r=>r.inProgress)),complete=all===null||inProgress===null?null:Math.max(0,all-inProgress);return {rows:rows,all:all,inProgress:inProgress,complete:complete,percent:pct(complete,all)};}
   function renderActionStacks(body,rows,horizontal,header){if(!rows.length){c.empty(body);return;}const max=Math.max(1,...rows.map(r=>Number(r.total)||0));const legend=n('div','risk-action-legend');legend.style.cssText=header?'display:flex;gap:12px;justify-content:flex-start;font-size:11px;justify-self:end;flex-wrap:wrap':'display:flex;gap:14px;justify-content:center;font-size:11px;margin:8px 0';[['#2f855a','مكتملة'],['#e0a51b','قيد المعالجة']].forEach(([color,label])=>{const x=n('span');x.style.cssText='display:flex;align-items:center;gap:5px';const dot=n('i');dot.style.cssText='width:9px;height:9px;border-radius:50%;background:'+color;x.append(dot,document.createTextNode(label));legend.append(x);});(header||body).append(legend);const chart=n('div','risk-action-chart');chart.style.cssText=horizontal?'display:flex;flex-direction:column;gap:9px;overflow:visible':'display:flex;align-items:flex-end;justify-content:space-around;gap:8px;height:118px;padding:8px 2px 0;overflow:visible';rows.forEach(r=>{const totalValue=Number(r.total)||0,progress=Math.min(totalValue,Number(r.inProgress)||0),complete=Math.max(0,totalValue-progress);if(horizontal){const row=n('div');row.style.cssText='display:grid;grid-template-columns:minmax(62px,1fr) minmax(90px,3fr) 34px;align-items:center;gap:7px;font-size:11px';const name=n('span','',r.department||r.name||'—');name.style.cssText='overflow:hidden;text-overflow:ellipsis;white-space:nowrap';const bar=n('div');bar.style.cssText='height:18px;display:flex;background:#edf1f6;border-radius:4px;overflow:hidden';const done=n('i');done.style.cssText='width:'+((complete/max)*100)+'%;background:#2f855a';const active=n('i');active.style.cssText='width:'+((progress/max)*100)+'%;background:#e0a51b';bar.append(done,active);row.append(name,bar,n('strong','',String(totalValue)));chart.append(row);}else{const col=n('div');col.style.cssText='height:100%;flex:1;min-width:28px;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;gap:4px;font-size:10px';const num=n('strong','',String(totalValue));const bar=n('div');bar.style.cssText='width:min(34px,80%);height:88px;display:flex;flex-direction:column;justify-content:flex-end;background:transparent;border-radius:4px;overflow:hidden';const active=n('i');active.style.cssText='height:'+((progress/(totalValue||1))*100)+'%;min-height:'+(progress?2:0)+'px;background:#e0a51b';const done=n('i');done.style.cssText='height:'+((complete/(totalValue||1))*100)+'%;min-height:'+(complete?2:0)+'px;background:#2f855a';bar.append(active,done);const name=n('span','',r.department||'—');name.style.cssText='max-width:70px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap';col.append(num,bar,name);chart.append(col);}});body.append(chart);}
+  // SH-RK-03: أشرطة RK03 الأفقية وأعمدته المتجاورة، مقسمة على صفحات بقدر مساحة البطاقة، بمقياس واحد لكل الصفحات.
+  function renderActionPages(body, rows, columns, header) {
+    if (!rows.length) { c.empty(body); return; }
+    const total = r => Number(r.total) || 0, active = r => Math.min(total(r), Number(r.inProgress) || 0), max = Math.max(1, ...rows.map(total));
+    const name = r => { const e = n('span', '', r.department || r.name || '—'); e.title = e.textContent; e.style.cssText = 'overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:100%'; return e; };
+    const legend = n('div', 'risk-action-legend');
+    legend.style.cssText = 'display:flex;gap:12px;font-size:11px;flex-wrap:wrap;' + (header ? 'justify-content:flex-start;justify-self:end' : 'justify-content:center;margin:8px 0');
+    [columns ? ['#508c99', 'الإجمالي'] : ['#2f855a', 'مكتملة'], ['#e0a51b', 'قيد المعالجة']].forEach(([color, label]) => { const x = n('span'), dot = n('i'); x.style.cssText = 'display:flex;align-items:center;gap:5px'; dot.style.cssText = 'width:9px;height:9px;border-radius:50%;background:' + color; x.append(dot, document.createTextNode(label)); legend.append(x); });
+    (header || body).append(legend);
+    const host = n('div'), chart = n('div', 'risk-action-chart'), pager = n('div', 'hrd-unit-pager'), back = n('button', '', 'السابق'), next = n('button', '', 'التالي'), counter = n('span', 'hrd-unit-page');
+    host.style.cssText = 'flex:1 1 0;min-height:0;width:100%;display:flex;flex-direction:column;justify-content:center;overflow:hidden';
+    pager.style.cssText = 'flex-shrink:0;margin:8px 0 0'; back.type = next.type = 'button'; pager.append(back, counter, next); host.append(chart, pager); body.append(host);
+    let page = 0, per = rows.length, high = 0;
+    const pages = () => Math.ceil(rows.length / per);
+    function row(r) {
+      const e = n('div'), bar = n('div');
+      e.style.cssText = 'display:grid;grid-template-columns:minmax(62px,1fr) minmax(90px,3fr) 34px;align-items:center;gap:7px;height:18px;font-size:11px';
+      bar.style.cssText = 'height:18px;display:flex;background:#edf1f6;border-radius:4px;overflow:hidden';
+      [[total(r) - active(r), '#2f855a'], [active(r), '#e0a51b']].forEach(([v, color]) => { const part = n('i'); part.style.cssText = 'width:' + v / max * 100 + '%;background:' + color; bar.append(part); });
+      e.append(name(r), bar, n('strong', '', String(total(r)))); return e;
+    }
+    function column(r) {
+      const e = n('div'), pair = n('div');
+      e.style.cssText = 'flex:1 1 0;min-width:0;max-width:140px;display:flex;flex-direction:column;align-items:center;gap:4px;font-size:10px';
+      pair.style.cssText = 'display:flex;align-items:flex-end;justify-content:center;gap:4px;width:100%';
+      // قيد المعالجة الناقص شرطة لا صفر.
+      [[total(r), '#508c99', false], [active(r), '#e0a51b', c.missing(r.inProgress)]].forEach(([v, color, gone]) => { const box = n('div'), bar = n('i'); box.style.cssText = 'display:flex;flex-direction:column;align-items:center;gap:2px'; bar.style.cssText = 'display:block;width:20px;border-radius:3px 3px 0 0;background:' + color + ';height:' + (v ? Math.max(2, v / max * high) : 0) + 'px'; box.append(n('strong', '', gone ? '—' : String(v)), bar); pair.append(box); });
+      e.append(pair, name(r)); return e;
+    }
+    function draw() {
+      page = Math.min(page, pages() - 1);
+      chart.style.cssText = columns ? 'display:flex;align-items:flex-end;justify-content:space-around;gap:8px' : 'display:flex;flex-direction:column;gap:9px';
+      chart.replaceChildren(...rows.slice(page * per, (page + 1) * per).map(columns ? column : row));
+      pager.style.display = pages() > 1 ? '' : 'none'; counter.textContent = (page + 1) + ' من ' + pages();
+    }
+    function fit() {
+      const w = host.clientWidth, h = host.clientHeight;
+      if (!w || !h) return;
+      const size = room => Math.max(1, Math.floor(columns ? (w + 8) / 76 : (room + 9) / 27));
+      const bar = 36; // ارتفاع أزرار الصفحات مع هامشها.
+      per = size(h) >= rows.length ? rows.length : size(h - bar);
+      high = Math.max(20, Math.min(110, h - (pages() > 1 ? bar : 0) - 42));
+      draw();
+    }
+    const turn = step => { page = (page + step + pages()) % pages(); draw(); };
+    back.onclick = () => turn(-1); next.onclick = () => turn(1);
+    // تنتقل الصفحات وحدها كجداول الأداة، ويتوقف المؤقت حين تُستبدل البطاقة.
+    const timer = setInterval(() => { if (!host.isConnected) clearInterval(timer); else if (!document.hidden && host.getClientRects().length && pages() > 1) turn(1); }, 8000);
+    draw();
+    if (typeof ResizeObserver === 'function') new ResizeObserver(() => requestAnimationFrame(fit)).observe(host);
+  }
   function renderAuditNoteStacks(body, rows) {
     if (!rows.length) { c.empty(body); return; }
     const series = [
@@ -19919,7 +20344,7 @@ if (['pie3dMulti', 'pieFlat'].includes(item.displayShape)) {
       
       table(body,['المخالفة','الإدارة','التاريخ','المبلغ / ريال'],s.rows.map(r=>[r.name,violationField(r,['department','responsibleDepartment','departmentName','ownerDepartment','authority','responsible','admin','الإدارة المسؤولة','الإدارة'],/department|admin|الإدارة|الجهة/iu),violationField(r,['date','violationDate','violation_date','dateOfViolation','recordDate','createdAt','تاريخ المخالفة','التاريخ'],/date|تاريخ/iu),Number(r.fineAmount||0)]),[],[1,2]);/* TP13: المبلغ يُنسَّق بفواصل الآلاف كالإجمالي. */
     } else if(code==='RK03'){
-      const s=actionsSummary(month);if((item.displayShape==='stackedColumns'||item.displayShape==='stackedHorizontal')&&s.percent!==null){const head=n('div','risk-stack-head');head.style.cssText='display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:6px;direction:rtl';const figure=n('div');figure.style.cssText='display:flex;align-items:baseline;justify-content:center;gap:4px;direction:ltr';figure.append(n('div','hrd-value',c.format(Math.round(s.percent))),n('span','hrd-caption','%'));head.append(n('div'),figure);body.append(head);renderActionStacks(body,s.rows,item.displayShape==='stackedHorizontal',head);}else{c.addValue(body,s.percent,'%');if(item.displayShape==='stackedColumns'||item.displayShape==='stackedHorizontal'){renderActionStacks(body,s.rows,item.displayShape==='stackedHorizontal');}else{table(body,['الإدارة','الإجمالي','قيد المعالجة'],s.rows.map(r=>[r.department||r.name,r.total,r.inProgress]),[[s.all,'إجمالي الإجراءات'],[s.inProgress,'قيد المعالجة']],[]);}
+      const s=actionsSummary(month),drawStacks=head=>item.displayShape==='stackedColumns'?renderActionStacks(body,s.rows,false,head):renderActionPages(body,s.rows,item.displayShape==='columns',head),drawn=['stackedColumns','stackedHorizontal','columns'].includes(item.displayShape);if(drawn&&(s.percent!==null||item.displayShape!=='stackedColumns')){const head=n('div','risk-stack-head');head.style.cssText='display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:6px;direction:rtl';const figure=n('div');figure.style.cssText='display:flex;align-items:baseline;justify-content:center;gap:4px;direction:ltr';figure.append(n('div','hrd-value',s.percent===null?'—':c.format(Math.round(s.percent))),n('span','hrd-caption','%'));head.append(n('div'),figure);body.append(head);drawStacks(head);}else{c.addValue(body,s.percent,'%');if(drawn){drawStacks();}else{table(body,['الإدارة','الإجمالي','قيد المعالجة'],s.rows.map(r=>[r.department||r.name,r.total,r.inProgress]),[[s.all,'إجمالي الإجراءات'],[s.inProgress,'قيد المعالجة']],[]);}
     }} else if(code==='RK04'){
       const s=policiesSummary(month);c.addValue(body,s.percent,'%');
       table(body,['الإدارة','الفحوصات المنفذة','الفحوصات المطابقة','نسبة المطابقة'],s.rows.map(r=>[r.department,r.inspected,r.compliant,Number(r.inspected)?Number(r.compliant)/Number(r.inspected)*100:null]),[[s.inspected,'إجمالي الفحوصات'],[s.compliant,'إجمالي المطابق']], [3]);
@@ -20144,7 +20569,7 @@ window.NpDomainBoard = function (prefix, title, mountId) {
       const val = value(item, period), status = isStatistic(item) ? 'neutral' : c.status(val, item);
       c.setCardStatus(card, status);
       render(body, item, val, status);
-      if (!item.listConfig && !(isStatistic(item) && ['numbers', 'columns', 'donut', 'table', 'battery'].includes(item.displayShape))) {
+      if (!item.listConfig && !(isStatistic(item) && (['numbers', 'columns', 'donut', 'table', 'battery'].includes(item.displayShape) || DashboardShapeLibrary.hidesPrevious(item)))) {
         const unit = String(item.unit || ''), suffix = unit === '%' ? '%' : (unit ? ' ' + unit : '');
         const foot = n('div', 'hrd-target');
         if (!isStatistic(item)) {
@@ -21473,9 +21898,28 @@ grid.replaceChildren();
       DashboardExtraShapes.apply(surface, {
         settings: boardCards.filter(item => item.enabled !== false),
         months: months,
-        period: period
+        period: period,
+        // نتائج الخطة كما حسبتها الشاشة أعلاه، لأشكال ST01–ST03 (القيم نفسها، بلا حساب ثانٍ).
+        results: {
+          [period]: shapeResults(overall, results),
+          [previousPeriod(period)]: shapeResults(previousOverall, previousResults)
+        }
       });
     }
+  }
+
+  function shapeResults(overall, results) {
+    return {
+      ST01: { overall: overall },
+      ST02: { goals: results.map(item => ({ name: item.goal.name, score: item.score })) },
+      ST03: {
+        kpis: results.flatMap(item => item.indicators).map(item => ({
+          name: item.kpi.name,
+          goal: item.goal.name,
+          result: item.result
+        }))
+      }
+    };
   }
 
    function field(label, value, type, key, options) {
@@ -23602,6 +24046,11 @@ async function ensureMonth(s, p) {
   });
 
   s.months[p] = month;
+}
+
+// SH-HR-03: «القياس السابق» في HR04 يأخذ عدد أول الشهر السابق من موظفي الشهر الأسبق، فيُحمَّل الأسبق مع اللوحة حتى لا يتغير الرقم بحسب الأشهر المفتوحة.
+function ensureTurnoverBase(s, p) {
+  return s.code === 'D01' ? ensureMonth(s, offset(p, -2)) : Promise.resolve();
 }
 
 function effective(){let settings=copy(active.settings),months=copy(active.months);if(draft){if(draft.kind==='settings'){if(draft.isNew)settings.push(copy(draft.item));else settings=settings.map(x=>x.indicatorCode===draft.item.indicatorCode?copy(draft.item):x);}else {
@@ -27412,7 +27861,7 @@ if (
 }
  
 close();message('تم الحفظ بنجاح.');}catch(e){error(e.message||String(e));}finally{busy=false;App.state.saving=false;$('udSaving').hidden=true;}}
-async function selectMonth(p){if(busy||!/^\d{4}-(0[1-9]|1[0-2])$/.test(p)||p>currentMonth()||!(await discard())){board();return;}close();active.period=p;message('جار تحميل بيانات الشهر...');try{await Promise.all([ensureMonth(active,p),ensureMonth(active,offset(p,-1))]);message('');board();}catch(e){message(e.message||String(e));}}
+async function selectMonth(p){if(busy||!/^\d{4}-(0[1-9]|1[0-2])$/.test(p)||p>currentMonth()||!(await discard())){board();return;}close();active.period=p;message('جار تحميل بيانات الشهر...');try{await Promise.all([ensureMonth(active,p),ensureMonth(active,offset(p,-1)),ensureTurnoverBase(active,p)]);message('');board();}catch(e){message(e.message||String(e));}}
 async function reload(){
   if(busy||!(await discard()))return;
   const code=active.code,mode=active.mode;if(code==='D01')HRState.invalidate();delete states[code];close();await open(code,mode);}
@@ -27565,7 +28014,8 @@ if (cfg.custom) {
 }
     await Promise.all([
       ensureMonth(owner,owner.period),
-      ensureMonth(owner,offset(owner.period,-1))
+      ensureMonth(owner,offset(owner.period,-1)),
+      ensureTurnoverBase(owner,owner.period)
     ]);
 
     owner.ready = true;
