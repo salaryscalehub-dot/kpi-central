@@ -5574,6 +5574,30 @@ function saveUnifiedDomainIndicatorData(payload){
     [item],
     period
   )[code];
+
+  // PU07 تقرأ المنجز من PU01: خفضه تحت المؤتمت المسجل يجعل نسبة الأتمتة أكبر من 100%.
+  // بطاقة الأتمتة المعطلة لا يستطيع المستخدم تعديلها، فلا تمنع الحفظ.
+  if (code === 'PU01' && output.completed !== null) {
+    const automation = settings.find(s => s.indicatorCode === 'PU07');
+    const automated = number(
+      procurementStoredCard_(rows, period, 'PU07').automated,
+      'المنجز إلكترونياً'
+    );
+
+    if (
+      automation &&
+      (automation.enabled === true || String(automation.enabled).toLowerCase() === 'true') &&
+      automated !== null &&
+      automated > output.completed
+    ) {
+      const linkedCard = cardTitle_('D03', 'PU07');
+      throw new Error(
+        'المنجز إلكترونياً المسجل في بطاقة ' + linkedCard +
+        ' (' + automated + ') يتجاوز إجمالي المنجز الجديد (' + output.completed + '). ' +
+        'عدّل بطاقة ' + linkedCard + ' أولاً.'
+      );
+    }
+  }
 }
  else if (
   payload.domainCode === 'D02' &&
