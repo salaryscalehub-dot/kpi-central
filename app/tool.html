@@ -5,7 +5,7 @@
 <!-- مولَّد آلياً بواسطة tools/port/build.mjs من legacy/dashboard — لا تعدّله يدوياً. -->
 <meta name="robots" content="noindex, nofollow">
 <script src="config.js"></script>
-<script src="legacy/server.js?v=99a0132e46"></script>
+<script src="legacy/server.js?v=3166d09d6c"></script>
 <script src="api.js?v=3a7826bbf2"></script>
 <script src="support.js?v=5d093a8e5e" defer></script>
   <base target="_top">
@@ -6253,25 +6253,62 @@ function shapeLinks_() {
       shapes: ['flag', 'bullet', 'changeArrow'],
       data: { value: { div: [{ sum: ['summary', 'consumedCost'] }, { div: [{ add: [{ sum: ['summary', 'openingValue'] }, { sum: ['summary', 'closingValue'] }] }, 2] }] }, unit: 'مرة' }
     },
-    // قيمة الصنف = الكمية × تكلفة الوحدة، وتُكتب: التكلفة ÷ (1 ÷ الكمية).
+    // القيمة في القطاع الخاص عدد الأصناف (مجموع 1 لكل صنف، فالقائمة الفارغة بلا قيمة)، وفي الجمعيات مجموع الكمية × التكلفة بالريال.
     WH03: {
-      shapes: ['lollipop', 'stack100'],
-      data: { unit: 'ريال', rows: { list: 'items', value: { div: ['unitCost', { div: [1, 'quantity'] }] }, note: 'قيمة الصنف الراكد بالريال' } }
+      shapes: ['lollipop', 'stack100', 'changeArrow', 'bullet'],
+      data: {
+        value: { sum: ['items', 1] },
+        unit: 'صنف',
+        rows: { list: 'items', value: { mul: ['quantity', 'unitCost'] }, note: 'قيمة الصنف الراكد بالريال' },
+        byShape: { changeArrow: { rows: null }, bullet: { rows: null } }
+      },
+      nonprofit: {
+        data: {
+          value: { sum: ['items', { mul: ['quantity', 'unitCost'] }] },
+          unit: 'ريال',
+          rows: { list: 'items', value: { mul: ['quantity', 'unitCost'] }, note: 'قيمة الصنف الراكد بالريال' },
+          byShape: { changeArrow: { rows: null }, bullet: { rows: null } }
+        }
+      }
+    },
+    // القيمة متوسط دقة المستودعات كما في الأداة، لا مجموع المطابق ÷ مجموع المفحوص.
+    WH04: {
+      shapes: ['bullet', 'tickRing', 'butterfly', 'lollipop', 'changeArrow'],
+      data: {
+        value: { avg: ['warehouses', { ratio: ['matched', 'inspected'] }] },
+        rows: { list: 'warehouses', value: { ratio: ['matched', 'inspected'] }, target: { item: 'target' }, note: 'دقة الجرد في كل مستودع' },
+        byShape: {
+          changeArrow: { rows: null },
+          butterfly: { unit: 'صنف', rows: { list: 'warehouses', value: 'matched', second: 'inspected', valueLabel: 'مطابق تماماً', secondLabel: 'مفحوص', sameScale: true } }
+        }
+      }
     },
     WH05: {
-      shapes: ['lollipop', 'stack100'],
-      data: { unit: 'ريال', rows: { list: 'items', value: { div: ['unitCost', { div: [1, 'quantity'] }] }, note: 'قيمة الصنف التالف أو المنتهي بالريال' } }
+      shapes: ['lollipop', 'stack100', 'bullet', 'changeArrow'],
+      data: {
+        value: { sum: ['items', { mul: ['quantity', 'unitCost'] }] },
+        unit: 'ريال',
+        rows: { list: 'items', value: { mul: ['quantity', 'unitCost'] }, note: 'قيمة الصنف التالف أو المنتهي بالريال' },
+        byShape: { changeArrow: { rows: null }, bullet: { rows: null } }
+      }
     },
     WH06: { shapes: ['bullet', 'changeArrow'], data: { value: { div: ['totalDays', 'requestCount'] } } },
-    // الأعداد فقط بلا نسب: مقام نسبة الأداة هو طلبات WH06، لا مجموع هذه الأجزاء.
+    // النسبة من الطلبات الواردة في WH06 كما في الأداة، لا من مجموع الأجزاء؛ لذلك ملفات الحالة بالأعداد فقط.
     WH07: {
-      shapes: ['statusFiles'],
-      data: { unit: '', rows: { fields: [['completedOnTime', 'خلال المدة', '#508c99'], ['completedLate', 'مع تأخير', '#bf9650'], ['open', 'مفتوحة', '#788ca3']] } }
+      shapes: ['statusFiles', 'tickRing', 'bullet'],
+      data: {
+        value: { ratio: ['completedOnTime', { first: [{ of: 'WH06', value: 'requestCount' }, 'totalIncoming'] }] },
+        byShape: { statusFiles: { unit: '', rows: { fields: [['completedOnTime', 'خلال المدة', '#508c99'], ['completedLate', 'مع تأخير', '#bf9650'], ['open', 'مفتوحة', '#788ca3']] } } }
+      }
     },
-    // value هنا لا تُعرض: وجودها يجعل رسالة شريط الهدف «يحتاج مستهدفاً» بدل «لم تُدخل بيانات» حين لا يُحدد المستهدف.
+    // القيمة متوسط إشغال المستودعات المسجلة كما في الأداة.
     WH08: {
-      shapes: ['bullet', 'lollipop'],
-      data: { value: { sum: ['warehouses', 'utilization'] }, rows: { list: 'warehouses', value: 'utilization', target: { item: 'target' }, note: 'نسبة الإشغال في كل مستودع' } }
+      shapes: ['bullet', 'lollipop', 'liquid', 'changeArrow'],
+      data: {
+        value: { avg: ['warehouses', 'utilization'] },
+        rows: { list: 'warehouses', value: 'utilization', target: { item: 'target' }, note: 'نسبة الإشغال في كل مستودع' },
+        byShape: { changeArrow: { rows: null } }
+      }
     },
     // القسمة على (المسجل ÷ المسجل) تجعل القائمة الفارغة، أو التي لم تُسجَّل فيها أي حالة، «لم تُدخل بيانات» لا أصفاراً.
     WH09: {
@@ -6284,6 +6321,19 @@ function shapeLinks_() {
             [{ div: [{ count: 'warehouses', where: { safety: 'yes' } }, { div: [{ add: [{ count: 'warehouses', where: { insurance: 'yes' } }, { count: 'warehouses', where: { insurance: 'no' } }, { count: 'warehouses', where: { safety: 'yes' } }, { count: 'warehouses', where: { safety: 'no' } }] }, { add: [{ count: 'warehouses', where: { insurance: 'yes' } }, { count: 'warehouses', where: { insurance: 'no' } }, { count: 'warehouses', where: { safety: 'yes' } }, { count: 'warehouses', where: { safety: 'no' } }] }] }] }, 'سلامة جاهزة', '#498775'],
             [{ div: [{ count: 'warehouses', where: { safety: 'no' } }, { div: [{ add: [{ count: 'warehouses', where: { insurance: 'yes' } }, { count: 'warehouses', where: { insurance: 'no' } }, { count: 'warehouses', where: { safety: 'yes' } }, { count: 'warehouses', where: { safety: 'no' } }] }, { add: [{ count: 'warehouses', where: { insurance: 'yes' } }, { count: 'warehouses', where: { insurance: 'no' } }, { count: 'warehouses', where: { safety: 'yes' } }, { count: 'warehouses', where: { safety: 'no' } }] }] }] }, 'سلامة غير جاهزة', '#b87070']
           ]
+        }
+      }
+    },
+    // الكبسولة: التبرعات العينية من قيمة المخزون (WH01) للشهر نفسه، كالنسبة المكتوبة أسفل البطاقة.
+    WH21: {
+      shapes: ['lollipop', 'pill', 'stack100', 'changeArrow'],
+      data: {
+        value: { sum: ['warehouses', 'value'] },
+        unit: 'ريال',
+        rows: { list: 'warehouses', value: 'value', note: 'القيم بالريال' },
+        byShape: {
+          changeArrow: { rows: null },
+          pill: { rows: { fields: [[{ sum: ['warehouses', 'value'] }, 'تبرعات عينية / ريال', '#508c99'], [{ diff: [{ of: 'WH01', value: { sum: ['warehouses', 'value'] } }, { sum: ['warehouses', 'value'] }], positive: true }, 'بقية المخزون / ريال', '#b7c5d3']] } }
         }
       }
     },
