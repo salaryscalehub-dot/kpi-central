@@ -17441,6 +17441,42 @@ function shapeLinks_() {
     // ===== نهاية SH-SS =====
 
     // ===== SH-BN: المستفيدون والتطوع =====
+    // بلا أشكال جديدة حتى قرار المدير: BN05 اسم بنده فئة ومنطقة معاً والربط يقرأ حقلاً واحداً،
+    // وBN07 قيمتان بوحدتين وسطر «القياس السابق» يظهر معه فارغاً، وBN08 حاصل ضرب من سجلين.
+    BN01: { shapes: ['bullet', 'peopleRow', 'changeArrow', 'flag'], data: { value: 'beneficiaries' } },
+    BN02: { shapes: ['stars', 'tickRing', 'bullet'], data: { value: 'satisfaction' } },
+    BN03: { shapes: ['bullet', 'changeArrow'], data: { value: { div: ['totalDays', 'requests'] } } },
+    // القمع يعرض الأعداد لا النسبة، فبلا وحدة.
+    BN04: {
+      shapes: ['peopleRow', 'pill', 'flowFunnel', 'bullet'],
+      data: {
+        value: { ratio: ['empowered', 'targeted'] },
+        rows: { fields: [['empowered', 'تحولوا إلى التمكين', '#508c99'], [{ diff: ['targeted', 'empowered'] }, 'لم يتحولوا بعد', '#bf9650']] },
+        byShape: { flowFunnel: { unit: '', rows: { fields: [['targeted', 'المستهدفون بالتمكين'], ['empowered', 'المتحولون']] } } }
+      }
+    },
+    BN06: {
+      shapes: ['pill', 'statusFiles', 'waffle'],
+      data: {
+        value: { ratio: ['accepted', 'studied'] },
+        rows: { fields: [['accepted', 'مقبولة', '#508c99'], [{ diff: ['studied', 'accepted'] }, 'غير مقبولة', '#b7c5d3']] }
+      }
+    },
+    BN09: {
+      shapes: ['peopleRow', 'pill', 'waffle', 'bullet'],
+      data: {
+        value: { ratio: ['retained', 'startVolunteers'] },
+        rows: { fields: [['retained', 'مستمرون', '#508c99'], [{ diff: ['startVolunteers', 'retained'] }, 'غير مستمرين', '#bf9650']] }
+      }
+    },
+    BN10: {
+      shapes: ['liquid', 'statusFiles', 'flag', 'bullet'],
+      data: {
+        value: { ratio: ['filled', 'published'] },
+        rows: { fields: [['filled', 'مشغولة', '#508c99'], [{ diff: ['published', 'filled'] }, 'شاغرة', '#bf9650']] }
+      }
+    },
+    BN11: { shapes: ['stars', 'tickRing', 'bullet'], data: { value: 'satisfaction' } },
     // ===== نهاية SH-BN =====
   };
 }

@@ -5,7 +5,7 @@
 <!-- مولَّد آلياً بواسطة tools/port/build.mjs من legacy/dashboard — لا تعدّله يدوياً. -->
 <meta name="robots" content="noindex, nofollow">
 <script src="config.js"></script>
-<script src="legacy/server.js?v=44dc70c2c1"></script>
+<script src="legacy/server.js?v=ed2ff87a21"></script>
 <script src="api.js?v=3a7826bbf2"></script>
 <script src="support.js?v=5d093a8e5e" defer></script>
   <base target="_top">
@@ -6238,6 +6238,42 @@ function shapeLinks_() {
     // ===== نهاية SH-SS =====
 
     // ===== SH-BN: المستفيدون والتطوع =====
+    // بلا أشكال جديدة حتى قرار المدير: BN05 اسم بنده فئة ومنطقة معاً والربط يقرأ حقلاً واحداً،
+    // وBN07 قيمتان بوحدتين وسطر «القياس السابق» يظهر معه فارغاً، وBN08 حاصل ضرب من سجلين.
+    BN01: { shapes: ['bullet', 'peopleRow', 'changeArrow', 'flag'], data: { value: 'beneficiaries' } },
+    BN02: { shapes: ['stars', 'tickRing', 'bullet'], data: { value: 'satisfaction' } },
+    BN03: { shapes: ['bullet', 'changeArrow'], data: { value: { div: ['totalDays', 'requests'] } } },
+    // القمع يعرض الأعداد لا النسبة، فبلا وحدة.
+    BN04: {
+      shapes: ['peopleRow', 'pill', 'flowFunnel', 'bullet'],
+      data: {
+        value: { ratio: ['empowered', 'targeted'] },
+        rows: { fields: [['empowered', 'تحولوا إلى التمكين', '#508c99'], [{ diff: ['targeted', 'empowered'] }, 'لم يتحولوا بعد', '#bf9650']] },
+        byShape: { flowFunnel: { unit: '', rows: { fields: [['targeted', 'المستهدفون بالتمكين'], ['empowered', 'المتحولون']] } } }
+      }
+    },
+    BN06: {
+      shapes: ['pill', 'statusFiles', 'waffle'],
+      data: {
+        value: { ratio: ['accepted', 'studied'] },
+        rows: { fields: [['accepted', 'مقبولة', '#508c99'], [{ diff: ['studied', 'accepted'] }, 'غير مقبولة', '#b7c5d3']] }
+      }
+    },
+    BN09: {
+      shapes: ['peopleRow', 'pill', 'waffle', 'bullet'],
+      data: {
+        value: { ratio: ['retained', 'startVolunteers'] },
+        rows: { fields: [['retained', 'مستمرون', '#508c99'], [{ diff: ['startVolunteers', 'retained'] }, 'غير مستمرين', '#bf9650']] }
+      }
+    },
+    BN10: {
+      shapes: ['liquid', 'statusFiles', 'flag', 'bullet'],
+      data: {
+        value: { ratio: ['filled', 'published'] },
+        rows: { fields: [['filled', 'مشغولة', '#508c99'], [{ diff: ['published', 'filled'] }, 'شاغرة', '#bf9650']] }
+      }
+    },
+    BN11: { shapes: ['stars', 'tickRing', 'bullet'], data: { value: 'satisfaction' } },
     // ===== نهاية SH-BN =====
   };
 }
@@ -6542,15 +6578,19 @@ window.DashboardShapeLibrary = (function () {
     flag(t) {
       const m = t.m;
       if (!has(m.value) || !has(m.target) || m.target <= 0) return false;
-      const share = m.value / m.target * 100, w = Math.min(t.w, 420), high = Math.max(32, Math.min(t.h - 66, 60)), slim = high < 48, y = slim ? high - 8 : Math.min(44, high - 10), cloth = Math.min(14, y - (slim ? 11 : 12)), x0 = w - 10, x1 = 26;
-      t.main(m.value);
+      const share = m.value / m.target * 100, short = 'تحقق ' + t.c.format(Math.round(share * 10) / 10) + '% من المستهدف', full = short + ' (' + t.show(m.target) + ')';
+      // يُحجز للملاحظة سطر أو سطران بحسب طولها.
+      const reserve = widthOf(t.host, full) * 1.08 > t.w ? 82 : 66, w = Math.min(t.w, 420), high = Math.max(32, Math.min(t.h - reserve, 60)), slim = high < 48, y = slim ? high - 8 : Math.min(44, high - 10), cloth = Math.min(14, y - (slim ? 11 : 12)), x0 = w - 10, x1 = 26;
+      const head = t.main(m.value);
       const s = t.svg(w, high), x = x0 - (x0 - x1) * Math.max(0, Math.min(100, share)) / 100;
       t.add(s, 'path', { d: 'M' + x0 + ' ' + y + 'H' + x1, stroke: TRACK, 'stroke-width': slim ? 8 : 12, 'stroke-linecap': 'round' });
       if (share > 0) t.add(s, 'path', { d: 'M' + x0 + ' ' + y + 'H' + x, stroke: MAIN, 'stroke-width': slim ? 8 : 12, 'stroke-linecap': 'round' });
       t.add(s, 'path', { d: 'M' + x1 + ' ' + (y + 6) + 'V6', stroke: INK, 'stroke-width': 2.5, 'stroke-linecap': 'round' });
       t.add(s, 'path', { d: 'M' + x1 + ' 6h22l-6 ' + cloth / 2 + ' 6 ' + cloth / 2 + 'h-22Z', fill: share >= 100 ? GOOD : '#bf9650' });
       t.add(s, 'circle', { cx: x, cy: y, r: slim ? 5 : 8, fill: '#fff', stroke: INK, 'stroke-width': 3 });
-      t.el('div', 'sl-note', 'تحقق ' + t.c.format(Math.round(share * 10) / 10) + '% من المستهدف (' + t.show(m.target) + ')');
+      const note = t.el('div', 'sl-note', full);
+      // إن تجاوز المجموع البطاقة حُذف رقم المستهدف من الملاحظة، فهو مكتوب أسفل البطاقة.
+      if (head.offsetHeight + high + note.offsetHeight + 12 > t.h + 2) { note.remove(); t.el('div', 'sl-note', short); }
       return true;
     },
 
