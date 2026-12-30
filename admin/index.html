@@ -112,6 +112,7 @@
   .chip { display: inline-block; font-size: 12px; font-weight: 700; padding: 3px 10px; border-radius: 20px; white-space: nowrap; }
   .chip.trialing, .chip.contacted, .chip.pending, .chip.senior { background: var(--blue-soft); color: var(--blue); }
   .chip.np { background: #e3f1ef; color: #0e4a45; }
+  .chip.pv { background: #f6ecd9; color: #8a6420; }
   .chip.active, .chip.approved, .chip.converted, .chip.paid, .chip.admin { background: var(--green-soft); color: var(--green); }
   .chip.expired, .chip.trial_expired, .chip.rejected, .chip.over { background: var(--red-soft); color: var(--red); }
   .chip.new, .chip.warn { background: var(--amber-soft); color: var(--amber); }
@@ -397,7 +398,7 @@
   var PAGES = {};
   // القطاع (TW4): القطاع الخاص أو الجمعيات (نسخة الجمعيات، المرحلة 3)
   var SECTOR = { private: 'القطاع الخاص', nonprofit: 'جمعية' };
-  var sectorChip = function (s) { return s === 'nonprofit' ? chip('np', 'جمعية') : '<span class="small">القطاع الخاص</span>'; };
+  var sectorChip = function (s) { return s === 'nonprofit' ? chip('np', 'جمعية') : chip('pv', 'القطاع الخاص'); }; // TW11: الخاص شارة كالجمعية
 
   /* =================================================================== الرئيسية */
   PAGES.home = function (force) {
