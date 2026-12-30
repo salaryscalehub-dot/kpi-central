@@ -17141,7 +17141,7 @@ function shapeLinks_() {
         value: { ratio: [{ count: 'projects', where: { status: 'onTrack' } }, { count: 'projects' }] },
         rows: { list: 'projects', by: 'status', values: [['onTrack', 'وفق المخطط', '#498775'], ['overdue', 'متأخر', '#bf9650'], ['stuck', 'متعثر', '#b87070']] },
         byShape: {
-          statusBadges: { rows: { list: 'projects', status: 'status', statuses: [['onTrack', 'وفق المخطط', '#498775'], ['overdue', 'متأخر', '#bf9650'], ['stuck', 'متعثر', '#b87070']] } }
+          statusBadges: { rows: { list: 'projects', status: 'status', statuses: [['onTrack', 'وفق المخطط', '#498775'], ['overdue', 'متأخر', '#bf9650'], ['stuck', 'متعثر', '#b87070']], order: ['status', ['stuck', 'overdue']] } }
         }
       }
     },
@@ -17156,7 +17156,7 @@ function shapeLinks_() {
       data: {
         rows: { fields: [[{ count: 'projects', where: { status: 'onTrack' } }, 'وفق الخطة', '#6d9b86'], [{ count: 'projects', where: { status: 'overdue' } }, 'متأخر', '#d0ad61'], [{ count: 'projects', where: { status: 'stuck' } }, 'متعثر', '#bc7777']] },
         byShape: {
-          statusBadges: { rows: { list: 'projects', status: 'status', statuses: [['onTrack', 'وفق الخطة', '#6d9b86'], ['overdue', 'متأخر', '#d0ad61'], ['stuck', 'متعثر', '#bc7777']] } }
+          statusBadges: { rows: { list: 'projects', status: 'status', statuses: [['onTrack', 'وفق الخطة', '#6d9b86'], ['overdue', 'متأخر', '#d0ad61'], ['stuck', 'متعثر', '#bc7777']], order: ['status', ['stuck', 'overdue']] } }
         }
       }
     },
@@ -17426,7 +17426,7 @@ function shapeLinks_() {
         whole: true,
         rows: { fields: [[{ count: 'initiatives', where: { status: 'وفق الخطة' } }, 'وفق الخطة', '#498775'], [{ count: 'initiatives', where: { status: 'متأخرة' } }, 'متأخرة', '#bf9650'], [{ count: 'initiatives', where: { status: 'متعثر' } }, 'متعثر', '#b87070']] },
         byShape: {
-          statusBadges: { rows: { list: 'initiatives', status: 'status', statuses: [['وفق الخطة', 'وفق الخطة', '#498775'], ['متأخرة', 'متأخرة', '#bf9650'], ['متعثر', 'متعثر', '#b87070']] } }
+          statusBadges: { rows: { list: 'initiatives', status: 'status', statuses: [['وفق الخطة', 'وفق الخطة', '#498775'], ['متأخرة', 'متأخرة', '#bf9650'], ['متعثر', 'متعثر', '#b87070']], order: ['status', ['متعثر', 'متأخرة']] } }
         }
       }
     },
@@ -17565,7 +17565,9 @@ function shapeLinks_() {
           ]
         },
         byShape: {
-          statusBadges: { rows: { list: 'risks', status: 'status', statuses: [['open', 'مفتوحة', '#bf9650'], ['closed', 'مغلقة', '#788ca3']] } },
+          statusBadges: { rows: { list: 'risks', status: 'status', statuses: [['open', 'مفتوحة', '#bf9650'], ['closed', 'مغلقة', '#788ca3']],
+            tag: ['severity', [['critical', 'حرجة', '#c94b4b'], ['high', 'مرتفعة', '#e47a33'], ['medium', 'متوسطة', '#d5a524'], ['low', 'منخفضة', '#16a34a']]],
+            order: ['severity', ['critical', 'high', 'medium', 'low']] } },
           pill: { rows: { fields: [[{ count: 'risks', where: { status: 'open' } }, 'مفتوحة', '#bf9650'], [{ diff: [{ count: 'risks' }, { count: 'risks', where: { status: 'open' } }] }, 'مغلقة', '#b7c5d3']] } },
           // السهم بلا بنود، فلا تحل رسالة «كل القيم صفر» محل رسالة غياب الشهر السابق.
           changeArrow: { rows: null }

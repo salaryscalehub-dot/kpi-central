@@ -5,7 +5,7 @@
 <!-- مولَّد آلياً بواسطة tools/port/build.mjs من legacy/dashboard — لا تعدّله يدوياً. -->
 <meta name="robots" content="noindex, nofollow">
 <script src="config.js"></script>
-<script src="legacy/server.js?v=a6a8c22f3e"></script>
+<script src="legacy/server.js?v=2fb49f43ad"></script>
 <script src="api.js?v=3a7826bbf2"></script>
 <script src="support.js?v=5d093a8e5e" defer></script>
   <base target="_top">
@@ -2964,6 +2964,16 @@ body #bdDashboard .hrd-body:has(> .bd-funnel) > .hrd-caption { flex-shrink: 0; }
 /* TP13: رأس الجدول وإجماليه أقل ارتفاعاً في البطاقة ذات الصفحات. */
 .dashboard-surface .hrd-unit-table th { padding-top: 2px; padding-bottom: 3px; line-height: 1.35; }
 .dashboard-surface .hrd-paged-card .hrd-totals { margin-top: 0; line-height: 1.2; }
+</style>
+<style>
+/* SH-CORE: بطاقة الشاشة الصغيرة (1366 و1440): العنوان الطويل كان يأخذ معظم البطاقة، فيصغر سطره وتبقى مساحة للشكل. لا أثر من 1536 فأعلى. */
+@container dashboard-card (max-width: 195px) {
+  .dashboard-surface .hrd-title { font-size: 13.5px; line-height: 1.5; min-height: 30px; }
+}
+/* SH-CORE: الدائرة مع مفتاحها وسطر الإنجاز: تأخذ ما بقي من جسم البطاقة، فلا تعلو على العنوان ولا يهبط السطر على الخط الفاصل. */
+.dashboard-surface .hrd-body:has(> .dx-host > .dx-pie) > .dx-host { flex: 1 1 auto; min-height: 0; max-height: 100%; }
+.dashboard-surface .dx-host > .dx-pie { flex: 0 1 auto; min-height: 50px; }
+.dashboard-surface .dx-host:has(> .dx-pie) > :not(.dx-pie) { flex-shrink: 0; }
 </style>
 
   <script>
@@ -5930,7 +5940,7 @@ function shapeLinks_() {
         value: { ratio: [{ count: 'projects', where: { status: 'onTrack' } }, { count: 'projects' }] },
         rows: { list: 'projects', by: 'status', values: [['onTrack', 'وفق المخطط', '#498775'], ['overdue', 'متأخر', '#bf9650'], ['stuck', 'متعثر', '#b87070']] },
         byShape: {
-          statusBadges: { rows: { list: 'projects', status: 'status', statuses: [['onTrack', 'وفق المخطط', '#498775'], ['overdue', 'متأخر', '#bf9650'], ['stuck', 'متعثر', '#b87070']] } }
+          statusBadges: { rows: { list: 'projects', status: 'status', statuses: [['onTrack', 'وفق المخطط', '#498775'], ['overdue', 'متأخر', '#bf9650'], ['stuck', 'متعثر', '#b87070']], order: ['status', ['stuck', 'overdue']] } }
         }
       }
     },
@@ -5945,7 +5955,7 @@ function shapeLinks_() {
       data: {
         rows: { fields: [[{ count: 'projects', where: { status: 'onTrack' } }, 'وفق الخطة', '#6d9b86'], [{ count: 'projects', where: { status: 'overdue' } }, 'متأخر', '#d0ad61'], [{ count: 'projects', where: { status: 'stuck' } }, 'متعثر', '#bc7777']] },
         byShape: {
-          statusBadges: { rows: { list: 'projects', status: 'status', statuses: [['onTrack', 'وفق الخطة', '#6d9b86'], ['overdue', 'متأخر', '#d0ad61'], ['stuck', 'متعثر', '#bc7777']] } }
+          statusBadges: { rows: { list: 'projects', status: 'status', statuses: [['onTrack', 'وفق الخطة', '#6d9b86'], ['overdue', 'متأخر', '#d0ad61'], ['stuck', 'متعثر', '#bc7777']], order: ['status', ['stuck', 'overdue']] } }
         }
       }
     },
@@ -6215,7 +6225,7 @@ function shapeLinks_() {
         whole: true,
         rows: { fields: [[{ count: 'initiatives', where: { status: 'وفق الخطة' } }, 'وفق الخطة', '#498775'], [{ count: 'initiatives', where: { status: 'متأخرة' } }, 'متأخرة', '#bf9650'], [{ count: 'initiatives', where: { status: 'متعثر' } }, 'متعثر', '#b87070']] },
         byShape: {
-          statusBadges: { rows: { list: 'initiatives', status: 'status', statuses: [['وفق الخطة', 'وفق الخطة', '#498775'], ['متأخرة', 'متأخرة', '#bf9650'], ['متعثر', 'متعثر', '#b87070']] } }
+          statusBadges: { rows: { list: 'initiatives', status: 'status', statuses: [['وفق الخطة', 'وفق الخطة', '#498775'], ['متأخرة', 'متأخرة', '#bf9650'], ['متعثر', 'متعثر', '#b87070']], order: ['status', ['متعثر', 'متأخرة']] } }
         }
       }
     },
@@ -6354,7 +6364,9 @@ function shapeLinks_() {
           ]
         },
         byShape: {
-          statusBadges: { rows: { list: 'risks', status: 'status', statuses: [['open', 'مفتوحة', '#bf9650'], ['closed', 'مغلقة', '#788ca3']] } },
+          statusBadges: { rows: { list: 'risks', status: 'status', statuses: [['open', 'مفتوحة', '#bf9650'], ['closed', 'مغلقة', '#788ca3']],
+            tag: ['severity', [['critical', 'حرجة', '#c94b4b'], ['high', 'مرتفعة', '#e47a33'], ['medium', 'متوسطة', '#d5a524'], ['low', 'منخفضة', '#16a34a']]],
+            order: ['severity', ['critical', 'high', 'medium', 'low']] } },
           pill: { rows: { fields: [[{ count: 'risks', where: { status: 'open' } }, 'مفتوحة', '#bf9650'], [{ diff: [{ count: 'risks' }, { count: 'risks', where: { status: 'open' } }] }, 'مغلقة', '#b7c5d3']] } },
           // السهم بلا بنود، فلا تحل رسالة «كل القيم صفر» محل رسالة غياب الشهر السابق.
           changeArrow: { rows: null }
@@ -6689,12 +6701,19 @@ window.DashboardShapeLibrary = (function () {
       const rows = spec.fields.map(f => ({ label: f[1], value: read(f[0], record, item, month), color: f[2], target: f[3] === undefined ? null : read(f[3], record, item, month) }));
       return rows.some(r => r.value === null) ? [] : rows;
     }
-    const list = listOf(spec, record);
+    let list = listOf(spec, record);
+    // order: ['حقل', [القيم بترتيب ظهورها]]: ما لم يُذكر يأتي بعدها بترتيبه المسجل.
+    if (spec.order) {
+      const rank = row => { const i = spec.order[1].findIndex(v => String(v) === String(row[spec.order[0]])); return i < 0 ? spec.order[1].length : i; };
+      list = list.slice().sort((a, b) => rank(a) - rank(b));
+    }
     if (spec.by) {
       return list.length ? spec.values.map(v => ({ label: v[1], color: v[2], value: list.filter(row => String(row[spec.by]) === String(v[0])).length })) : [];
     }
     return list.map(row => {
       const status = spec.status ? (spec.statuses || []).find(s => String(s[0]) === String(row[spec.status])) : null;
+      // tag: ['حقل', [[القيمة، النص، اللون], …]]: وصف ثانٍ يُكتب قبل الاسم، ولونه في النقطة.
+      const tag = spec.tag ? spec.tag[1].find(s => String(s[0]) === String(row[spec.tag[0]])) : null;
       return {
         // اسم من حقل، أو من حقلين فأكثر: ['name', 'region'].
         label: [].concat(spec.label || 'name').map(key => row[key]).filter(Boolean).join(spec.join || ' / ') || '—',
@@ -6702,6 +6721,7 @@ window.DashboardShapeLibrary = (function () {
         second: spec.second ? read(spec.second, row, item, month) : null,
         target: spec.target ? read(spec.target, row, item, month) : null,
         parts: (spec.parts || []).map(p => ({ label: p[1], value: read(p[0], row, item, month), color: p[2] })),
+        tag: tag ? { label: tag[1], color: tag[2] } : null,
         state: spec.status ? (status ? { label: status[1], color: status[2] } : { label: String(row[spec.status] || '—'), color: '#9fb4c6' }) : null
       };
     }).filter(r => spec.status || r.value !== null || r.parts.some(p => p.value !== null));
@@ -6831,7 +6851,7 @@ window.DashboardShapeLibrary = (function () {
   // بنود على صفحات: عدد ما تتسع له البطاقة، والباقي بزرين كما في أشرطة المقارنة.
   function paged(t, rows, rowHeight, reserve, draw) {
     // الاسم الذي لا يتسع له السطر يأخذ سطرين، فيُحسب ارتفاعهما.
-    if (rows.some(r => widthOf(t.host, r.label) > t.w - 74)) rowHeight += 14;
+    if (rows.some(r => widthOf(t.host, r.label + (r.tag ? r.tag.label + ': ' : '')) > t.w - 74)) rowHeight += 14;
     const size = Math.max(1, Math.floor((t.h - reserve) / rowHeight));
     const fits = rows.length <= size, per = fits ? size : Math.max(1, Math.floor((t.h - reserve - 28) / rowHeight));
     const pages = Math.max(1, Math.ceil(rows.length / per));
@@ -6981,7 +7001,13 @@ window.DashboardShapeLibrary = (function () {
 
     changeArrow(t) {
       const m = t.m;
-      if (!has(m.value) || !has(m.previous)) return false;
+      if (!has(m.value)) return false;
+      // أول شهر للمنشأة: القيمة تظهر، ومعها سبب غياب السهم.
+      if (!has(m.previous)) {
+        t.main(m.value);
+        t.el('div', 'sl-note', 'لا توجد قيمة مسجلة للشهر السابق');
+        return true;
+      }
       const d = m.value - m.previous, good = m.neutral || d === 0 ? null : (d < 0) === m.lower, color = good === null ? '#788ca3' : good ? GOOD : BAD;
       const wide = widthOf(t.host, (d > 0 ? '+' : '') + t.c.format(d) + t.sfx + ' عن الشهر السابق (' + t.show(m.previous) + ')') * 1.08 > t.w;
       const size = Math.max(18, Math.min(t.h - (wide ? 82 : 66), 96)), s = t.svg(size, size), h = size / 2;
@@ -7247,16 +7273,28 @@ window.DashboardShapeLibrary = (function () {
       // إن لم تتسع المساحة بجانب الشارة لأطول كلمة، تنزل الشارة تحت الاسم ولا تنكسر الكلمة.
       const widest = (list, size) => Math.max.apply(null, list.map(x => widthOf(t.host, x, size)));
       const stacked = widest(rows.flatMap(r => String(r.label).split(/\s+/))) > t.w - widest(rows.map(r => r.state.label)) * 1.08 - 42;
-      paged(t, rows, stacked ? 54 : 36, 0, (box, r) => {
+      const row = (box, r, close) => {
         const e = t.el('div', 'sl-line', undefined, box), badge = t.c.node('span', 'sl-badge', r.state.label), dot = t.c.node('span', 'sl-dot');
-        dot.style.cssText = 'border-radius:50%;background:' + r.state.color;
+        dot.style.cssText = 'border-radius:50%;background:' + (r.tag || r.state).color;
         badge.style.borderColor = r.state.color;
         badge.style.background = r.state.color + '22';
-        e.style.cssText = 'min-height:28px;border-bottom:1px solid #edf1f4';
-        const name = t.c.node('span', 'sl-name', r.label);
+        e.style.cssText = 'min-height:' + (close ? 24 : 28) + 'px;border-bottom:1px solid #edf1f4';
+        if (close) box.style.gap = '3px';
+        const name = t.c.node('span', 'sl-name', r.tag ? undefined : r.label);
+        // الوصف قبل الاسم، فلا يُقص إن طال الاسم.
+        if (r.tag) { name.style.webkitLineClamp = '3'; name.append(t.c.node('b', '', r.tag.label + ': '), r.label); }
         if (stacked) { e.style.flexWrap = 'wrap'; e.style.rowGap = '2px'; e.style.paddingBottom = '3px'; name.style.flexBasis = 'calc(100% - 15px)'; badge.style.marginInlineStart = '15px'; }
         e.append(dot, name, badge);
-      });
+      };
+      // القائمة كلها في صفحة واحدة ما أمكن: بالصفوف المعتادة، ثم بصفوف أقرب، ثم الصفحات.
+      for (const close of [false, true]) {
+        const all = t.el('div', 'sl-rows');
+        all.style.flexShrink = '0';
+        rows.forEach(r => row(all, r, close));
+        if (all.offsetHeight <= t.h) return true;
+        all.remove();
+      }
+      paged(t, rows, stacked ? 45 : 27, 0, (box, r) => row(box, r, true));
       return true;
     },
 
@@ -7425,7 +7463,6 @@ window.DashboardShapeLibrary = (function () {
           : shape === 'rose' && m.rows.some(r => r.value > 0) && m.rows.filter(r => r.value > 0).length < 3 ? 'هذا الشكل يحتاج ثلاثة بنود على الأقل'
           : !has(m.value) ? m.zeroBase
           : ['bullet', 'flag', 'thermo'].includes(shape) && !has(m.target) ? 'هذا الشكل يحتاج مستهدفاً، ولم يُحدد بعد'
-          : shape === 'changeArrow' && !has(m.previous) ? 'لا توجد قيمة مسجلة للشهر السابق'
           : '';
         if (why) host.append(c.node('div', 'hrd-empty', why));
         else c.empty(host);
