@@ -2969,7 +2969,14 @@ body #bdDashboard .hrd-body:has(> .bd-funnel) > .hrd-caption { flex-shrink: 0; }
 /* SH-CORE: بطاقة الشاشة الصغيرة (1366 و1440): العنوان الطويل كان يأخذ معظم البطاقة، فيصغر سطره وتبقى مساحة للشكل. لا أثر من 1536 فأعلى. */
 @container dashboard-card (max-width: 195px) {
   .dashboard-surface .hrd-title { font-size: 13.5px; line-height: 1.5; min-height: 30px; }
+  /* قيمتان بالأيقونات مع عنوان من ثلاثة أسطر: صفوف أقرب، فلا ينزل وصف الثانية على الخط الفاصل. */
+  .dashboard-surface .hrd-body:has(.dx-icon-row) { gap: 0; padding-top: 2px; }
+  .dashboard-surface .dx-icon-row { padding-block: 1px; }
+  .dashboard-surface .dx-icon-row .dx-main { font-size: clamp(16px, 10cqw, 18px); line-height: 1.15; }
+  .dashboard-surface .dx-icon-row .dx-note { font-size: 10.5px; line-height: 1.25; }
 }
+/* SH-CORE: حشو يحتوي ارتفاع الحروف العربية، فلا يظهر شريط تمرير بجانب مفتاح الدائرة وهو متسع. */
+.dashboard-surface .dx-legend { padding-bottom: 4px; }
 /* SH-CORE: الدائرة مع مفتاحها وسطر الإنجاز: تأخذ ما بقي من جسم البطاقة، فلا تعلو على العنوان ولا يهبط السطر على الخط الفاصل. */
 .dashboard-surface .hrd-body:has(> .dx-host > .dx-pie) > .dx-host { flex: 1 1 auto; min-height: 0; max-height: 100%; }
 .dashboard-surface .dx-host > .dx-pie { flex: 0 1 auto; min-height: 50px; }
