@@ -5552,6 +5552,12 @@ if (code === 'RK01') {
         );
       }
     });
+
+    // SH: سبب غياب القيمة في بطاقات أشكال الأداة نفسها.
+    state.settings.forEach(function (item) {
+      const card = Array.from(root.querySelectorAll('.hrd-card')).find(element => element.dataset.code === item.indicatorCode);
+      if (card) DashboardShapeLibrary.explain(card.querySelector('.hrd-body'), item, state, { categories: categories, entries: entries }, c);
+    });
   }
 
   return {
@@ -6662,6 +6668,21 @@ window.DashboardShapeLibrary = (function () {
     return null;
   }
 
+  // قيمة غائبة لأن المقام المسجل صفر، لا لأن البيانات ناقصة: البسط مسجل والمقام صفر، في الوصف نفسه أو في جزء منه.
+  function zeroBase(spec, record, item, month) {
+    if (!spec || typeof spec !== 'object' || read(spec, record, item, month) !== null) return false;
+    if (spec.of) return zeroBase(spec.value, monthRecord(month, spec.of), item, month);
+    const pair = spec.ratio || spec.div;
+    if (pair && read(pair[1], record, item, month) === 0 && read(pair[0], record, item, month) !== null) return true;
+    if (spec.config && record) {
+      let config = item.calculationConfig || {};
+      if (typeof config === 'string') { try { config = JSON.parse(config || '{}'); } catch (e) { config = {}; } }
+      return config.type === 'ratio' && num(record[config.denominator]) === 0 && num(record[config.numerator]) !== null;
+    }
+    if (spec.avg) return !!record && Array.isArray(record[spec.avg[0]]) && record[spec.avg[0]].some(row => zeroBase(spec.avg[1], row, item, month));
+    return [].concat(pair || [], spec.add || [], spec.diff || [], spec.mul || [], spec.first || []).some(x => zeroBase(x, record, item, month));
+  }
+
   function monthBack(period, i) {
     const d = new Date(period + '-01T12:00:00Z');
     d.setUTCMonth(d.getUTCMonth() - i);
@@ -6761,7 +6782,8 @@ window.DashboardShapeLibrary = (function () {
       // قائمة مسجلة بلا بنود: يُكتب نص rows.none، لا «لم تُدخل بيانات».
       none: record && data.rows && data.rows.none && Array.isArray(record[data.rows.list]) && !listed ? data.rows.none : '',
       // مقام مسجل صفراً: لا متوسط، ويُكتب نص zeroBase بدل «لم تُدخل بيانات».
-      zeroBase: record && data.zeroBase && num(record[data.zeroBase[0]]) === 0 ? data.zeroBase[1] : '',
+      zeroBase: record && data.zeroBase && num(record[data.zeroBase[0]]) === 0 ? data.zeroBase[1]
+        : zeroBase(data.value, record, item, month) ? ((data.unit !== undefined ? data.unit : String(item.unit || '')).includes('%') ? 'لا تُحسب النسبة لأن القيمة التي يُقسم عليها صفر' : 'لا يُحسب المتوسط لأن القيمة التي يُقسم عليها صفر') : '',
       skipped: data.rows && data.rows.by ? 0 : listed - rows.length - zeros,
       zeros: zeros ? data.rows.zero[1] + ': ' + zeros : '',
       value: read(data.value, record, item, month),
@@ -6887,6 +6909,16 @@ window.DashboardShapeLibrary = (function () {
   // بنود ناقصة لم تُرسم: يُذكر عددها ولا تُحذف بصمت.
   const lacking = (t, count) => { if (count > 0) t.el('div', 'sl-note', 'بيانات ناقصة لم تُعرض: ' + count); };
 
+  // قيمة مسجلة لا يكتمل شكلها (بلا مستهدف مثلاً): تُعرض القيمة نفسها ومعها السبب، ومع النسبة شريط بلا علامة هدف.
+  const plain = (t, note) => {
+    const v = t.m.value;
+    t.main(v);
+    if (t.pct && v >= 0 && v <= 100) t.el('i', '', undefined, t.el('div', 'sl-track')).style.width = v + '%';
+    if (note) t.el('div', 'sl-note', note);
+    return true;
+  };
+  const NO_TARGET = 'لم يُحدد المستهدف بعد', ZERO_TARGET = 'المستهدف صفر، فلا تُحسب نسبة التحقق';
+
   // ===== الأشكال: تعيد false إن لم تكفِ البيانات =====
   const draw = {
     bullet(t) {
@@ -6910,7 +6942,14 @@ window.DashboardShapeLibrary = (function () {
         lacking(t, m.rows.length + m.skipped - rows.length);
         return true;
       }
-      if (!has(m.value) || !has(m.target)) return false;
+      const open = m.rows.filter(r => has(r.value));
+      if (!has(m.target) && open.length && m.data.rows && m.data.rows.target) {
+        paged(t, open, 26, 22, (box, r) => line(t, t.el('div', 'sl-row', undefined, box), r.label, t.show(r.value)));
+        t.el('div', 'sl-note', NO_TARGET);
+        return true;
+      }
+      if (!has(m.value)) return false;
+      if (!has(m.target)) return plain(t, NO_TARGET);
       t.main(m.value);
       bar(t.host, m.value, m.target, top([m.value, m.target]));
       t.el('div', 'sl-note', 'الخط الداكن هو المستهدف: ' + t.show(m.target));
@@ -6919,7 +6958,8 @@ window.DashboardShapeLibrary = (function () {
 
     flag(t) {
       const m = t.m;
-      if (!has(m.value) || !has(m.target) || m.target <= 0) return false;
+      if (!has(m.value)) return false;
+      if (!has(m.target) || m.target <= 0) return plain(t, has(m.target) ? ZERO_TARGET : NO_TARGET);
       const share = m.value / m.target * 100, short = 'تحقق ' + t.c.format(Math.round(share * 10) / 10) + '% من المستهدف', full = short + ' (' + t.show(m.target) + ')';
       // يُحجز للملاحظة سطر أو سطران بحسب طولها.
       const reserve = widthOf(t.host, full) * 1.08 > t.w ? 82 : 66, w = Math.min(t.w, 420), high = Math.max(32, Math.min(t.h - reserve, 60)), slim = high < 48, y = slim ? high - 8 : Math.min(44, high - 10), cloth = Math.min(14, y - (slim ? 11 : 12)), x0 = w - 10, x1 = 26;
@@ -6974,7 +7014,8 @@ window.DashboardShapeLibrary = (function () {
 
     thermo(t) {
       const m = t.m;
-      if (!has(m.value) || !has(m.target) || m.target <= 0) return false;
+      if (!has(m.value)) return false;
+      if (!has(m.target) || m.target <= 0) return plain(t, has(m.target) ? ZERO_TARGET : NO_TARGET);
       t.main(m.value);
       const h = Math.max(90, Math.min(t.h - 44, 260)), w = Math.min(t.w, 230), cx = w * .32, top = 12, bulb = 16, base = h - bulb * 2 - 2;
       const max = Math.max(m.target * 1.12, m.value), y = v => base - (base - top) * Math.max(0, Math.min(1, v / max)), s = t.svg(w, h), ty = y(m.target);
@@ -7469,7 +7510,6 @@ window.DashboardShapeLibrary = (function () {
           : ['pill', 'stack100', 'halfDonut', 'rose', 'lollipop'].includes(shape) && m.rows.some(r => r.value < 0) ? 'لا يُرسم هذا الشكل مع القيم السالبة'
           : shape === 'rose' && m.rows.some(r => r.value > 0) && m.rows.filter(r => r.value > 0).length < 3 ? 'هذا الشكل يحتاج ثلاثة بنود على الأقل'
           : !has(m.value) ? m.zeroBase
-          : ['bullet', 'flag', 'thermo'].includes(shape) && !has(m.target) ? 'هذا الشكل يحتاج مستهدفاً، ولم يُحدد بعد'
           : '';
         if (why) host.append(c.node('div', 'hrd-empty', why));
         else c.empty(host);
@@ -7483,7 +7523,23 @@ window.DashboardShapeLibrary = (function () {
     return () => { if (observer) observer.disconnect(); if (frame !== null) cancelAnimationFrame(frame); };
   }
 
-  return { names: names, linked: linked, hidesPrevious: hidesPrevious, model: model, mount: mount, has: shape => Object.prototype.hasOwnProperty.call(draw, shape) };
+  // بطاقات أشكال الأداة نفسها: مقام مسجل صفراً، أو قيمة مسجلة لا يتسع لها الشكل، لا تُكتب «لم تُدخل بيانات».
+  function explain(body, item, state, helpers, c) {
+    if (!body || body.querySelector('.sl-host') || !(linkOf(item.indicatorCode).data || {}).value) return;
+    const probe = c.node('div'); c.empty(probe);
+    const empty = Array.from(body.querySelectorAll('.hrd-empty')).find(e => e.textContent === probe.textContent), figure = body.querySelector('.hrd-value');
+    const ringed = ['gauge', 'pie', 'pie3d', 'battery'].includes(item.displayShape), dash = !empty && ringed && figure && figure.textContent.trim() === '—';
+    if (!empty && !dash) return;
+    const m = model(item, state, helpers);
+    if (!has(m.value) && m.zeroBase) { if (empty) empty.textContent = m.zeroBase; else figure.replaceWith(c.node('div', 'hrd-empty', m.zeroBase)); }
+    else if (empty && has(m.value) && ringed) {
+      const main = c.node('div', 'dx-main', c.format(m.value) + (m.unit === '%' ? '%' : ''));
+      main.dir = 'ltr';
+      empty.replaceWith(main, c.node('div', 'dx-note', 'النسبة خارج 0–100%، فلا يُرسم الشكل'));
+    }
+  }
+
+  return { names: names, explain: explain, linked: linked, hidesPrevious: hidesPrevious, model: model, mount: mount, has: shape => Object.prototype.hasOwnProperty.call(draw, shape) };
 })();
 </script>
 
@@ -20472,7 +20528,9 @@ if (['pie3dMulti', 'pieFlat'].includes(item.displayShape)) {
   const totalBox = n('div', 'risk-total-box');totalBox.style.cssText='text-align:center;margin:4px 0 12px';const totalNumber=n('div','risk-total-number',String(s.rows.length));totalNumber.style.cssText='font-size:40px;font-weight:800;line-height:1.1;color:#294b68';const totalCaption=n('div','risk-total-caption','إجمالي المخاطر');totalCaption.style.cssText='font-size:13px;color:#68809a;margin-top:4px';totalBox.append(totalNumber,totalCaption);body.append(totalBox);if(s.open.length){const h=n('div','hrd-caption','المخاطر المفتوحة');h.style.cssText='font-weight:700;margin:10px 0 4px';body.append(h);(()=>{const t=n('table','hrd-table'),thead=n('thead'),trh=n('tr'),tb=n('tbody');trh.append(n('th','','اسم الخطر'),n('th','','مستوى الخطورة'));thead.append(trh);s.open.forEach(r=>{const tr=n('tr'),v=String(r.severity||'').trim(),label=({low:'منخفضة',medium:'متوسطة',high:'مرتفعة',critical:'حرجة','منخفضة':'منخفضة','متوسطة':'متوسطة','مرتفعة':'مرتفعة','حرجة':'حرجة'}[v]||v||'—');tr.append(n('td','',r.name||'—'),n('td','',label));tb.append(tr);});t.append(thead,tb);body.append(t);})();}
       
     }} else if(code==='RK02'){
-      const s=violationSummary(month);const amountBox=n('div','risk-total-box');amountBox.style.cssText='display:flex;align-items:baseline;justify-content:center;gap:8px;margin:4px 0 10px';const amountNumber=n('div','risk-total-number',c.format(s.amount));amountNumber.style.cssText='font-size:40px;font-weight:800;line-height:1.1;color:'+(window.KPI_SECTOR==='nonprofit'&&s.amount>0?'#b42318':'#294b68');/* TN39: إجمالي الغرامات بالأحمر للجمعيات */const amountUnit=n('div','risk-total-caption','ريال');amountUnit.style.cssText='font-size:16px;color:#68809a';amountBox.append(amountNumber,amountUnit);body.append(amountBox);
+      // شهر غير مسجل: لا «0 ريال»؛ وشهر مسجل بلا مخالفات: يُكتب ذلك.
+      if(!Array.isArray(data(month,'RK02').violations)){c.empty(body);return;}
+      const s=violationSummary(month);if(!s.rows.length){body.append(n('div','hrd-empty','لا توجد مخالفات مسجلة'));return;}const amountBox=n('div','risk-total-box');amountBox.style.cssText='display:flex;align-items:baseline;justify-content:center;gap:8px;margin:4px 0 10px';const amountNumber=n('div','risk-total-number',c.format(s.amount));amountNumber.style.cssText='font-size:40px;font-weight:800;line-height:1.1;color:'+(window.KPI_SECTOR==='nonprofit'&&s.amount>0?'#b42318':'#294b68');/* TN39: إجمالي الغرامات بالأحمر للجمعيات */const amountUnit=n('div','risk-total-caption','ريال');amountUnit.style.cssText='font-size:16px;color:#68809a';amountBox.append(amountNumber,amountUnit);body.append(amountBox);
       
       table(body,['المخالفة','الإدارة','التاريخ','المبلغ / ريال'],s.rows.map(r=>[r.name,violationField(r,['department','responsibleDepartment','departmentName','ownerDepartment','authority','responsible','admin','الإدارة المسؤولة','الإدارة'],/department|admin|الإدارة|الجهة/iu),violationField(r,['date','violationDate','violation_date','dateOfViolation','recordDate','createdAt','تاريخ المخالفة','التاريخ'],/date|تاريخ/iu),Number(r.fineAmount||0)]),[],[1,2]);/* TP13: المبلغ يُنسَّق بفواصل الآلاف كالإجمالي. */
     } else if(code==='RK03'){
